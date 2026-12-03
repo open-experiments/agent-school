@@ -380,13 +380,18 @@ Quality views stayed empty. Fixed in the 101 and 201 agents: an `AGENT`
 root span, a `TOOL` span per tool call, tags and a session id
 (`shared/agentops/`).
 
-## A-2 — Judge said "not grounded" because the reviewer cut the evidence
+## A-2 — The LLM judge is not a reliable gate; check facts in code
 
-The first `trace-review` passed the judge 1,500 characters per tool result;
-it then called true KPI values "invented" in 2 of 3 runs. With whole tool
-results, both 101 runs pass. The remaining 201 failure is real: the report
-cites `alert-4`..`alert-6`, which no tool returned (checked span by span).
-Same lesson as E-1 in 302: give the judge everything the agent saw.
+1. The first `trace-review` passed the judge 1,500 characters per tool
+   result, so it called true KPI values "invented". Fixed: whole results.
+2. With whole results, Qwen as judge still misread them on re-runs (it put
+   `latency_ms: -19.9` on another KPI), argued plausibility instead of
+   grounding, and cut its JSON off at 200 tokens. Each was checked against
+   the trace by hand.
+3. Fix: a code scorer `facts_found` (every cited id and decimal number must
+   appear in a tool result). It gave the same verdict on every run and found
+   the one real defect: a 201 report citing `alert-4`..`alert-6`, which no
+   tool returned. The LLM `grounded` score stays, marked advisory.
 
 ## Open
 

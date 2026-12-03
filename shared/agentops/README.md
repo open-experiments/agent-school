@@ -43,7 +43,11 @@ oc -n agent-school logs -f job/trace-review     # table, then REVIEW_OK
 | `used_tools` | code | the agent called at least one tool |
 | `tool_errors` | code | no span in the run failed |
 | `latency_budget` | code | the run finished within its budget (101: 60 s, 201: 300 s) |
-| `grounded` | LLM judge (Qwen via MaaS) | every claim in the answer comes from a tool result |
+| `facts_found` | code | every evidence id (`[alert-4]`) and decimal number in the answer appears in a tool result |
+| `grounded` | LLM judge (Qwen via MaaS), **advisory** | the answer as a whole sticks to the tool results |
+
+Gate on the code scores. Read `grounded` as a hint: on Rome the Qwen judge
+misread long tool results and flipped verdicts between runs (see below).
 
 Each score lands on its trace (open a trace, **Show assessments**) and in the
 experiment's **Overview → Quality** tab:
@@ -66,13 +70,17 @@ AI hub → **Develop & train → Experiments** → project *Agent School* → a 
 Cost per team is on the gateway side: MaaS meters tokens per plan and cost
 centre (`shared/manifests/rome/rhoai-3.6/README.md`, broker section).
 
-## What the first review found on Rome
+## What the review found on Rome
 
-- Two 101 runs: all four scores pass.
-- One 201 run (small CPU model investigates, Qwen writes): **not grounded**.
-  The report cites `alert-4`, `alert-5`, `alert-6`, which no tool returned:
-  the small model searched two of the three incident types and the writer
-  filled in the third. Visible only because the tool results are in the trace.
+| Run | Code scores | `grounded` (LLM) | Checked by hand |
+|---|---|---|---|
+| 101, three runs | all pass | pass on one, FAIL on two | the FAILs are wrong: the judge says the −19.9% belongs to another KPI; the alert feed has `latency_ms: -19.9` |
+| 201, run 1 | `facts_found` FAIL: `alert-4`, `alert-5`, `alert-6` | FAIL | right: no tool returned those ids. The small model searched two of three incident types and the writer invented ids for the third |
+| 201, run 2 | all pass | pass, later FAIL | the FAIL objects to an interpretation, not a fact |
+
+Same traces, same prompt, different verdicts: a 35B model is not a reliable
+judge over 10–20k tokens of raw tool JSON. The code check gave the same
+answer every time and found the one real defect.
 
 ## Not covered here
 

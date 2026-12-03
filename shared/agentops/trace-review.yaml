@@ -18,9 +18,12 @@
 #   used_tools       code   the agent called at least one tool
 #   tool_errors      code   no span in the run failed
 #   latency_budget   code   the run finished within its course's budget
-#   grounded         LLM    every claim in the answer comes from tool output
-#                           (judge: the cluster's own model through MaaS,
-#                           key from llm-credentials)
+#   facts_found      code   every evidence id ([alert-4]) and decimal number
+#                           in the answer appears in a tool result
+#   grounded         LLM    the answer as a whole sticks to the tool results
+#                           (judge: the cluster's own model through MaaS, key
+#                           from llm-credentials). Advisory: a model judge can
+#                           be wrong; facts_found is the exact check.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -108,12 +111,28 @@ data:
         return Feedback(value=secs <= budget, rationale=f"{secs:.1f}s of {budget}s")
 
 
+    @scorer
+    def facts_found(trace) -> Feedback:
+        import re
+        evidence = " ".join(str(s.outputs) for s in tool_spans(trace))
+        answer = str(root(trace).outputs)
+        ids = set(re.findall(r"\[([a-z]+-\d+)\]", answer))
+        nums = set(re.findall(r"(?<![\w.])\d+\.\d+(?![\w.])", answer))
+        missing = sorted(x for x in ids | nums if x not in evidence)
+        checked = len(ids | nums)
+        if missing:
+            return Feedback(value=False, rationale=f"not in any tool result: {', '.join(missing[:12])}")
+        return Feedback(value=True, rationale=f"{checked} ids and numbers checked")
+
+
     JUDGE_PROMPT = (
         "You check an operations agent's answer against the tool results it saw. "
-        "Answer 'yes' if every number, alert and component named in the answer "
+        "Answer 'yes' if every number, alert, id and component named in the answer "
         "appears in, or follows directly from, the tool results; otherwise 'no'. "
+        "Check only that. Do not judge whether the values are plausible, whether "
+        "the diagnosis is right, or what you would expect a network to do. "
         "Reply as JSON: {\"grounded\": \"yes\" or \"no\", \"reason\": one sentence "
-        "naming any unsupported claim}.\n\nTOOL RESULTS:\n%s\n\nANSWER:\n%s")
+        "of at most 30 words naming any unsupported claim}.\n\nTOOL RESULTS:\n%s\n\nANSWER:\n%s")
 
 
     @scorer
@@ -123,7 +142,7 @@ data:
             f"[{s.name}] {s.outputs}" for s in tool_spans(trace))[:60000]
         answer = str(root(trace).outputs)[:6000]
         resp = judge.chat.completions.create(
-            model=JUDGE_MODEL, temperature=0, max_tokens=200,
+            model=JUDGE_MODEL, temperature=0, max_tokens=500,
             response_format={"type": "json_object"},
             extra_body={"chat_template_kwargs": {"enable_thinking": False}},
             messages=[{"role": "user", "content": JUDGE_PROMPT % (evidence, answer)}])
@@ -135,7 +154,7 @@ data:
             return Feedback(error=f"judge reply not JSON: {exc}")
 
 
-    SCORERS = [used_tools, tool_errors, latency_budget, grounded]
+    SCORERS = [used_tools, tool_errors, latency_budget, facts_found, grounded]
     since = int((time.time() - LOOKBACK_H * 3600) * 1000)
     reviewed = 0
     for name in EXPERIMENTS:
@@ -161,14 +180,28 @@ data:
             continue
         result = mlflow.genai.evaluate(data=pd.DataFrame({"trace": todo}), scorers=SCORERS)
         # The scores now sit on each trace; read them back for the log.
-        print(f"  {'trace':<14}{'tools':<7}{'errors':<8}{'latency':<9}{'grounded':<9}")
+        print(f"  {'trace':<14}{'tools':<7}{'errors':<8}{'latency':<9}{'facts':<7}{'grounded':<9}")
         for t in todo:
-            got = {a.name: a for a in mlflow.get_trace(t.info.trace_id).info.assessments or []}
-            cell = lambda k: ("pass" if got[k].value else "FAIL") if k in got and got[k].value is not None else "n/a"
+            got = {}   # newest score per name (a re-scored trace holds older ones too)
+            for a in sorted(mlflow.get_trace(t.info.trace_id).info.assessments or [],
+                            key=lambda a: a.create_time_ms):
+                got[a.name] = a
+
+            def cell(k):
+                if k not in got:
+                    return "n/a"
+                if got[k].value is None:
+                    return "error"
+                return "pass" if got[k].value else "FAIL"
+
             print(f"  {t.info.trace_id[:12]:<14}{cell('used_tools'):<7}{cell('tool_errors'):<8}"
-                  f"{cell('latency_budget'):<9}{cell('grounded'):<9}")
-            if "grounded" in got and got["grounded"].value is False:
+                  f"{cell('latency_budget'):<9}{cell('facts_found'):<7}{cell('grounded'):<9}")
+            if cell("facts_found") == "FAIL":
+                print(f"      facts: {got['facts_found'].rationale}")
+            if cell("grounded") == "FAIL":
                 print(f"      why: {got['grounded'].rationale}")
+            elif cell("grounded") == "error":
+                print(f"      judge error: {got['grounded'].error}")
         print(f"  aggregate: {json.dumps({k: round(v, 2) for k, v in result.metrics.items() if k.endswith('/mean')})}")
         reviewed += len(todo)
     print(f"REVIEW_OK reviewed={reviewed}")
