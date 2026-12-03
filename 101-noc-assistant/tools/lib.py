@@ -41,6 +41,16 @@ FEAST_CA = os.environ.get(
     "FEAST_CA", "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt")
 
 
+def _feast_headers():
+    """Feast on RHOAI 3.6 authenticates callers (auth: kubernetes): send
+    this pod's ServiceAccount token. No token file (laptop) -> no header."""
+    h = {"Content-Type": "application/json"}
+    tok = Path("/var/run/secrets/kubernetes.io/serviceaccount/token")
+    if tok.exists():
+        h["Authorization"] = "Bearer " + tok.read_text().strip()
+    return h
+
+
 def _feast_online(nf: str, feature_refs: list[str]) -> dict[str, float]:
     """Fetch features for one NF from the Feast feature server (REST)."""
     import ssl
@@ -51,7 +61,7 @@ def _feast_online(nf: str, feature_refs: list[str]) -> dict[str, float]:
     body = json.dumps({"features": feature_refs, "entities": {"nf": [nf]}}).encode()
     req = urllib.request.Request(
         f"{FEAST_ONLINE_URL.rstrip('/')}/get-online-features",
-        data=body, headers={"Content-Type": "application/json"})
+        data=body, headers=_feast_headers())
     with urllib.request.urlopen(req, context=ctx, timeout=15) as resp:
         payload = json.loads(resp.read())
     names = payload["metadata"]["feature_names"]

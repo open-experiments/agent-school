@@ -1,0 +1,71 @@
+# NVIDIA OpenShell gateway 0.1.2 from its Helm chart, installed by a Job so no
+# Helm is needed on your machine. The Job's ServiceAccount is cluster-admin
+# ONLY while the Job runs:
+#
+#   oc apply -f 01-openshell-gateway.yaml
+#   oc -n openshell wait --for=condition=complete job/openshell-install --timeout=600s
+#   oc delete clusterrolebinding openshell-installer-temp        # <- do not skip
+#
+# OpenShell 0.1.x needs NO privileged SCC on OpenShift: sandboxes run with a
+# UID from the namespace range, no added capabilities. (Older guides that say
+# `oc adm policy add-scc-to-user privileged` are for 0.0.x.)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshell
+  labels: {app.kubernetes.io/part-of: agent-school}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: openshell-installer
+  namespace: openshell
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: openshell-installer-temp
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cluster-admin}
+subjects:
+  - {kind: ServiceAccount, name: openshell-installer, namespace: openshell}
+---
+# Namespace admin stays: the lab Job uses it to read the client TLS secret
+# and store evidence.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: openshell-installer-admin
+  namespace: openshell
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: admin}
+subjects:
+  - {kind: ServiceAccount, name: openshell-installer, namespace: openshell}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: openshell-install
+  namespace: openshell
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: openshell-installer
+      containers:
+        - name: install
+          image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+          env:
+            - {name: CHART_VERSION, value: "0.1.2"}
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              export HOME=/tmp; cd /tmp
+              curl -sSfL https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz | tar xz
+              /tmp/linux-amd64/helm upgrade --install openshell \
+                oci://ghcr.io/nvidia/openshell/helm-chart \
+                --version "$CHART_VERSION" -n openshell
+              oc -n openshell rollout status statefulset/openshell --timeout=240s
+              echo INSTALL_DONE

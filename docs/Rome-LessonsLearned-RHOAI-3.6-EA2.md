@@ -119,14 +119,277 @@ and `smoke-loop` and the drill still exited 0. A passing 301 smoke job is not
 proof of a working loop: check that the drill's plan has steps and that
 `CODECISION` shows `scored_steps` greater than 0.
 
+## M-1 — A model deployed with token auth off is open on the MaaS gateway too
+
+**Symptom.** `https://maas.apps.<domain>/<ns>/<model>/v1/chat/completions`
+answers with no key and with a bogus key (HTTP 200). Only `/v1/models`
+(the MaaS API) returns 401.
+**Cause.** Deploying with "token authentication" off makes
+odh-model-controller create a route-level AuthPolicy with anonymous access
+(`<model>-kserve-route-authn`). Route-level rules override the gateway-level
+defaults, including MaaS's `maas-gateway-auth`. Publishing that model through
+MaaS therefore adds a key-free public URL; subscriptions and keys govern
+nothing on the path-based URL.
+**Fix (applied on Rome).** Token auth on for the model
+(`security.opendatahub.io/enable-auth: "true"`); the anonymous route policy
+disappears and the gateway policies apply. Result on both MaaS URLs:
+no key 401, unknown key 403, valid key 200. Every caller now holds its own
+MaaS API key in a Secret, minted by `maas-keys.yaml`:
+
+| Caller | Secret | Key name in MaaS |
+|---|---|---|
+| Course agents 101, 201, 202, 301 | `agent-school/llm-credentials` | `course-agents` (plan `agents-standard`) |
+| 301 think-tank | `think-tank/llm-credentials` | `think-tank` |
+| Llama Stack (301 judges, 302) | `agent-school/llama-stack-maas` | `llama-stack` |
+| Playground and guardrails | `agent-school/playground-maas` | `playground` |
+| MLflow server-side judges | `redhat-ods-applications/mlflow-maas` | `mlflow` |
+| OpenShell sandbox (102) | `openshell/maas-key` | (your own key) |
+
+The in-cluster gateway `openshift-ai-inference` now answers 401 to MaaS keys:
+it accepts Kubernetes tokens only. Point callers at the MaaS gateway's
+in-cluster listener (M-2). The MLflow key is not minted by `maas-keys.yaml`
+(it lives in the platform namespace): mint it the same way and set the
+MLflow CR's `OPENAI_*` / `HOSTED_VLLM_*` env with `valueFrom.secretKeyRef`.
+
+## G-5 — Output guardrail flags harmless lines of a normal answer
+
+**Symptom.** With *Model output guardrails* on, a normal tool-grounded answer
+shows "Content was flagged by guardrails".
+**Cause.** The dashboard checks the streamed answer **one line at a time**,
+with a built-in prompt it sends inline on every request (NeMo logs
+`check request for config None`). A bare heading such as
+`**1. REGISTRATION_STORM (CRITICAL)**`, judged with no context, is blocked:
+20 of 20 times at low temperature. The same line inside the whole answer
+passes 20 of 20.
+**What does not work.** Editing ConfigMap `guardrail-placeholder`: the
+Playground never reads its prompts (this is also why the max_tokens edit in
+G-2 did nothing).
+**Fix.** Make every line carry its own context. System prompt v3 asks for
+full sentences that start with the part name ("FINDINGS: two alerts...") and
+no headings. Measured on the built-in prompt: bare labels blocked up to 3 in
+10, full-sentence lines 0 in 180; harmful lines still blocked 50 in 50. Live:
+37 output checks on the full NOC answer, none flagged.
+**Also measured.** Adding one "this may be a fragment of a technical answer"
+sentence to the guardrail prompt removes the false positives too (0 in 160),
+but only a client that sends its own config can use it.
+
+## E-1 — 302 GenAI eval: `'NoneType' object has no attribute 'to_json'`
+
+**Symptom.** `mlflow.genai.evaluate()` crashes after the judge calls succeed;
+earlier in the log `Failed to log span ... ENDPOINT_NOT_FOUND`.
+**Cause.** Two separate things, and a stale ConfigMap on top:
+1. a2a-sdk emits its own OpenTelemetry spans. MLflow probes whether
+   `predict_fn` is "already traced" by counting spans, sees those, and does
+   not wrap it. No MLflow trace is created, so each row's trace is `None`.
+2. The 3.4 client posts spans to `<tracking-uri>/v1/traces`; RHOAI serves
+   MLflow under `/mlflow` but that endpoint at the root, so it was a 404.
+3. `genai-eval-src` on the cluster was an older copy without the fallback.
+**Fix.** `@mlflow.trace` on `predict_fn`; rewrite the host for `/v1/traces`
+in the request shim (as 201 already did); re-create the ConfigMap from the
+repo. Result: `GENAI_EVAL_OK native`, no logging warnings.
+**Still open.** The LLM judge `verdict-groundedness` answers "ungrounded" on
+every row while the numeric groundedness check passes 8 of 8. Read its
+rationales in the Traces tab before trusting either.
+
+## C-2 — Feast now requires a token; the 301 loop "passed" on its own 401s
+
+**Symptom.** 301 smoke loop prints `PLAN_OK steps=0` and still ends
+`LOOP_OK`. The diagnostic record shows `HTTP Error 401: Unauthorized` for
+AMF, SMF and UPF telemetry, and the agent diagnosed its own auth failure.
+**Cause.** The 3.6 Feast operator renders `auth: type: kubernetes` for a
+FeatureStore with no `authz` set; 3.5 rendered `no_auth`. Online-store
+calls without a bearer token get 401.
+**Fix.** Clients send their ServiceAccount token (`_feast_headers()` in the
+301 diagnostic and validation agents and 101 `tools/lib.py`). Any
+authenticated ServiceAccount is accepted; no Feast permissions are defined.
+After the fix the loop plans and executes 3 steps.
+**Watch for.** Smoke jobs that exit 0 with an empty plan: check `steps=`.
+
+## M-3 — Per-plan budgets and usage: what it takes
+
+- A `MaaSSubscription` is a plan: token budget per model, cost centre,
+  organisation, priority. The key picks its plan at mint time
+  (`"subscription": "<name>"`).
+- The token budget is counted per caller identity within a plan, and a
+  request is refused only after the budget is crossed: the request that
+  crosses it still succeeds, the next one gets 429. The window is one minute.
+- Usage labels are off by default. `MaasTenantConfig default-tenant` with
+  `telemetry.enabled: true` creates TelemetryPolicy `maas-telemetry`; after
+  that `authorized_hits` (tokens) and `limited_calls` carry `subscription`,
+  `cost_center`, `organization_id` and `model`.
+- The dashboard's own usage pages need the DSCI metrics stack and Perses
+  (`MonitoringStackAvailable=False` on Rome). The cluster Prometheus already
+  has the numbers: Observe → Metrics.
+- `ExternalModel` (brokering to outside providers) exists as a CRD and was
+  not tried.
+
+## K-1 — Every model call 503 after adding a model to the plans
+
+**Symptom.** MaaS answers 503 with an empty body, first for some requests,
+then for all. Gateway access log: `503 - wasm_fail_stream`. Gateway pod log:
+`Plugin kuadrant-wasm-shim failed to load`.
+**Cause.** A chain of three things:
+1. The Kuadrant operator (RHCL 1.4.3) runs with a 200m CPU limit. A new
+   model across five plans kept it at the limit; it could not renew its
+   leader lease and restarted in a loop.
+2. The operator pod also serves the gateway's auth and rate-limit plugin
+   (`kuadrant-operator-wasm:8082/plugin.wasm`). While it is not Ready, that
+   Service has no endpoints.
+3. The gateway has an autoscaler (1 to 10 pods on CPU). The config push
+   scaled it up; the new pods could not fetch the plugin, and it is
+   configured to fail closed. They never retry.
+**Fix.** Give the operator headroom through its Subscription
+(`platform-patches.sh` step 5: 2 CPU, 1 Gi), wait until it is Ready, then
+`oc -n openshift-ingress rollout restart deploy/maas-default-gateway-openshift-default`.
+**Do not** judge gateway pods by grepping their log for "failed to load":
+healthy pods print that line too while the first fetch is in progress. Send
+a request instead. (On Rome this false signal got the one healthy pod
+deleted and turned a partial outage into a full one.)
+
+## M-4 — A small model on CPU: avoid FP8 weights
+
+Most small catalog models are FP8-quantized. vLLM on CPU crashes loading
+them (`process_fp8_weight_tensor_strategy` in the traceback, pod in
+CrashLoopBackOff). Pick a BF16/FP16 model. The CPU runtime is the platform
+template `*-kserve-config-llm-template-cpu`; see `vllm-small-cpu.yaml`.
+
+Granite 4.0 H Tiny works on CPU (tool calling with `--tool-call-parser=hermes`)
+at about 6 tokens a second on 16 cores. Two things to expect:
+- It returns tool arguments encoded twice (a JSON string that holds JSON).
+  201's agent now decodes until it gets an object (`_tool_args`).
+- With no `max_tokens`, its closing summary ran for two minutes. Cap output
+  for CPU models.
+
+Body-based routing: one URL (`<gateway>/v1`), model named
+`publishers/<namespace>/models/<name>` (the ids `/v1/models` returns). The
+short name only works on the per-model URL.
+
+## M-2 — In-cluster HTTP listener for MaaS
+
+Added listener `http-internal` (port 80, hostname = the gateway Service DNS
+name) to `maas-default-gateway` so pods can reach MaaS without the router's
+self-signed certificate. Needed by the OpenShell sandbox proxy (course 102).
+
+## S-1 — Agent sandboxes: what 3.6 ships and what it does not
+
+The dashboard's AI hub → Agents → Deployments lists
+`sandboxes.agents.x-k8s.io`. RHOAI does not install that CRD: add the
+**Red Hat build of Agent Sandbox** operator (`agent-sandbox-operator`,
+channel `preview-0.9`). Sandboxes created by OpenShell then appear there as
+"Sandboxed".
+
+## S-2 — OpenShell 0.1.x needs no privileged SCC
+
+Older guides (and Red Hat's agentic-starter-kits READMEs written for 0.0.x)
+say to grant `privileged` to the sandbox service account. OpenShell 0.1.2's
+own OpenShift doc says it is not required, and on Rome a sandbox started and
+enforced policy with the grant removed. Do not add it.
+
+## S-3 — Installing the OpenShell CLI without root
+
+`install.sh` wants root to install an RPM. In a pod, download the static
+build instead: `openshell-x86_64-unknown-linux-musl.tar.gz` from the release.
+
+## S-4 — OpenClaw in the sandbox fails with an fts5 "unable to open database file"
+
+**Symptom.** `openclaw agent --local` exits 1 on first use:
+`fts5: error creating shadow table ...: unable to open database file`. A
+second try then says `Session metadata unavailable (schema-missing)`.
+**Cause.** SQLite picks `/var/tmp` for temp files because it looks writable
+(mode 1777), but the sandbox policy does not allow writes there. The second
+message is the half-created store left by the first failure.
+**Fix.** `export SQLITE_TMPDIR=/tmp TMPDIR=/tmp` before running OpenClaw, and
+delete `~/.openclaw/agents` if a failed run left it behind. Confirmed both
+ways: a fresh state fails without the variable and works with it.
+
+## S-5 — Giving a sandboxed agent a model key it never holds
+
+Import a provider profile (host, port, which binaries, bearer header),
+`openshell provider create --credential MAAS_API_KEY`, attach it to the
+sandbox. Inside, `MAAS_API_KEY` is a placeholder; OpenShell swaps the real
+key in at the boundary, only for the named binaries and host. Network rules
+name the resolved binary (`/usr/local/bin/node`, not a symlink). Manifest:
+`102-noc-assistant-sandboxed/deploy/ocp/openshell/04-openclaw-job.yaml`.
+
+## T-1 — Agent templates: what the 3.6 catalog is
+
+AI hub → Agents → Catalog (Dev Preview) lists the templates from
+`red-hat-data-services/agentic-starter-kits` with their READMEs. It does not
+deploy anything: you build and deploy from the repository (`make`, Helm).
+The A2A LangGraph ↔ CrewAI template runs on Rome unmodified through MaaS
+(`301-closed-loop-netops/template-track/`). Found on the way: its README's
+`message/send` example fails against its own a2a-sdk 1.x server (use
+`SendMessage`), its default deploy opens two Routes to a chat page with no
+login, and with Qwen the sample question is not delegated unless it names
+the specialist.
+
+## G-6 — MCP servers run and catalogued by the platform
+
+3.6 has three MCP pieces under AI hub → MCP servers:
+
+| Tab | Backed by | Notes |
+|---|---|---|
+| Catalog | Red Hat / partner server list | browse and deploy |
+| Registry | MLflow (per project) | `server.json`, access endpoints, tool list |
+| Deployments | `MCPServer` CRs (`mcp.x-k8s.io/v1alpha1`) | DSC component `mcplifecycleoperator: Managed` |
+
+What it took for 101's two servers (`genai-studio/mcp-platform.yaml`):
+
+- `MCPServer` needs `config.port`; the operator creates Deployment and
+  Service named after the CR and reports `status.address.url`. A CR cannot
+  take over an existing Deployment of the same name, so the new servers are
+  `noc-telemetry` / `noc-runbooks` next to the old `*-mcp` ones.
+- The Registry's "Auto-discover tools" button only shows an SDK snippet.
+  Tools get in through `mlflow.genai.refresh_mcp_server_version_tools`,
+  which needs `pip install 'mlflow[mcp]'`; plain `mlflow` plus `mcp` fails
+  with "MCP tool discovery requires the optional MCP dependencies".
+- The Playground does not read the Registry: its server list is still
+  ConfigMap `gen-ai-aa-mcp-servers` (G-4).
+- Consumers moved to the new URLs: ConfigMap `gen-ai-aa-mcp-servers`, the
+  saved agent (reconnect NOC-Telemetry on the MCP tab, then Save), and the
+  102 OpenClaw config and sandbox policy. 102 re-run: OpenClaw found 3 + 1
+  tools and called three of them; no key inside the sandbox.
+
+## G-7 — MCP gateway: one URL in front of the MCP servers
+
+Installed from `redhat-operators` (`mcp-gateway` 0.7.1, channel `preview`)
+with `shared/manifests/rome/rhoai-3.6/mcp-gateway.yaml`; 101's servers are
+added by `genai-studio/mcp-gateway.yaml`. What mattered on Rome:
+
+- Give it its own Gateway (`mcp-system/mcp-gateway`, ClusterIP) instead of
+  a listener on the MaaS gateway: a mistake there cannot take models down
+  (lessons K-1).
+- Both listeners (`mcp` for clients, `mcps` for `<server>.mcp.local`) on the
+  same port, and `privateHost` set explicitly with the `openshift-default`
+  class.
+- The OperatorGroup must be `spec: {}`. OLM also adds Subscriptions for
+  RHCL and its parts in `mcp-system`; they resolve to the already installed
+  operators (CSVs show as Copied), nothing new runs.
+- Registration is Ready within a minute; the broker logs
+  "unable to check conflict, tool id is missing" for each tool. Harmless:
+  list and call work.
+- The model gateway was probed before and after: 6/6 chats 200, no key 401.
+- No auth on this gateway yet (101 teaches the tool loop). An AuthPolicy on
+  the `mcp` listener, like 301's, is the next step.
+
 ## Open
 
-- 201 and 202 not re-run on 3.6.
+- The old `noc-telemetry-mcp` / `noc-runbooks-mcp` Deployments still run
+  on Rome, unused (G-6); delete them with
+  `oc -n agent-school delete deploy,svc noc-telemetry-mcp noc-runbooks-mcp`.
+- Not re-run on 3.6: the 202 pipeline and approved-path run.
+- 302 LLM judge says "ungrounded" on every eval row (E-1).
+- 101's image on Rome predates feature-store mode; the Feast token fix in
+  `tools/lib.py` is untested there until the image is rebuilt.
 - The 101 image on Rome predates the `mlflow` requirement (Job logs
   "mlflow disabled"); rebuild it to get traces.
 - A from-scratch 3.6 base install has not been walked through; Rome's 3.6 is
-  a reinstall over the 3.5 base. `verify.sh` passes on Rome (27 checks,
-  2026-12-02); `platform-patches.sh` is written from the applied commands and
+  a reinstall over the 3.5 base. `verify.sh` passed on Rome (27 checks,
+  2026-12-02) before its model check moved to MaaS keys; re-run it; `platform-patches.sh` is written from the applied commands and
   has not been run end to end yet.
-- OpenShell / agent sandboxes (course 102) not exercised yet.
-- MaaS usage views need metrics in the DSCI monitoring stack.
+- 102: MCP over stdio inside the sandbox is untried (HTTP works); the
+  sandbox image uses community pieces (openshell-base, the openclaw npm
+  package) that Red Hat does not build or scan.
+- MaaS usage pages in the dashboard need the DSCI metrics stack and Perses (M-3).
+- The 301 loop's plan varies between runs on the same data (3 steps one run,
+  an empty "escalate" flow the next); the smoke Job does not assert on it.

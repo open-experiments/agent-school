@@ -1,0 +1,76 @@
+# MCP gateway (Kuadrant mcp-gateway, tech preview): ONE in-cluster MCP URL in
+# front of many MCP servers. Agents connect once and see every registered
+# server's tools, each with a prefix.
+#
+#   http://mcp-gateway-openshift-default.mcp-system.svc.cluster.local:8080/mcp
+#
+# Two steps, because the second half needs the CRDs the operator brings:
+#   oc apply -f mcp-gateway.yaml        # first run: the last object fails (no CRD yet)
+#   oc -n mcp-system wait --for=jsonpath='{.status.phase}'=Succeeded csv/mcp-gateway.v0.7.1 --timeout=300s
+#   oc apply -f mcp-gateway.yaml        # second run: creates the MCPGatewayExtension
+#   oc -n mcp-system get mcpgatewayextension   # READY True
+#
+# Needs Red Hat Connectivity Link (already on Rome). OLM adds Subscriptions
+# for its dependencies in mcp-system; they resolve to the operators already
+# installed and start nothing new. No Route: the gateway is in-cluster only.
+# Servers are added per course (101: genai-studio/mcp-gateway.yaml).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mcp-system
+  labels: {app.kubernetes.io/part-of: agent-school}
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata: {name: mcp-gateway, namespace: mcp-system}
+spec: {}
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata: {name: mcp-gateway, namespace: mcp-system}
+spec:
+  channel: preview
+  name: mcp-gateway
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic
+---
+# Its own Gateway, separate from the model gateway. Both listeners must share
+# one port: "mcp" is what clients call, "mcps" is where the broker reaches
+# each server by an internal hostname (<server>.mcp.local).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: mcp-gateway
+  namespace: mcp-system
+  labels: {app.kubernetes.io/part-of: agent-school}
+  annotations: {networking.istio.io/service-type: ClusterIP}
+spec:
+  gatewayClassName: openshift-default
+  listeners:
+    - name: mcp
+      hostname: mcp-gateway-openshift-default.mcp-system.svc.cluster.local
+      port: 8080
+      protocol: HTTP
+      allowedRoutes: {namespaces: {from: All}}
+    - name: mcps
+      hostname: "*.mcp.local"
+      port: 8080
+      protocol: HTTP
+      allowedRoutes: {namespaces: {from: All}}
+---
+# Turns the Gateway into an MCP gateway: the operator deploys the broker
+# (Deployment mcp-gateway) and the client route for /mcp.
+# privateHost must be set with the openshift-default class.
+apiVersion: mcp.kuadrant.io/v1alpha1
+kind: MCPGatewayExtension
+metadata: {name: mcp-gateway-extension, namespace: mcp-system}
+spec:
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: mcp-gateway
+    namespace: mcp-system
+    sectionName: mcp
+  publicHost: mcp-gateway-openshift-default.mcp-system.svc.cluster.local
+  privateHost: mcp-gateway-openshift-default.mcp-system.svc.cluster.local:8080

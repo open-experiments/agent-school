@@ -101,6 +101,16 @@ FEAST_CA = os.environ.get(
 NFS = ["amf", "smf", "upf"]
 
 
+def _feast_headers():
+    """Feast on RHOAI 3.6 authenticates callers (auth: kubernetes): send
+    this pod's ServiceAccount token. No token file (laptop) -> no header."""
+    h = {"Content-Type": "application/json"}
+    tok = Path("/var/run/secrets/kubernetes.io/serviceaccount/token")
+    if tok.exists():
+        h["Authorization"] = "Bearer " + tok.read_text().strip()
+    return h
+
+
 def sense_post():
     """Fresh anomaly verdicts, straight from the online store."""
     ctx = ssl.create_default_context(
@@ -113,7 +123,7 @@ def sense_post():
             "entities": {"nf": [nf]}}).encode()
         req = urllib.request.Request(
             FEAST_URL + "/get-online-features", data=body,
-            headers={"Content-Type": "application/json"})
+            headers=_feast_headers())
         try:
             with urllib.request.urlopen(req, context=ctx, timeout=15) as r:
                 payload = json.loads(r.read())

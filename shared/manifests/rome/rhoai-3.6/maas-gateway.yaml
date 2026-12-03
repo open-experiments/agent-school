@@ -32,6 +32,13 @@ spec:
         mode: Terminate
         certificateRefs: [{name: router-certs-default}]
       allowedRoutes: {namespaces: {from: All}}
+    # In-cluster callers (agents, Llama Stack, sandboxes) use the Service name
+    # over plain HTTP, so they need no certificate for maas.CLUSTER_DOMAIN.
+    - name: http-internal
+      hostname: maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local
+      port: 80
+      protocol: HTTP
+      allowedRoutes: {namespaces: {from: All}}
 ---
 apiVersion: route.openshift.io/v1
 kind: Route

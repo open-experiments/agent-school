@@ -40,6 +40,11 @@ oc -n openshift-ingress get envoyfilter openshift-ai-inference-authn-ssl >/dev/n
 oc -n openshift-ingress get networkpolicy payload-processing-allow-inference-gateways >/dev/null 2>&1 \
   && ok "payload-processing admits inference gateways" || bad "missing NetworkPolicy" "oc apply -f networkpolicies.yaml"
 
+lim=$(oc -n kuadrant-system get deploy kuadrant-operator-controller-manager -o jsonpath='{.spec.template.spec.containers[0].resources.limits.cpu}' 2>/dev/null)
+case "$lim" in 200m|"") bad "Kuadrant operator CPU limit is ${lim:-unset}: it stalls on MaaS changes and gateways go 503" "./platform-patches.sh (step 5)";; *) ok "Kuadrant operator CPU limit $lim";; esac
+[ "$(oc -n kuadrant-system get endpoints kuadrant-operator-wasm -o jsonpath='{.subsets[0].addresses[0].ip}' 2>/dev/null)" ] \
+  && ok "gateway policy plugin is being served" || bad "gateway policy plugin not served (operator not Ready)" "wait for the operator, then: oc -n openshift-ingress rollout restart deploy/maas-default-gateway-openshift-default"
+
 echo "Model ($MODEL_NS/$MODEL)"
 [ "$(cond llminferenceservice "$MODEL" "$MODEL_NS" Ready)" = True ] && ok "LLMInferenceService Ready" \
   || bad "LLMInferenceService not Ready" "deploy from the model catalog, then oc apply -f vllm-qwen36.yaml"
@@ -47,24 +52,41 @@ free=$(oc get nodes -o jsonpath='{range .items[*]}{.status.allocatable.nvidia\.c
 [ "$free" -ge 1 ] && ok "$free GPU(s) allocatable on the cluster" || bad "no nvidia.com/gpu allocatable" "install the NVIDIA GPU operator"
 [ "$(jp -n "$MODEL_NS" get maasmodelref "$MODEL" '{.status.phase}')" = Ready ] && ok "MaaSModelRef Ready" \
   || bad "MaaSModelRef not Ready (only needed for MaaS)" "oc apply -f maas-qwen.yaml"
-URL="http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/$MODEL_NS/$MODEL/v1/chat/completions"
+# Callers reach the model through MaaS with an API key (maas-keys.yaml).
+KEY_NS="${KEY_NS:-agent-school}"
+U=$(oc -n "$KEY_NS" get secret llm-credentials -o jsonpath='{.data.LLM_BASE_URL}' 2>/dev/null | base64 -d 2>/dev/null)
+K=$(oc -n "$KEY_NS" get secret llm-credentials -o jsonpath='{.data.LLM_API_KEY}' 2>/dev/null | base64 -d 2>/dev/null)
 BODY="{\"model\":\"$MODEL\",\"max_tokens\":20,\"messages\":[{\"role\":\"user\",\"content\":\"Reply with the single word: pong\"}]}"
-out=$(oc -n "$MODEL_NS" run verify-chat-$$ --rm -i --restart=Never --quiet \
-  --image=registry.access.redhat.com/ubi9/ubi-minimal:latest -- \
-  curl -s -m 60 "$URL" -H 'Content-Type: application/json' -d "$BODY" 2>/dev/null)
-case "$out" in *'"content":"'*pong*) ok "in-cluster chat completion answered";;
-  *) bad "in-cluster chat completion failed: ${out:0:120}" "check the gateway pod log in openshift-ingress";; esac
+if [ -z "$K" ] || [ "$K" = none ]; then
+  bad "no MaaS key in $KEY_NS/llm-credentials" "oc apply -f maas-keys.yaml"; out=""
+else
+  ok "MaaS key present in $KEY_NS/llm-credentials"
+  out=$(oc -n "$KEY_NS" run verify-chat-$$ --rm -i --restart=Never --quiet \
+    --image=registry.access.redhat.com/ubi9/ubi-minimal:latest \
+    --env="U=$U" --env="K=$K" --env="B=$BODY" -- sh -c \
+    'echo "nokey=$(curl -s -o /dev/null -w %{http_code} -m 30 $U/models)"; curl -s -m 60 $U/chat/completions -H "Authorization: Bearer $K" -H "Content-Type: application/json" -d "$B"' 2>/dev/null)
+  case "$out" in *nokey=401*) ok "model refuses callers without a key (401)";;
+    *) bad "model answers without a key" "set security.opendatahub.io/enable-auth: \"true\" (vllm-qwen36.yaml)";; esac
+  case "$out" in *'"content":"'*pong*) ok "chat completion through MaaS answered";;
+    *) bad "chat completion through MaaS failed: ${out:0:120}" "check the gateway pod log in openshift-ingress";; esac
+fi
 case "$out" in *'"reasoning":"'?*) bad "model returned reasoning text: thinking is on by default" "add --default-chat-template-kwargs to VLLM_ADDITIONAL_ARGS (vllm-qwen36.yaml); guardrails need it";; *) ok "thinking off by default (guardrails need this)";; esac
 
 if [ -n "$COURSE_NS" ]; then
   echo "Course 101 in $COURSE_NS"
   u=$(oc -n "$COURSE_NS" get secret llm-credentials -o jsonpath='{.data.LLM_BASE_URL}' 2>/dev/null | base64 -d 2>/dev/null)
-  case "$u" in *"$MODEL"*) ok "llm-credentials points at $MODEL";; *) bad "llm-credentials points at '${u:-nothing}'" "oc apply -k 101-noc-assistant/deploy/ocp/rome";; esac
+  case "$u" in *"$MODEL"*) ok "llm-credentials points at $MODEL";; *) bad "llm-credentials points at '${u:-nothing}'" "oc apply -f shared/manifests/rome/rhoai-3.6/maas-keys.yaml";; esac
   oc -n "$COURSE_NS" get istag noc-assistant:latest >/dev/null 2>&1 && ok "image noc-assistant:latest built" \
     || bad "image noc-assistant:latest missing" "oc -n $COURSE_NS start-build noc-assistant --follow"
-  for d in noc-telemetry-mcp noc-runbooks-mcp; do
-    [ "$(jp -n "$COURSE_NS" get deployment "$d" '{.status.readyReplicas}')" = 1 ] && ok "MCP server $d ready" \
-      || bad "MCP server $d not ready" "oc apply -f 101-noc-assistant/deploy/ocp/rome/genai-studio/mcp-servers.yaml"
+  for d in noc-telemetry noc-runbooks; do
+    [ "$(jp -n "$COURSE_NS" get mcpserver "$d" '{.status.conditions[?(@.type=="Ready")].status}')" = True ] && ok "MCP server $d ready (platform-managed)" \
+      || bad "MCP server $d not ready" "oc apply -f 101-noc-assistant/deploy/ocp/rome/genai-studio/mcp-platform.yaml"
+  done
+  [ "$(jp -n mcp-system get mcpgatewayextension mcp-gateway-extension '{.status.conditions[?(@.type=="Ready")].status}')" = True ] && ok "MCP gateway ready" \
+    || bad "MCP gateway not ready" "oc apply -f shared/manifests/rome/rhoai-3.6/mcp-gateway.yaml (twice, see its header)"
+  for d in noc-telemetry noc-runbooks; do
+    [ "$(jp -n "$COURSE_NS" get mcpserverregistration "$d" '{.status.conditions[?(@.type=="Ready")].status}')" = True ] && ok "MCP server $d behind the gateway" \
+      || bad "MCP server $d not on the gateway" "oc apply -f 101-noc-assistant/deploy/ocp/rome/genai-studio/mcp-gateway.yaml"
   done
   oc -n "$APPS_NS" get configmap gen-ai-aa-mcp-servers >/dev/null 2>&1 && ok "MCP servers registered for Gen AI studio" \
     || bad "MCP registration missing" "oc apply -f 101-noc-assistant/deploy/ocp/rome/genai-studio/mcp-registration.yaml"

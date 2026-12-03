@@ -50,8 +50,11 @@ spec:
               faiss-cpu autoevals sqlalchemy mcp greenlet &&
               exec llama stack run /config/run.yaml
           env:
-            - {name: VLLM_URL,
-               value: "http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1"}
+            # MaaS URL and API key, minted by shared/manifests/rome/rhoai-3.6/maas-keys.yaml
+            - name: VLLM_URL
+              valueFrom: {secretKeyRef: {name: llama-stack-maas, key: VLLM_URL}}
+            - name: VLLM_API_TOKEN
+              valueFrom: {secretKeyRef: {name: llama-stack-maas, key: VLLM_API_TOKEN}}
           ports:
             - {containerPort: 8321, name: http}
           startupProbe:

@@ -30,9 +30,10 @@ on one RTX 4090D 48 GB, deployed from the RHOAI model catalog
 (`rome/rhoai-3.6/`):
 
 ```
-# in-cluster (agent pods), no token
-LLM_BASE_URL=http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
-LLM_API_KEY=none
+# in-cluster (agent pods): MaaS, key from the llm-credentials Secret
+# (written by rome/rhoai-3.6/maas-keys.yaml, never typed by hand)
+LLM_BASE_URL=http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
+LLM_API_KEY=<from Secret>
 LLM_MODEL=redhataiqwen36-35b-a3b-fp8
 
 # laptop, through Models-as-a-Service (create a key in Gen AI studio -> API keys)

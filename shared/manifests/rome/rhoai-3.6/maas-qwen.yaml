@@ -1,4 +1,5 @@
-# Publish Qwen through Models-as-a-Service on RHOAI 3.6.
+# Publish the models through Models-as-a-Service on RHOAI 3.6:
+# Qwen (GPU, vllm-qwen36.yaml) and the small CPU model (vllm-small-cpu.yaml).
 # Prereqs: gateways.yaml (maas-default-gateway Programmed), authorino-tls.yaml,
 # networkpolicies.yaml, and the LLMInferenceService routed to
 # maas-default-gateway (vllm-qwen36.yaml).
@@ -17,6 +18,16 @@ spec:
     name: redhataiqwen36-35b-a3b-fp8
 ---
 apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: small-cpu
+  namespace: telco-aix
+spec:
+  modelRef:
+    kind: LLMInferenceService
+    name: small-cpu
+---
+apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSAuthPolicy
 metadata:
   name: qwen-all-users
@@ -24,6 +35,7 @@ metadata:
 spec:
   modelRefs:
     - {name: redhataiqwen36-35b-a3b-fp8, namespace: telco-aix}
+    - {name: small-cpu, namespace: telco-aix}
   subjects:
     groups:
       - name: system:authenticated
@@ -39,6 +51,10 @@ spec:
       - name: system:authenticated
   modelRefs:
     - name: redhataiqwen36-35b-a3b-fp8
+      namespace: telco-aix
+      tokenRateLimits:
+        - {limit: 500000, window: 1m}
+    - name: small-cpu
       namespace: telco-aix
       tokenRateLimits:
         - {limit: 500000, window: 1m}

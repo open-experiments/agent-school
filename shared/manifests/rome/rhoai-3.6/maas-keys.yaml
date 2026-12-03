@@ -1,0 +1,103 @@
+# One MaaS API key per consumer, each on its own plan (maas-plans.yaml),
+# written straight into Secrets. Nobody sees or copies a key: the Job asks
+# MaaS for it and stores it.
+#
+#   oc new-project agent-school; oc new-project think-tank   # if missing
+#   oc apply -f maas-plans.yaml -f maas-keys.yaml
+#   oc -n agent-school logs -f job/maas-mint-keys            # one "200" per key
+#
+# Secret                             plan               used by
+#   agent-school/llm-credentials     agents-standard    courses 101 201 202 301
+#   think-tank/llm-credentials       external-limited   course 301 think-tank
+#   agent-school/llama-stack-maas    platform-services  Llama Stack (301 judges, 302)
+#   agent-school/playground-maas     platform-services  Gen AI studio custom endpoint
+#   agent-school/maas-demo-throttled demo-throttled     maas-broker-demo.yaml
+#
+# Rotate: delete the Job and apply again. It mints new keys, restarts the
+# consumers, then revokes this ServiceAccount's older keys.
+# Change MODEL_NS / MODEL below for your cluster.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: maas-keyminter, namespace: agent-school}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: maas-keyminter-edit, namespace: agent-school}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects: [{kind: ServiceAccount, name: maas-keyminter, namespace: agent-school}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: maas-keyminter-edit, namespace: think-tank}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+subjects: [{kind: ServiceAccount, name: maas-keyminter, namespace: agent-school}]
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: maas-mint-keys, namespace: agent-school}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: maas-keyminter
+      containers:
+        - name: mint
+          image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: MODEL_NS, value: telco-aix}
+            - {name: MODEL, value: redhataiqwen36-35b-a3b-fp8}
+          command:
+            - /bin/bash
+            - -c
+            - |
+              # MaaS accepts this pod's ServiceAccount token as the caller identity.
+              S=http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local
+              U=$S/$MODEL_NS/$MODEL/v1
+              T=$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)
+              api() { curl -s -m 20 -H "Authorization: Bearer $T" -H 'Content-Type: application/json' "$@"; }
+              NEW=""
+              mint() {   # mint <key-name> <plan> <description>  -> sets K, never prints it
+                R=$(api -X POST $S/maas-api/v1/api-keys \
+                  -d "{\"name\":\"$1\",\"description\":\"Agent School: $3\",\"subscription\":\"$2\"}")
+                K=$(echo "$R" | grep -o 'sk-oai-[A-Za-z0-9_-]*' | head -1)
+                [ -n "$K" ] || { echo "FAIL $1: $(echo "$R" | head -c 300)"; exit 1; }
+                NEW="$NEW $(echo "$R" | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)"
+                echo "$1 on plan $2: minted, /v1/models -> $(curl -s -m 20 -o /dev/null -w '%{http_code}' $U/models -H "Authorization: Bearer $K")"
+              }
+              put() {    # put <namespace> <secret> key=value...
+                ns=$1; name=$2; shift 2
+                oc -n $ns create secret generic $name "${@/#/--from-literal=}" \
+                  --dry-run=client -o yaml | oc apply -f - | tail -1
+              }
+              mint course-agents agents-standard "courses 101 201 202 301"
+              put agent-school llm-credentials LLM_BASE_URL=$U LLM_API_KEY=$K LLM_MODEL=$MODEL
+              mint think-tank external-limited "course 301 think-tank"
+              put think-tank llm-credentials LLM_BASE_URL=$U LLM_API_KEY=$K LLM_MODEL=$MODEL
+              mint llama-stack platform-services "Llama Stack, 301 judges and 302"
+              put agent-school llama-stack-maas VLLM_URL=$U VLLM_API_TOKEN=$K
+              mint playground platform-services "Gen AI studio Playground"
+              put agent-school playground-maas url=$U api_key=$K
+              mint demo-throttled demo-throttled "tiny plan for the 429 demo"
+              put agent-school maas-demo-throttled url=$U api_key=$K model=$MODEL
+
+              echo "restart consumers so they read the new keys"
+              for d in diagnostic-agent planning-agent llama-stack; do
+                oc -n agent-school rollout restart deploy/$d 2>/dev/null | tail -1
+              done
+              oc -n think-tank rollout restart deploy/think-tank 2>/dev/null | tail -1
+              for d in diagnostic-agent planning-agent llama-stack; do
+                oc -n agent-school rollout status deploy/$d --timeout=300s 2>/dev/null | tail -1
+              done
+              oc -n think-tank rollout status deploy/think-tank --timeout=300s 2>/dev/null | tail -1
+
+              echo "revoke this ServiceAccount's older keys"
+              OLD=$(api -X POST $S/maas-api/v1/api-keys/search -d '{"filters":{"status":["active"]}}' \
+                    | grep -o '"id":"[^"]*"' | cut -d'"' -f4)
+              for id in $OLD; do
+                case " $NEW " in *" $id "*) ;; *)
+                  echo "  revoke $id -> $(api -o /dev/null -w '%{http_code}' -X DELETE $S/maas-api/v1/api-keys/$id)";;
+                esac
+              done

@@ -1,0 +1,26 @@
+# Red Hat build of Agent Sandbox (preview-0.9): the Sandbox CRDs
+# (sandboxes.agents.x-k8s.io) that OpenShell's Kubernetes driver creates and
+# that the RHOAI 3.6 dashboard lists under AI hub -> Agents -> Deployments.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-sandbox-system
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: agent-sandbox-system
+  namespace: agent-sandbox-system
+spec: {}
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: agent-sandbox-operator
+  namespace: agent-sandbox-system
+spec:
+  channel: preview-0.9
+  name: agent-sandbox-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic

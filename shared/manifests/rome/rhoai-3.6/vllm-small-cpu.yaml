@@ -1,0 +1,71 @@
+# A second, small model on CPU only (no GPU): IBM Granite 4.0 H Tiny from
+# the Red Hat AI catalog. It is called "small-cpu" so the plans and agents
+# do not change when you swap the model behind it. It gives the gateway two models to
+# broker, so agents can send routine steps to the cheap one (course 201:
+# LLM_MODEL_SMALL) and keep the large model for the hard step.
+#
+#   IMG=$(oc -n redhat-ods-applications get llminferenceserviceconfig -o name | grep 'llm-template-cpu$' | tail -1 \
+#         | xargs oc -n redhat-ods-applications get -o jsonpath='{.spec.template.containers[0].image}')
+#   sed "s#CPU_IMAGE#$IMG#" vllm-small-cpu.yaml | oc apply -f -    # first start pulls a large model image (about 6 min)
+#   oc -n telco-aix get llminferenceservice small-cpu -w
+#
+# Pick a model stored as BF16/FP16: FP8-quantized catalog models (most of
+# the small ones) crash on CPU in vLLM's FP8 weight loader.
+#
+# The LLMInferenceServiceConfig is the CPU runtime (image copied from the
+# platform template *-kserve-config-llm-template-cpu, as above).
+# On Rome: ready about 8 minutes after apply, 16 GiB RAM in use, about
+# 6 tokens a second on 16 cores.
+apiVersion: serving.kserve.io/v1alpha2
+kind: LLMInferenceServiceConfig
+metadata:
+  name: small-cpu
+  namespace: telco-aix
+spec:
+  model: {uri: ""}
+  template:
+    containers:
+      - name: main
+        image: CPU_IMAGE
+        resources: {}
+---
+apiVersion: serving.kserve.io/v1alpha2
+kind: LLMInferenceService
+metadata:
+  name: small-cpu
+  namespace: telco-aix
+  labels:
+    opendatahub.io/dashboard: "true"
+    opendatahub.io/genai-asset: "true"
+  annotations:
+    openshift.io/display-name: RedHatAI/granite-4.0-h-tiny (CPU)
+    opendatahub.io/model-type: generative
+    opendatahub.io/model-capabilities: '["Tool calling"]'
+    opendatahub.io/genai-use-case: Small, cheap model on CPU for routine agent steps
+    security.opendatahub.io/enable-auth: "true"
+spec:
+  baseRefs:
+    - name: small-cpu
+  model:
+    name: small-cpu
+    uri: oci://registry.redhat.io/rhai/modelcar-granite-4-0-h-tiny:3.0
+  replicas: 1
+  router:
+    route: {}
+    gateway:
+      refs:
+        - {name: openshift-ai-inference, namespace: openshift-ingress}
+        - {name: maas-default-gateway, namespace: openshift-ingress}
+  template:
+    containers:
+      - name: main
+        env:
+          - name: VLLM_ADDITIONAL_ARGS
+            value: >-
+              --max-model-len=16384
+              --enable-auto-tool-choice --tool-call-parser=hermes
+          - {name: OMP_NUM_THREADS, value: "16"}
+          - {name: VLLM_CPU_KVCACHE_SPACE, value: "8"}
+        resources:
+          requests: {cpu: "16", memory: 32Gi}
+          limits: {cpu: "16", memory: 48Gi}

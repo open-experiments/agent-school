@@ -6,9 +6,9 @@ waiting for the model to load.
 
 ```mermaid
 flowchart LR
-  S1[1 Check the base] --> S2[2 Platform pack] --> S3[3 Model] --> S4[4 Verify] --> S5[5 Course 101]
-  S5 --> J[Job track<br/>agent code in a pod]
-  S5 --> P[Gen AI studio track<br/>agent built in the Playground]
+  S1[1 Check the base] --> S2[2 Platform pack] --> S3[3 Model] --> S4[4 API keys] --> S5[5 Verify] --> S6[6 Course 101]
+  S6 --> J[Job track<br/>agent code in a pod]
+  S6 --> P[Gen AI studio track<br/>agent built in the Playground]
 ```
 
 ## What you need
@@ -49,11 +49,34 @@ MCP servers**.
 1. `oc new-project telco-aix` (or your own; see "Values to change" in the pack README).
 2. Dashboard → AI hub → Models → Catalog → **Qwen3.6-35B-A3B-FP8** → Deploy
    into that project with a one-GPU hardware profile. Tick *AI asset
-   endpoint* and capability *Tool calling*; leave token auth off.
+   endpoint* and capability *Tool calling*.
 3. `oc apply -f vllm-qwen36.yaml -f maas-qwen.yaml`
 4. Wait about five minutes for the pod to become Ready.
 
-## 4. Verify
+## 4. API keys
+
+Every caller reaches the model through Models-as-a-Service with its own API
+key, on a plan with its own token budget. One Job mints the keys and stores
+them in Secrets, so no key is ever copied by hand.
+
+```bash
+oc new-project agent-school; oc new-project think-tank
+oc apply -f maas-plans.yaml -f maas-keys.yaml
+oc -n agent-school logs -f job/maas-mint-keys      # five lines ending in 200
+```
+
+```mermaid
+flowchart LR
+  J[Job maas-mint-keys] -->|asks for a key| M[MaaS]
+  J -->|writes| S[Secret llm-credentials]
+  S --> A[Agent pod] -->|Bearer key| M --> Q[Qwen3.6]
+```
+
+To watch the gateway limit one consumer while another keeps working, and to
+see tokens per plan, read "The gateway as inference broker" in the pack
+README.
+
+## 5. Verify
 
 ```bash
 ./verify.sh
@@ -61,11 +84,11 @@ MCP servers**.
 
 Every line should say PASS. Each FAIL prints the fix.
 
-## 5. Course 101
+## 6. Course 101
 
 ```bash
 cd ../../../../101-noc-assistant
-oc new-project agent-school
+oc project agent-school
 oc apply -k deploy/ocp/rome
 oc start-build noc-assistant --follow
 ```
@@ -94,14 +117,17 @@ COURSE_NS=agent-school ../shared/manifests/rome/rhoai-3.6/verify.sh
 
 ## Where each course stands on 3.6
 
+All of these were re-run on Rome with token auth on and every caller using
+its own MaaS key (2026-12-03).
+
 | Course | On RHOAI 3.6 | Notes |
 |---|---|---|
-| 101 NOC Assistant | **Working** — Job and Gen AI studio tracks run on Rome | this quickstart |
-| 102 Sandboxed | Not tried | agent sandboxes / OpenShell not exercised yet |
-| 201 RCA Investigator | Config switched to the new model, **not re-run** | `deploy/ocp/rome` |
-| 202 Fraud Triage | **Not re-run** since the upgrade | serving pods are up |
-| 301 Closed-Loop NetOps | **Working** — full loop smoke and the quant + qual planning drill pass on Qwen | governed scorer route and judge both exercised; see lessons C-1 for the think-tank secret |
-| 302 Energy Optimizer | **Working** — one optimize episode passes on Qwen (propose, simulate, score, judge, accept) | ConfigMap renamed to `llama-stack-config-302`; the GenAI eval job was not re-run |
+| 101 NOC Assistant | **Working** — Job and Gen AI studio tracks run on Rome; MCP servers run as platform `MCPServer`s, are listed in the MCP registry (`genai-studio/mcp-platform.yaml`) and sit behind one MCP gateway URL (`genai-studio/mcp-gateway.yaml`) | this quickstart |
+| 102 Sandboxed | **Working** — OpenClaw answers the NOC question inside an OpenShell sandbox, through MaaS, with a key it never holds; four denial labs captured | community sandbox image; see `102-noc-assistant-sandboxed/QA/` |
+| 201 RCA Investigator | **Working** — RCA Job produces an evidence-cited report; the LLM-judge Job logs verdicts on the traces; `job-rca-routed.yaml` splits the work between a small CPU model and Qwen through one gateway URL | judge needs ConfigMap `rca-eval-src` (header of `job-judge.yaml`) |
+| 202 Fraud Triage | **Working** — triage Job scores 6 cases on the served model and parks escalations at the approval gate | all 6 decisions came from the policy rail, so the LLM path was not exercised; pipeline not re-run |
+| 301 Closed-Loop NetOps | **Working** (plus `template-track/`: the Red Hat A2A agent template running unmodified through the gateway) — full loop smoke and the quant + qual planning drill pass on Qwen | governed scorer route and judge both exercised; see lessons C-1 for the think-tank secret |
+| 302 Energy Optimizer | **Working** — one optimize episode passes on Qwen (propose, simulate, score, judge, accept) | ConfigMap renamed to `llama-stack-config-302`; GenAI eval Job runs natively (lessons E-1); its LLM judge needs a look |
 
 ## If something breaks
 
@@ -112,4 +138,7 @@ with symptom, cause and fix. The three you are most likely to meet:
 |---|---|
 | Playground stuck on "Creating playground", pods multiplying | G-1 |
 | "Content was flagged by guardrails" on every message | G-2 |
+| Flagged on a normal answer, part-way through | G-5 |
+| 301 loop passes with `steps=0` | C-2 |
 | MaaS `/v1/models` works but chat returns 500 | P-3 |
+| An agent gets 401 from the model | M-1: run `maas-keys.yaml`, then restart the pod |

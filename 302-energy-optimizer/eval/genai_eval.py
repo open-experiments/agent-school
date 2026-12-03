@@ -57,6 +57,14 @@ if ws:
     def _shim(host_creds, endpoint, method, *a, **kw):
         h = dict(kw.pop("extra_headers", None) or {})
         h["X-MLFLOW-WORKSPACE"] = ws
+        # RHOAI serves MLflow under /mlflow but the OTLP span endpoint at
+        # the root: POST <uri>/mlflow/v1/traces is a 404 and no span is
+        # stored (same fix as 201's agent and judge runner).
+        if (endpoint == "/v1/traces"
+                and host_creds.host.rstrip("/").endswith("/mlflow")):
+            import copy
+            host_creds = copy.copy(host_creds)
+            host_creds.host = host_creds.host.rstrip("/")[:-len("/mlflow")]
         return _orig(host_creds, endpoint, method, *a,
                      extra_headers=h, **kw)
 
@@ -209,6 +217,7 @@ except Exception as e:  # noqa: BLE001
 
 
 # ------------------------------------------------------------- predict_fn
+@mlflow.trace
 def predict_fn(savings_pct, qos_dropped_pct, min_savings_pct,
                max_qos_drop_pct, min_efficiency, proposal,
                acceptable_decisions=None, note=None):
@@ -340,23 +349,20 @@ except Exception as e:  # noqa: BLE001
 # the EA note in _rec; the server-side dataset keeps the real
 # expectations for the Datasets tab).
 #
-# EA-13: mlflow.genai.evaluate() is trace-centric, and this managed
-# server's workspace proxy does not expose the 3.4 client's trace-span
-# ingest endpoint (span export -> ENDPOINT_NOT_FOUND, harness trace
-# never persists, '.to_json' on None crashes). So: try the native
-# harness first; if it hits the trace wall, run the SAME predict + SAME
-# scorers manually and log a full evaluation run (per-row table +
-# aggregate metrics) as a normal MLflow run. Same measurements, honest
-# provenance.
+# mlflow.genai.evaluate() needs one trace per row, tagged with its eval
+# request id. Two things used to break that here (RHOAI 3.6 finding E-1):
+#   1. a2a-sdk emits its own OpenTelemetry spans, so MLflow's "is this
+#      function already traced?" probe said yes and did not wrap
+#      predict_fn; no MLflow trace existed and '.to_json' on None crashed.
+#      Fix: predict_fn carries @mlflow.trace explicitly.
+#   2. spans were POSTed to <uri>/mlflow/v1/traces (404); fixed in _shim.
+# The manual path below stays as a fallback: same rows, same scorers,
+# logged as a plain MLflow run.
 EVAL_ROWS = [{"inputs": r["inputs"]} for r in RECORDS]
 try:
     if os.environ.get("SKIP_NATIVE", "0") == "1":
-        # EA-13 wall is already established on this server; skipping the
-        # native attempt saves ~8 predict calls' worth of judge + scorer
-        # gateway traffic on reruns.
-        raise RuntimeError("SKIP_NATIVE=1 (EA-13: server lacks "
-                           "trace-span ingest; going straight to the "
-                           "manual path)")
+        # Skip the native harness and go straight to the manual path.
+        raise RuntimeError("SKIP_NATIVE=1")
     results = mlflow.genai.evaluate(
         data=EVAL_ROWS,
         predict_fn=predict_fn,
@@ -414,7 +420,7 @@ except Exception as e:  # noqa: BLE001
     with mlflow.start_run(run_name="genai-eval-judge-groundedness"):
         mlflow.log_param("dataset", DATASET_NAME)
         mlflow.log_param("rows", n)
-        mlflow.log_param("mode", "manual-fallback (EA-13)")
+        mlflow.log_param("mode", "manual-fallback")
         mlflow.log_param("judge_agent", JUDGE_URL)
         mlflow.log_metric("decision_correctness_rate",
                           agg["decision_correctness"] / n)

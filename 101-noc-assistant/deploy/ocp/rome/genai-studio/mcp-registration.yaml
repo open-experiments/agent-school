@@ -15,13 +15,13 @@ metadata:
 data:
   NOC-Telemetry: |
     {
-      "url": "http://noc-telemetry-mcp.agent-school.svc.cluster.local:8000/mcp",
+      "url": "http://noc-telemetry.agent-school.svc.cluster.local:8000/mcp",
       "description": "Agent School 101: 5G core KPI summaries, Isolation Forest anomaly detection and the active alert feed (AMF/SMF/UPF).",
       "transport": "streamable-http"
     }
   NOC-Runbooks: |
     {
-      "url": "http://noc-runbooks-mcp.agent-school.svc.cluster.local:8000/mcp",
+      "url": "http://noc-runbooks.agent-school.svc.cluster.local:8000/mcp",
       "description": "Agent School 101: search the NOC runbooks for remediation steps.",
       "transport": "streamable-http"
     }

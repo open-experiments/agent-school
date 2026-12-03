@@ -1,9 +1,9 @@
 # Rome-sandbox overlay for 101 (see shared/manifests/vllm-rhoai.md, Option E).
 # Points the agent at the in-cluster Qwen3.6 endpoint (RHOAI 3.6, one GPU;
-# shared/manifests/rome/rhoai-3.6/) and generates the llm-credentials Secret
-# the base manifests expect. No token: the inference gateway is in-cluster.
+# shared/manifests/rome/rhoai-3.6/) through MaaS. The llm-credentials Secret
+# the base manifests expect comes from maas-keys.yaml (a MaaS API key).
 #
-#   oc apply -k deploy/ocp/rome        # ImageStream/BuildConfig + CronJob + Secret
+#   oc apply -k deploy/ocp/rome        # ImageStream/BuildConfig + CronJob
 #   oc start-build noc-assistant --follow
 #   oc create -f deploy/ocp/job-ask.yaml
 #
@@ -22,12 +22,9 @@ resources:
   - kueue.yaml                   # LocalQueue (cluster prereqs in file header)
   - featurestore-fivegprod.yaml   # Feast store CR (see file header for first-boot note)
 
-secretGenerator:
-  - name: llm-credentials
-    literals:
-      - LLM_BASE_URL=http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
-      - LLM_API_KEY=none
-      - LLM_MODEL=redhataiqwen36-35b-a3b-fp8
+# llm-credentials (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL) is NOT generated here.
+# It holds a MaaS API key, minted once per cluster by
+#   oc apply -f shared/manifests/rome/rhoai-3.6/maas-keys.yaml
 
 # Every agent run lands in the RHOAI Experiments tab: the base manifests
 # import this ConfigMap as optional env, the agent's _enable_mlflow() does

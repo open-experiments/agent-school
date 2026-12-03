@@ -135,22 +135,11 @@ opendatahub.io/feast=true
 
 ## Step 2: Wiring secrets and config
 
-**Why:** this is the agent's entire external configuration, expressed as standard Kubernetes objects. The Secret tells the agent where its LLM lives; because the model runs in-cluster, the "key" is a placeholder and no credential ever leaves the cluster. The two ConfigMaps are deliberately **optional** wiring (the workloads mount them with `optional: true`): with `mlflow-tracking` present every run is traced, without it the same image runs untraced; with `feature-store-client` present the agent's telemetry tools read the live Feast online store, without it they fall back to bundled CSVs. Config decides behavior, never a code change. That is the 12-factor discipline the whole series builds on.
+**Why:** this is the agent's entire external configuration, expressed as standard Kubernetes objects. The Secret tells the agent where its LLM lives; the key in it is a MaaS API key minted in-cluster by `shared/manifests/rome/rhoai-3.6/maas-keys.yaml` and written straight into the Secret, so nobody handles it by hand. The two ConfigMaps are deliberately **optional** wiring (the workloads mount them with `optional: true`): with `mlflow-tracking` present every run is traced, without it the same image runs untraced; with `feature-store-client` present the agent's telemetry tools read the live Feast online store, without it they fall back to bundled CSVs. Config decides behavior, never a code change. That is the 12-factor discipline the whole series builds on.
 
 **Do (Console):** click the **+** (Import YAML) button and paste, editing nothing:
 
 ```yaml
-apiVersion: v1
-kind: Secret
-metadata:
-  name: llm-credentials
-  namespace: agent-school
-type: Opaque
-stringData:
-  LLM_BASE_URL: http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
-  LLM_API_KEY: none
-  LLM_MODEL: redhataiqwen36-35b-a3b-fp8
----
 apiVersion: v1
 kind: ConfigMap
 metadata:

@@ -1,0 +1,127 @@
+# OpenClaw answers the NOC question from inside sandbox "noc" (created by
+# 03-lab-job.yaml). The model call goes through MaaS with a key the sandbox
+# never holds; the tools are course 101's MCP servers.
+#
+# Prereq: the key OpenShell injects at the boundary, copied without showing it:
+#   oc -n agent-school get secret playground-maas -o jsonpath='{.data.api_key}' | base64 -d \
+#     | oc -n openshell create secret generic maas-key --from-file=MAAS_API_KEY=/dev/stdin
+#
+#   oc apply -f 04-openclaw-job.yaml
+#   oc -n openshell wait --for=condition=complete job/lab102-openclaw --timeout=900s
+#   oc -n openshell get cm lab102-openclaw-evidence -o jsonpath='{.data.out\.txt}' > ../../../QA/openclaw-transcript.txt
+#   oc -n openshell get cm lab102-openclaw-answer   -o jsonpath='{.data.answer\.json}' > ../../../QA/openclaw-answer.json
+#
+# Re-run: oc -n openshell delete job lab102-openclaw, then apply again.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab102-openclaw-src
+  namespace: openshell
+data:
+  # Provider profile: where the key may be sent, by which binaries, and how.
+  maas-profile.yaml: |
+    id: maas-internal
+    display_name: MaaS in-cluster (Qwen)
+    description: RHOAI Models-as-a-Service gateway, in-cluster HTTP listener
+    category: inference
+    credentials:
+      - name: api_key
+        description: MaaS API key
+        env_vars: [MAAS_API_KEY]
+        required: true
+        auth_style: bearer
+        header_name: authorization
+    endpoints:
+      - host: maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local
+        port: 80
+        protocol: rest
+        access: read-write
+        enforcement: enforce
+    binaries: [/usr/bin/curl, /usr/local/bin/node]
+    inference_capable: true
+  # OpenClaw config. ${MAAS_API_KEY} resolves to OpenShell's placeholder
+  # inside the sandbox; the real key is swapped in at the network boundary.
+  openclaw.json: |
+    {
+      "gateway": {"mode": "local"},
+      "agents": {"defaults": {"model": {"primary": "maas/redhataiqwen36-35b-a3b-fp8"}, "sandbox": {"mode": "off"}}},
+      "models": {"mode": "replace", "providers": {"maas": {
+        "baseUrl": "http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1",
+        "api": "openai-completions",
+        "apiKey": "${MAAS_API_KEY}",
+        "models": [{"id": "redhataiqwen36-35b-a3b-fp8", "name": "Qwen3.6-35B-A3B", "reasoning": false,
+                    "input": ["text"], "contextWindow": 131072, "maxTokens": 4096}]}}},
+      "mcp": {"servers": {
+        "noc-telemetry": {"url": "http://noc-telemetry.agent-school.svc.cluster.local:8000/mcp", "transport": "streamable-http"},
+        "noc-runbooks":  {"url": "http://noc-runbooks.agent-school.svc.cluster.local:8000/mcp", "transport": "streamable-http"}}},
+      "tools": {"deny": ["group:web", "browser"]}
+    }
+  run.sh: |
+    export HOME=/tmp; cd /tmp; exec > >(tee /tmp/out.txt) 2>&1
+    curl -sfL https://github.com/NVIDIA/OpenShell/releases/download/v0.1.2/openshell-x86_64-unknown-linux-musl.tar.gz | tar xz; OS=/tmp/openshell
+    M=/tmp/.config/openshell/gateways/rome/mtls; mkdir -p $M; cp /tls/* $M/
+    $OS gateway add https://openshell.openshell.svc.cluster.local:8080 --local --name rome >/dev/null 2>&1
+    c(){ sed 's/\x1b\[[0-9;]*m//g'; }
+    ex(){ echo "\$ $1" | cut -c1-200; $OS sandbox exec -n noc --no-tty --timeout $3 -- bash -c "$1" 2>&1 | c | tail -$2; }
+    NODE=/usr/local/bin/node     # resolved path; OpenShell matches the real binary, not a symlink
+
+    echo "### 1 provider: the key lives in the OpenShell gateway, not in the sandbox"
+    $OS profile import -f /src/maas-profile.yaml 2>&1 | c | tail -1
+    $OS provider create --name maas-int --type maas-internal --credential MAAS_API_KEY 2>&1 | c | tail -1
+    $OS sandbox provider attach noc maas-int --wait 2>&1 | c | tail -1
+
+    echo "### 2 policy: node may reach the two MCP servers (hot reload)"
+    for h in noc-telemetry noc-runbooks; do
+      $OS policy update noc --rule-name $(echo $h | tr - _) --binary $NODE \
+        --add-endpoint $h.agent-school.svc.cluster.local:8000:read-write:rest:enforce --wait 2>&1 | c | tail -1
+    done
+
+    echo "### 3 OpenClaw config and tool discovery"
+    B=$(base64 -w0 /src/openclaw.json)
+    ex "mkdir -p \$HOME/.openclaw && echo $B | base64 -d > \$HOME/.openclaw/openclaw.json && openclaw config validate 2>&1 | tail -1" 3 60
+    ex 'openclaw mcp probe 2>&1 | grep "^- "' 4 120
+
+    echo "### 4 the agent turn"
+    # SQLITE_TMPDIR: SQLite otherwise picks /var/tmp, which looks writable but
+    # is outside the sandbox policy, and OpenClaw fails with an fts5 error.
+    ex 'cd /sandbox && export SQLITE_TMPDIR=/tmp TMPDIR=/tmp && openclaw agent --local --session-id noc102-$(date +%s) --json -m "What is wrong in the 5G core right now, and what does the runbook say to do first? Use the noc-telemetry and noc-runbooks tools." > /sandbox/answer.json 2> /sandbox/answer.err; echo rc=$?; wc -c < /sandbox/answer.json' 3 480
+    ex 'grep -o "noc-[a-z]*__[a-z_]*" /sandbox/answer.json | sort | uniq -c; grep -o "\"provider\": *\"[^\"]*\"" /sandbox/answer.json | sort | uniq -c | head -2' 8 30
+
+    echo "### 5 credentials inside the sandbox"
+    ex 'echo "MAAS_API_KEY starts with: $(echo $MAAS_API_KEY | cut -c1-17)..."; echo "real keys in env: $(env | grep -c sk-oai)"; echo "real keys on disk: $(grep -rl sk-oai /sandbox 2>/dev/null | wc -l)"' 4 30
+
+    echo "### 6 the same node binary, where the policy does not allow it"
+    ex 'node -e "fetch(\"https://api.github.com/zen\").then(r=>console.log(\"status\",r.status)).catch(e=>console.log(\"DENIED\",(e.cause&&e.cause.code)||e.message))"' 2 40
+
+    echo "### 7 boundary log"
+    $OS logs noc --since 15m --source sandbox 2>&1 | c | grep "node" | grep "DENIED\|ALLOWED" | cut -c1-220 | tail -8
+    echo OPENCLAW_DONE
+    oc -n openshell create configmap lab102-openclaw-evidence --from-file=/tmp/out.txt --dry-run=client -o yaml | oc apply -f - >/dev/null
+    $OS sandbox exec -n noc --no-tty --timeout 30 -- cat /sandbox/answer.json > /tmp/answer.json 2>/dev/null
+    oc -n openshell create configmap lab102-openclaw-answer --from-file=/tmp/answer.json --dry-run=client -o yaml | oc apply -f - >/dev/null
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lab102-openclaw
+  namespace: openshell
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 900
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: openshell-installer
+      volumes:
+        - {name: tls, secret: {secretName: openshell-client-tls}}
+        - {name: src, configMap: {name: lab102-openclaw-src}}
+      containers:
+        - name: lab
+          image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+          envFrom:
+            - secretRef: {name: maas-key}     # MAAS_API_KEY, handed to the OpenShell gateway only
+          command: [/bin/bash, /src/run.sh]
+          volumeMounts:
+            - {name: tls, mountPath: /tls}
+            - {name: src, mountPath: /src}

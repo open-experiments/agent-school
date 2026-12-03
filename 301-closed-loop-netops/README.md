@@ -264,6 +264,13 @@ actual cluster. Every step of both paths is an MLflow run:
 
 ![Closed loop runs](./images/rhoai/loop-closed-runs.png)
 
+## Template track
+
+Want two agents talking over A2A in ten minutes before reading the full
+loop? [template-track/](./template-track/) runs Red Hat's A2A LangGraph ↔
+CrewAI agent template, unmodified, on the same gateway and model, and
+compares it with this course.
+
 ## Blueprint mapping
 
 | Blueprint component | Here |

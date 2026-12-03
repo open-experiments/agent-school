@@ -1,3 +1,6 @@
+# SUPERSEDED by mcp-platform.yaml (the platform runs the same servers as
+# MCPServer resources). Kept for clusters without the MCP lifecycle operator.
+#
 # Course 101 tools as network MCP servers (streamable HTTP on :8000/mcp).
 # Same image and same tools/lib.py as the agent Job; only the transport
 # changes (stdio -> http) so GenAI Studio's Playground can call them.

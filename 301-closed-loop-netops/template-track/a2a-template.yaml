@@ -1,0 +1,123 @@
+# The Red Hat "A2A LangGraph <-> CrewAI" agent template, unmodified, running
+# on this cluster through the MaaS gateway.
+# Source: github.com/red-hat-data-services/agentic-starter-kits (pinned commit),
+# the same template the dashboard shows under AI hub -> Agents -> Catalog.
+#
+#   oc apply -f a2a-template.yaml
+#   oc -n agent-school start-build a2a-langgraph-crewai --follow     # about 5 minutes
+#   oc -n agent-school rollout status deploy/a2a-crew-agent deploy/a2a-langgraph-agent
+#   oc create -f job-ask.yaml
+#
+# Differences from the template's own `make deploy` (Helm):
+#   - the API key comes from Secret llm-credentials (a MaaS key), not a new Secret
+#   - no public Routes: the template's chat page has no login, so the agents
+#     stay in-cluster. To try the page: oc port-forward svc/a2a-langgraph-agent 8080
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata: {name: a2a-langgraph-crewai, namespace: agent-school}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: a2a-langgraph-crewai
+  namespace: agent-school
+  labels: {app.kubernetes.io/part-of: agent-school}
+spec:
+  source:
+    type: Git
+    git:
+      uri: https://github.com/red-hat-data-services/agentic-starter-kits.git
+      ref: 14c85a917fc66631ca670988afa4883f04ab1ba7
+    contextDir: agents/a2a/templates/langgraph_crewai_agent
+  strategy:
+    type: Docker
+    dockerStrategy: {}
+  output:
+    to: {kind: ImageStreamTag, name: "a2a-langgraph-crewai:latest"}
+  resources:
+    limits: {cpu: "2", memory: 4Gi}
+---
+# The specialist: a CrewAI agent with one (dummy) web-search tool.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: a2a-crew-agent
+  namespace: agent-school
+  labels: {app: a2a-crew-agent, app.kubernetes.io/part-of: agent-school}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: a2a-crew-agent}}
+  template:
+    metadata: {labels: {app: a2a-crew-agent}}
+    spec:
+      containers:
+        - name: a2a-crew-agent
+          image: image-registry.openshift-image-registry.svc:5000/agent-school/a2a-langgraph-crewai:latest
+          ports: [{containerPort: 8080, name: http}]
+          env:
+            - {name: PORT, value: "8080"}
+            - {name: BASE_URL, value: "http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/v1"}
+            - {name: MODEL_ID, value: publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8}
+            - name: API_KEY
+              valueFrom: {secretKeyRef: {name: llm-credentials, key: LLM_API_KEY}}
+            - {name: CREWAI_TRACING_ENABLED, value: "false"}
+            - {name: A2A_ROLE, value: crew}
+            - {name: CREW_A2A_PUBLIC_URL, value: "http://a2a-crew-agent.agent-school.svc.cluster.local:8080"}
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {cpu: "1", memory: 2Gi}
+          readinessProbe:
+            httpGet: {path: /.well-known/agent-card.json, port: 8080}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            failureThreshold: 6
+---
+# The orchestrator: a LangGraph agent that answers itself or asks the
+# specialist over A2A. This is the one clients talk to.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: a2a-langgraph-agent
+  namespace: agent-school
+  labels: {app: a2a-langgraph-agent, app.kubernetes.io/part-of: agent-school}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: a2a-langgraph-agent}}
+  template:
+    metadata: {labels: {app: a2a-langgraph-agent}}
+    spec:
+      containers:
+        - name: a2a-langgraph-agent
+          image: image-registry.openshift-image-registry.svc:5000/agent-school/a2a-langgraph-crewai:latest
+          ports: [{containerPort: 8080, name: http}]
+          env:
+            - {name: PORT, value: "8080"}
+            - {name: BASE_URL, value: "http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/v1"}
+            - {name: MODEL_ID, value: publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8}
+            - name: API_KEY
+              valueFrom: {secretKeyRef: {name: llm-credentials, key: LLM_API_KEY}}
+            - {name: A2A_ROLE, value: langgraph}
+            - {name: CREW_A2A_URL, value: "http://a2a-crew-agent:8080"}
+            - {name: LANGGRAPH_A2A_PUBLIC_URL, value: "http://a2a-langgraph-agent.agent-school.svc.cluster.local:8080"}
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {cpu: "1", memory: 2Gi}
+          readinessProbe:
+            httpGet: {path: /.well-known/agent-card.json, port: 8080}
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            failureThreshold: 6
+---
+apiVersion: v1
+kind: Service
+metadata: {name: a2a-crew-agent, namespace: agent-school, labels: {app: a2a-crew-agent}}
+spec:
+  selector: {app: a2a-crew-agent}
+  ports: [{name: http, port: 8080, targetPort: 8080}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: a2a-langgraph-agent, namespace: agent-school, labels: {app: a2a-langgraph-agent}}
+spec:
+  selector: {app: a2a-langgraph-agent}
+  ports: [{name: http, port: 8080, targetPort: 8080}]

@@ -1,0 +1,72 @@
+# 201 with model routing through the gateway (RHOAI 3.6, Rome).
+# Same RCA Job as ../job-rca.yaml, but the two phases use two models behind
+# ONE MaaS URL: the small CPU model for the tool-calling investigation and
+# Qwen on the GPU for the report. Same API key, same plan; the gateway picks
+# the backend from the "model" field and meters each model separately.
+#
+# Prereqs: shared/manifests/rome/rhoai-3.6/vllm-small-cpu.yaml, maas-qwen.yaml,
+# maas-plans.yaml, maas-keys.yaml.
+#
+#   oc create -f deploy/ocp/rome/job-rca-routed.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: rca-routed-run-
+  labels:
+    app.kubernetes.io/name: rca-investigator
+    app.kubernetes.io/part-of: agent-school
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rca-investigator
+    spec:
+      restartPolicy: Never
+      serviceAccountName: rca-investigator
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: reports
+          emptyDir: {}
+      containers:
+        - name: agent
+          image: image-registry.openshift-image-registry.svc:5000/agent-school/rca-investigator:latest
+          command: ["python", "agent/rca_agent.py"]
+          args: ["Produce an RCA for the most severe current incident in the 5G core."]
+          env:
+            # One gateway URL for both models; the gateway routes on the
+            # "model" field. Small CPU model gathers evidence with tools,
+            # the large GPU model writes the report.
+            - {name: LLM_BASE_URL, value: "http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/v1"}
+            - {name: LLM_MODEL_SMALL, value: publishers/telco-aix/models/small-cpu}
+            - {name: LLM_MODEL_LARGE, value: publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8}
+            - name: RAG_URL
+              value: "http://rca-rag:8201"
+            - name: REPORT_DIR
+              value: "/reports"
+            - name: RCA_MAX_TURNS
+              value: "4"
+            - name: RCA_REPORT_MAX_TOKENS
+              value: "1200"
+          envFrom:
+            - secretRef:
+                name: llm-credentials
+            # Experiments tracking config; supplied by overlays (deploy/ocp/rome),
+            # absent everywhere else, so tracking is opt-in per environment.
+            - configMapRef:
+                name: mlflow-tracking
+                optional: true
+          volumeMounts:
+            - name: reports
+              mountPath: /reports
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }

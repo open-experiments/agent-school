@@ -10,10 +10,11 @@ reasons behind each file are in
 
 ```mermaid
 flowchart LR
-  A[Agents / Playground] --> I[Gateway openshift-ai-inference<br/>in-cluster, no token]
-  X[Laptop / external] --> M[Gateway maas-default-gateway<br/>API key + subscription]
-  I --> Q[Qwen3.6-35B-A3B<br/>1 GPU]
-  M --> Q
+  K[maas-keys.yaml<br/>one API key per consumer] -. Secret .-> A
+  A[Agents / Playground / Llama Stack] --> M[Gateway maas-default-gateway<br/>API key + subscription + rate limit]
+  X[Laptop / external] --> M
+  M --> Q[Qwen3.6-35B-A3B<br/>1 GPU, token auth on]
+  I[Gateway openshift-ai-inference<br/>Kubernetes tokens only] --> Q
   I -. authz .-> AU[Authorino, TLS on]
   M -. authz .-> AU
   N[netops-gateway, course 301] -. authz .-> AU
@@ -29,6 +30,8 @@ oc apply -f gateways.yaml -f networkpolicies.yaml -f authorino-tls.yaml
 ./platform-patches.sh          # DSC switches, dashboard flags, gateway type, Authorino TLS
 # deploy Qwen3.6-35B-A3B-FP8 from AI hub -> Models -> Catalog into project telco-aix, then:
 oc apply -f vllm-qwen36.yaml -f maas-qwen.yaml
+oc apply -f maas-plans.yaml -f maas-keys.yaml   # plans, then one API key per consumer into Secrets
+                               # (needs projects agent-school, think-tank)
 ./verify.sh                    # every line should say PASS
 ```
 
@@ -39,8 +42,13 @@ oc apply -f vllm-qwen36.yaml -f maas-qwen.yaml
 | `networkpolicies.yaml` | Lets the inference gateways reach the payload-processing service |
 | `authorino-tls.yaml` | TLS from every gateway to Authorino, which MaaS requires |
 | `platform-patches.sh` | DataScienceCluster switches, dashboard flags, ClusterIP gateways, Authorino TLS |
+| `vllm-small-cpu.yaml` | A second, small model on CPU (Granite 4.0 H Tiny) so the gateway has two models to route between |
 | `vllm-qwen36.yaml` | Model settings: 131k context, tool calling, thinking off, both gateways |
 | `maas-qwen.yaml` | Publishes the model through MaaS with a subscription |
+| `maas-plans.yaml` | One plan per kind of consumer: token budget, cost centre, usage labels |
+| `maas-keys.yaml` | Mints one MaaS API key per consumer, on its plan, into a Secret; rotates and revokes on re-run |
+| `maas-broker-demo.yaml` | Shows a small plan hitting 429 while another plan keeps working |
+| `mcp-gateway.yaml` | MCP gateway (tech preview): one in-cluster MCP URL in front of many MCP servers; apply twice (see header) |
 | `verify.sh` | Read-only health check of all of the above (plus course 101 with `COURSE_NS=`) |
 | `test-maas.sh` | Calls the MaaS endpoint with your API key |
 | `fix-playground-ca-loop.sh` | Stops the Playground restart loop (lessons-learned G-1) |
@@ -59,12 +67,79 @@ oc apply -f vllm-qwen36.yaml -f maas-qwen.yaml
 
 | Use | URL | Auth |
 |---|---|---|
-| In-cluster | `http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1` | none |
-| MaaS | `https://maas.<cluster-domain>/telco-aix/redhataiqwen36-35b-a3b-fp8/v1` | API key |
+| In-cluster | `http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1` | MaaS API key |
+| Outside | `https://maas.<cluster-domain>/telco-aix/redhataiqwen36-35b-a3b-fp8/v1` | MaaS API key |
+| MCP tools (in-cluster) | `http://mcp-gateway-openshift-default.mcp-system.svc.cluster.local:8080/mcp` | none yet |
+
+No key, no answer: 401 without a key, 403 with an unknown one. Pods read
+their key from a Secret written by `maas-keys.yaml`; nobody copies keys by
+hand. The older `openshift-ai-inference` gateway still exists (the model
+controller needs it) but only accepts Kubernetes tokens.
 
 Model name in requests: `redhataiqwen36-35b-a3b-fp8`. Thinking is off by
 default; ask for it per request with
 `"chat_template_kwargs": {"enable_thinking": true}`.
+
+## The gateway as inference broker
+
+Two models (Qwen on one GPU, a small Granite on CPU), many consumers, one
+URL. The gateway decides who gets in, which model serves the request, how
+much each consumer may use, and records who used what.
+
+```mermaid
+flowchart LR
+  A[Course agents<br/>101 201 202 301] -- key --> P1[Plan agents-standard<br/>300k tokens/min]
+  T[Think-tank<br/>other trust domain] -- key --> P2[Plan external-limited<br/>60k tokens/min]
+  S[Llama Stack, Playground] -- key --> P3[Plan platform-services<br/>200k tokens/min]
+  D[Demo] -- key --> P4[Plan demo-throttled<br/>1k tokens/min]
+  P1 & P2 & P3 & P4 --> G[MaaS gateway<br/>auth, route, limit, meter]
+  G -- model: ...qwen36... --> Q[Qwen3.6, 1 GPU]
+  G -- model: .../small-cpu --> C[Granite 4.0 H Tiny, CPU]
+  G -. tokens per plan .-> M[(Prometheus)]
+```
+
+| Plan | Budget | Cost centre | Consumers |
+|---|---|---|---|
+| `agents-standard` | 300,000 tokens/min | `course-agents` | courses 101, 201, 202, 301 |
+| `external-limited` | 60,000 tokens/min | `external-reasoning` | 301 think-tank |
+| `platform-services` | 200,000 tokens/min | `platform-services` | Llama Stack, Playground |
+| `demo-throttled` | 1,000 tokens/min | `demo` | `maas-broker-demo.yaml` |
+| `qwen-homelab` | 500,000 tokens/min | none | keys people create in Gen AI studio |
+
+**See it limit.** `oc apply -f maas-broker-demo.yaml`, then read the Job log:
+
+```text
+plan demo-throttled (1,000 tokens/min):
+  request 8 -> HTTP 200  tokens 129  running total 1072
+  request 9 -> HTTP 429  tokens 0  running total 1072
+plan agents-standard (300,000 tokens/min), same second, same model:
+  request -> HTTP 200  tokens 109
+```
+
+**One URL, two models.** Send every request to
+`http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/v1`
+(outside the cluster: `https://maas.<cluster-domain>/v1`) and name the model
+in the body; the gateway routes on it:
+
+| `model` | Served by |
+|---|---|
+| `publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8` | Qwen3.6 on the GPU |
+| `publishers/telco-aix/models/small-cpu` | Granite 4.0 H Tiny on CPU |
+
+Course 201 uses this: `201-rca-investigator/deploy/ocp/rome/job-rca-routed.yaml`
+gathers evidence on the small model and writes the report on the large one,
+with one key. The older per-model URLs (`.../telco-aix/<model>/v1`) still work.
+
+**See who used what.** OpenShift console → Observe → Metrics:
+
+```promql
+sum by (subscription, model) (authorized_hits{subscription!=""})   # tokens per plan and model
+sum by (subscription) (limited_calls{subscription!=""})                  # requests refused (429)
+```
+
+Budgets are counted per caller identity inside a plan. All keys here are
+minted by one ServiceAccount, so keys on the same plan share that plan's
+budget; give a consumer its own plan when it needs its own budget.
 
 ## Not covered here
 

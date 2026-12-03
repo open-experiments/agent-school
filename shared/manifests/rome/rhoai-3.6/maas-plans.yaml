@@ -1,0 +1,82 @@
+# The gateway as inference broker: one plan (MaaSSubscription) per kind of
+# consumer. Each plan has its own token budget and its own cost centre, so
+# the gateway can limit, meter and bill each consumer separately while they
+# share the same models: Qwen on one GPU and a small Granite on CPU.
+#
+#   oc apply -f maas-plans.yaml      # then maas-keys.yaml mints a key per plan
+#
+# Also switches on usage labels (plan, cost centre, model) on the gateway
+# metrics: see the MaasTenantConfig at the bottom.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata: {name: agents-standard, namespace: models-as-a-service}
+spec:
+  owner: {users: ["system:serviceaccount:agent-school:maas-keyminter"]}
+  priority: 10
+  tokenMetadata: {organizationId: agent-school, costCenter: course-agents}
+  modelRefs:
+    - name: redhataiqwen36-35b-a3b-fp8
+      namespace: telco-aix
+      tokenRateLimits: [{limit: 300000, window: 1m}]
+    - name: small-cpu
+      namespace: telco-aix
+      tokenRateLimits: [{limit: 300000, window: 1m}]
+---
+# The external think-tank (course 301): a separate trust domain gets a
+# smaller budget and its own cost centre.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata: {name: external-limited, namespace: models-as-a-service}
+spec:
+  owner: {users: ["system:serviceaccount:agent-school:maas-keyminter"]}
+  priority: 5
+  tokenMetadata: {organizationId: think-tank, costCenter: external-reasoning}
+  modelRefs:
+    - name: redhataiqwen36-35b-a3b-fp8
+      namespace: telco-aix
+      tokenRateLimits: [{limit: 60000, window: 1m}]
+    - name: small-cpu
+      namespace: telco-aix
+      tokenRateLimits: [{limit: 60000, window: 1m}]
+---
+# Shared platform services: Llama Stack, the Playground, MLflow judges.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata: {name: platform-services, namespace: models-as-a-service}
+spec:
+  owner: {users: ["system:serviceaccount:agent-school:maas-keyminter"]}
+  priority: 8
+  tokenMetadata: {organizationId: agent-school, costCenter: platform-services}
+  modelRefs:
+    - name: redhataiqwen36-35b-a3b-fp8
+      namespace: telco-aix
+      tokenRateLimits: [{limit: 200000, window: 1m}]
+    - name: small-cpu
+      namespace: telco-aix
+      tokenRateLimits: [{limit: 200000, window: 1m}]
+---
+# A deliberately tiny plan, to watch the gateway say 429 (maas-broker-demo.yaml).
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata: {name: demo-throttled, namespace: models-as-a-service}
+spec:
+  owner: {users: ["system:serviceaccount:agent-school:maas-keyminter"]}
+  priority: 1
+  tokenMetadata: {organizationId: agent-school, costCenter: demo}
+  modelRefs:
+    - name: redhataiqwen36-35b-a3b-fp8
+      namespace: telco-aix
+      tokenRateLimits: [{limit: 1000, window: 1m}]
+    - name: small-cpu
+      namespace: telco-aix
+      tokenRateLimits: [{limit: 1000, window: 1m}]
+---
+# Usage labels on the gateway's rate-limit metrics. captureUser stays off:
+# per-user labels are personal data and high cardinality.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaasTenantConfig
+metadata: {name: default-tenant, namespace: models-as-a-service}
+spec:
+  telemetry:
+    enabled: true
+    metrics: {captureOrganization: true, captureModelUsage: true, captureUser: false, captureGroup: false}

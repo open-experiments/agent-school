@@ -98,10 +98,7 @@ With clean telemetry the correct plan is "no remediation needed," and the co-dec
 ```
 oc create secret generic loop-state-auth -n agent-school \
   --from-literal=password="$(openssl rand -hex 16)"
-oc create secret generic llm-credentials -n think-tank \
-  --from-literal=LLM_BASE_URL=http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1 \
-  --from-literal=LLM_API_KEY=none \
-  --from-literal=LLM_MODEL=redhataiqwen36-35b-a3b-fp8
+oc apply -f ../shared/manifests/rome/rhoai-3.6/maas-keys.yaml   # llm-credentials (MaaS key) in both namespaces
 ```
 
 **Expect:** both namespaces exist with their labels; both secrets exist.

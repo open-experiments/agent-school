@@ -3,7 +3,7 @@
 # the build; this overlay supplies the in-cluster model endpoint. The RCA Job
 # reaches the backend at http://rca-rag:8201 (set in job-rca.yaml).
 #
-#   oc apply -k deploy/ocp/rome        # ImageStream/BuildConfig + rca-rag + Secret
+#   oc apply -k deploy/ocp/rome        # ImageStream/BuildConfig + rca-rag
 #   oc start-build rca-investigator --follow
 #   oc create -f deploy/ocp/job-rca.yaml
 #
@@ -18,12 +18,9 @@ resources:
   - ../base   # ServiceAccount + ImageStream/BuildConfig + rca-rag backend
   - mlflow-rbac.yaml
 
-secretGenerator:
-  - name: llm-credentials
-    literals:
-      - LLM_BASE_URL=http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
-      - LLM_API_KEY=none
-      - LLM_MODEL=redhataiqwen36-35b-a3b-fp8
+# llm-credentials (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL) is NOT generated here.
+# It holds a MaaS API key, minted once per cluster by
+#   oc apply -f shared/manifests/rome/rhoai-3.6/maas-keys.yaml
 
 # Every RCA run lands in the RHOAI Experiments tab (traces for both phases:
 # the tool-calling investigation and the report write-up). Imported as

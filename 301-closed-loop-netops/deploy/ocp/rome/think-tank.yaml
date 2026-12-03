@@ -11,13 +11,10 @@
 # trust domain.)
 #
 # Prereqs:
-# - Its own LLM credentials (values identical to agent-school's on
-#   Rome, but deliberately a separate secret — the trust domains do
-#   not share objects):
-#     oc create secret generic llm-credentials -n think-tank \
-#       --from-literal=LLM_BASE_URL=http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1 \
-#       --from-literal=LLM_API_KEY=none \
-#       --from-literal=LLM_MODEL=redhataiqwen36-35b-a3b-fp8
+# - Its own LLM credentials: a separate Secret with its own MaaS API
+#   key (the trust domains do not share objects, and MaaS can meter
+#   and revoke each one on its own). Minted by
+#     oc apply -f shared/manifests/rome/rhoai-3.6/maas-keys.yaml
 # - Source ConfigMap:
 #     oc create configmap think-tank-src -n think-tank \
 #       --from-file=server.py=../../../agents/thinktank/server.py

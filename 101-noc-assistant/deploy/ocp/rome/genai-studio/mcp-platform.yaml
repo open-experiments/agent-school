@@ -1,0 +1,140 @@
+# Course 101's two MCP servers, run and catalogued BY THE PLATFORM (RHOAI 3.6):
+#   1. MCPServer resources: the MCP lifecycle operator creates the Deployment
+#      and Service, hardens the pod, and checks the MCP handshake.
+#   2. A Job registers both in the MCP registry (AI hub -> MCP servers ->
+#      Registry) with their endpoints and tool lists.
+#
+#   oc apply -f mcp-platform.yaml
+#   oc -n agent-school get mcpservers                    # READY True, with the URL
+#   oc -n agent-school logs -f job/mcp-register          # ends with MCP_REGISTRY_OK
+#
+# Needs the 101 image (oc start-build noc-assistant) and its MLflow RBAC
+# (the rome overlay). Re-run: delete the Job and apply again.
+apiVersion: mcp.x-k8s.io/v1alpha1
+kind: MCPServer
+metadata:
+  name: noc-telemetry
+  namespace: agent-school
+  labels: {app.kubernetes.io/part-of: agent-school, agent-school/course: "101"}
+spec:
+  source:
+    type: ContainerImage
+    containerImage:
+      ref: image-registry.openshift-image-registry.svc:5000/agent-school/noc-assistant:latest
+  config:
+    port: 8000
+    path: /mcp
+    # The image has no ENTRYPOINT, so these arguments are the whole command.
+    arguments:
+      - python
+      - -c
+      - |
+        from tools.telemetry_mcp import mcp
+        try:
+            mcp.run(transport='http', host='0.0.0.0', port=8000)
+        except (ValueError, TypeError):
+            mcp.run(transport='streamable-http', host='0.0.0.0', port=8000)
+    envFrom:
+      - configMapRef: {name: feature-store-client, optional: true}
+  runtime:
+    replicas: 1
+    security: {serviceAccountName: noc-assistant}
+---
+apiVersion: mcp.x-k8s.io/v1alpha1
+kind: MCPServer
+metadata:
+  name: noc-runbooks
+  namespace: agent-school
+  labels: {app.kubernetes.io/part-of: agent-school, agent-school/course: "101"}
+spec:
+  source:
+    type: ContainerImage
+    containerImage:
+      ref: image-registry.openshift-image-registry.svc:5000/agent-school/noc-assistant:latest
+  config:
+    port: 8000
+    path: /mcp
+    arguments:
+      - python
+      - -c
+      - |
+        from tools.runbook_mcp import mcp
+        try:
+            mcp.run(transport='http', host='0.0.0.0', port=8000)
+        except (ValueError, TypeError):
+            mcp.run(transport='streamable-http', host='0.0.0.0', port=8000)
+  runtime:
+    replicas: 1
+    security: {serviceAccountName: noc-assistant}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: mcp-register-src, namespace: agent-school}
+data:
+  noc-telemetry.json: |
+    {"name": "io.github.open-experiments/noc-telemetry",
+     "description": "Agent School 101: 5G core KPI summaries, anomaly detection and the active alert feed (AMF, SMF, UPF).",
+     "version": "1.0.0",
+     "remotes": [{"type": "streamable-http", "url": "http://noc-telemetry.agent-school.svc.cluster.local:8000/mcp"}]}
+  noc-runbooks.json: |
+    {"name": "io.github.open-experiments/noc-runbooks",
+     "description": "Agent School 101: search the NOC runbooks for remediation steps.",
+     "version": "1.0.0",
+     "remotes": [{"type": "streamable-http", "url": "http://noc-runbooks.agent-school.svc.cluster.local:8000/mcp"}]}
+  register.py: |
+    """Register the MCP servers in the platform's MCP registry (MLflow-backed)
+    and store their tool lists, the same thing the dashboard's
+    "Create MCP server" and "Auto-discover tools" do."""
+    import glob, json, os
+    from pathlib import Path
+    import mlflow
+
+    os.environ.setdefault("MLFLOW_TRACKING_INSECURE_TLS", "true")
+    tok = Path("/var/run/secrets/kubernetes.io/serviceaccount/token")
+    if tok.exists():
+        os.environ.setdefault("MLFLOW_TRACKING_TOKEN", tok.read_text().strip())
+    mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
+    mlflow.set_workspace(os.environ["MLFLOW_WORKSPACE"])
+
+    ok = True
+    for f in sorted(glob.glob("/src/*.json")):
+        sj = json.load(open(f))
+        name, ver = sj["name"], sj["version"]
+        try:
+            mlflow.genai.get_mcp_server_version(name, ver)
+            print("exists    ", name, ver, flush=True)
+        except Exception:
+            mlflow.genai.register_mcp_server(
+                server_json=sj, status="active",
+                source="https://github.com/open-experiments/agent-school",
+                create_access_endpoints_from_remotes=True)
+            print("registered", name, ver, flush=True)
+        try:
+            sv = mlflow.genai.refresh_mcp_server_version_tools(name=name, version=ver)
+            tools = [getattr(t, "name", str(t)) for t in (getattr(sv, "tools", None) or [])]
+            print("  tools:", tools, flush=True)
+            ok = ok and bool(tools)
+        except Exception as e:
+            ok = False
+            print("  TOOL_DISCOVERY_FAILED", type(e).__name__, str(e)[:300], flush=True)
+    print("MCP_REGISTRY_OK" if ok else "MCP_REGISTRY_INCOMPLETE", flush=True)
+    raise SystemExit(0 if ok else 1)
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: mcp-register, namespace: agent-school}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: noc-assistant
+      volumes: [{name: src, configMap: {name: mcp-register-src}}]
+      containers:
+        - name: register
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          envFrom: [{configMapRef: {name: mlflow-tracking}}]
+          env: [{name: HOME, value: /tmp}, {name: PIP_NO_CACHE_DIR, value: "1"}]
+          command: [/bin/sh, -c, "pip install -q 'mlflow[mcp]==3.18.0' && python3 /src/register.py"]
+          volumeMounts: [{name: src, mountPath: /src}]

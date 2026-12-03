@@ -25,7 +25,7 @@ metadata:
     opendatahub.io/genai-use-case: Chat and tool calling for telco NOC and NetOps agents
     opendatahub.io/hardware-profile-name: nvidia-rtx-4090d
     opendatahub.io/hardware-profile-namespace: redhat-ods-applications
-    security.opendatahub.io/enable-auth: "false"
+    security.opendatahub.io/enable-auth: "true"   # no key, no answer: callers use MaaS keys (maas-keys.yaml)
 spec:
   baseRefs:
     - name: redhataiqwen36-35b-a3b-fp8

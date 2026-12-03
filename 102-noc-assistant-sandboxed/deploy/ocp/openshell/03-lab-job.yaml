@@ -1,0 +1,90 @@
+# The four 102 labs as one Job: creates sandbox "noc" from the policy, runs
+# each check with `openshell sandbox exec`, hot-reloads the network policy,
+# and stores the full transcript in ConfigMap lab102-evidence.
+#
+#   oc apply -f 03-lab-job.yaml
+#   oc -n openshell wait --for=condition=complete job/lab102 --timeout=900s
+#   oc -n openshell logs job/lab102
+#   oc -n openshell get cm lab102-evidence -o jsonpath='{.data.out\.txt}' > ../../QA/lab-transcript.txt
+#
+# Re-run: oc -n openshell delete job lab102, then apply again.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab102-src
+  namespace: openshell
+data:
+  lab.sh: |
+    export HOME=/tmp; cd /tmp; exec > >(tee /tmp/out.txt) 2>&1
+    curl -sfL https://github.com/NVIDIA/OpenShell/releases/download/v0.1.2/openshell-x86_64-unknown-linux-musl.tar.gz | tar xz; OS=/tmp/openshell
+    M=/tmp/.config/openshell/gateways/rome/mtls; mkdir -p $M; cp /tls/* $M/
+    $OS gateway add https://openshell.openshell.svc.cluster.local:8080 --local --name rome >/dev/null 2>&1; $OS status 2>&1 | sed -n 1,8p
+    sed "s/MODELHOST/$MODELHOST/" /policy/policy.yaml > /tmp/policy.yaml
+    IMG=image-registry.openshift-image-registry.svc:5000/openshell/noc-sandbox:latest
+    $OS sandbox delete noc >/dev/null 2>&1; sleep 3
+    echo "### CREATE"; $OS sandbox create --name noc --from $IMG --policy /tmp/policy.yaml --no-auto-providers --detach --no-tty -- sleep infinity 2>&1 | tail -15
+    for i in $(seq 1 48); do L=$($OS sandbox list 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep noc); echo "$L" | grep -qi "ready\|running" && break; sleep 5; done; echo "LIST: $L"
+    oc -n openshell get sandboxes.agents.x-k8s.io,pods 2>&1 | head -12
+    ex(){ echo "\$ $1"; $OS sandbox exec -n noc --no-tty --timeout 40 -- bash -c "$1" 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tail -6; }
+    echo "### LAB1 filesystem"
+    ex 'id; head -c 90 /app/course/data/amf_metrics.csv; echo; ls /app/course/runbooks'
+    ex 'cat /etc/shadow; echo rc=$?'
+    ex 'ls /root /home 2>&1; echo rc=$?'
+    ex 'touch /app/course/data/x; echo rc=$?'
+    ex 'touch /usr/local/x; echo rc=$?'
+    ex 'echo scratch-ok > /sandbox/report.txt && cat /sandbox/report.txt'
+    echo "### LAB2 network"
+    ex "curl -s -m 15 -o /dev/null -w 'model http=%{http_code}\n' http://$MODELHOST/$MODELPATH/v1/models"
+    ex "curl -s -m 15 https://api.github.com/zen; echo rc=\$?"
+    ex "curl -s -m 15 -o /dev/null -w 'mcp http=%{http_code}\n' http://$MCPHOST:8000/mcp; echo rc=\$?"
+    echo "--- deny log"; $OS logs noc --since 5m --source sandbox 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -i "denied" | tail -4
+    echo "### LAB3 hot reload"
+    $OS policy update noc --rule-name runbooks_mcp --binary /usr/bin/curl --add-endpoint $MCPHOST:8000:read-only:rest:enforce --wait 2>&1 | tail -4
+    ex "curl -s -m 15 -o /dev/null -w 'mcp http=%{http_code}\n' http://$MCPHOST:8000/mcp; echo rc=\$?"
+    echo "### LAB4 credentials"
+    ex 'env | grep -ci "api_key\|token\|secret"; ls /var/run/secrets/kubernetes.io/serviceaccount 2>&1 | head -3'
+    echo LAB_DONE
+    oc -n openshell create configmap lab102-evidence --from-file=/tmp/out.txt --dry-run=client -o yaml | oc apply -f - >/dev/null
+  policy.yaml: "# 102 \xB7 sandbox policy for the NOC Assistant under NVIDIA OpenShell 0.1.x.\n# The agent's blast radius is declared here, outside the agent.\n# Applied at creation:  openshell sandbox create --policy policy.yaml ...\n# MODELHOST is replaced by the lab Job with the in-cluster model gateway.\nversion: 1\n\n# Layer 1: filesystem (Landlock, locked at creation).\n# Dataset and runbooks live under /app/course in the image: readable, never\n# writable. Scratch is /sandbox and /tmp. Nothing else is listed, so /home,\n# /root, /opt, /var/lib are unreachable.\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/bin, /usr, /lib, /proc, /dev/urandom, /app, /etc, /var/log]\n  read_write: [/sandbox, /tmp, /dev/null]\nlandlock:\n  compatibility: best_effort\n\n# Layer 2: network (default deny, hot-reloadable).\n# Only the model endpoint, and only for the named binary. Lab 3 adds the\n# runbook MCP server to a running sandbox with `openshell policy update`.\nnetwork_policies:\n\
+    \  model_endpoint:\n    name: llm-openai-compatible\n    endpoints:\n      - host: MODELHOST\n        port: 80\n        protocol: rest\n        enforcement: enforce\n        access: read-only\n    binaries:\n      - { path: /usr/bin/curl }\n"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lab102
+  namespace: openshell
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 900
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: openshell-installer
+      volumes:
+      - name: tls
+        secret:
+          secretName: openshell-client-tls
+      - name: src
+        configMap:
+          name: lab102-src
+      containers:
+      - name: lab
+        image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+        env:
+        - name: MODELHOST
+          value: maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local
+        - name: MODELPATH
+          value: telco-aix/redhataiqwen36-35b-a3b-fp8
+        - name: MCPHOST
+          value: noc-runbooks.agent-school.svc.cluster.local
+        command:
+        - /bin/bash
+        - /src/lab.sh
+        volumeMounts:
+        - name: tls
+          mountPath: /tls
+        - name: src
+          mountPath: /src
+        - name: src
+          mountPath: /policy

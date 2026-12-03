@@ -101,13 +101,23 @@ NF_KPIS = {
 }
 
 
+def _feast_headers():
+    """Feast on RHOAI 3.6 authenticates callers (auth: kubernetes): send
+    this pod's ServiceAccount token. No token file (laptop) -> no header."""
+    h = {"Content-Type": "application/json"}
+    tok = Path("/var/run/secrets/kubernetes.io/serviceaccount/token")
+    if tok.exists():
+        h["Authorization"] = "Bearer " + tok.read_text().strip()
+    return h
+
+
 def feast_online(nf, refs):
     ctx = ssl.create_default_context(
         cafile=FEAST_CA if Path(FEAST_CA).exists() else None)
     body = json.dumps({"features": refs, "entities": {"nf": [nf]}}).encode()
     req = urllib.request.Request(
         FEAST_URL + "/get-online-features", data=body,
-        headers={"Content-Type": "application/json"})
+        headers=_feast_headers())
     with urllib.request.urlopen(req, context=ctx, timeout=15) as resp:
         payload = json.loads(resp.read())
     names = payload["metadata"]["feature_names"]

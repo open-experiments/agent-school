@@ -3,7 +3,7 @@
 # runner 404s/401s under workspace scoping — findings in
 # ../../README.md and eval/judge_evidence_grounding.py).
 #
-# The judge model is the cluster's own Kimi-Linear via LiteLLM's
+# The judge model is the cluster's own Qwen3.6 (through MaaS) via LiteLLM's
 # hosted_vllm provider — no external API.
 #
 # Prereq ConfigMap:
@@ -33,10 +33,12 @@ spec:
           env:
             - {name: HOME, value: /tmp}
             - {name: PIP_NO_CACHE_DIR, value: "1"}
-            - {name: HOSTED_VLLM_API_BASE,
-               value: "http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1"}
+            # Model URL and MaaS key come from llm-credentials (maas-keys.yaml).
+            - name: HOSTED_VLLM_API_BASE
+              valueFrom: {secretKeyRef: {name: llm-credentials, key: LLM_BASE_URL}}
             - {name: JUDGE_MODEL, value: "hosted_vllm:/redhataiqwen36-35b-a3b-fp8"}
-            - {name: HOSTED_VLLM_API_KEY, value: none}
+            - name: HOSTED_VLLM_API_KEY
+              valueFrom: {secretKeyRef: {name: llm-credentials, key: LLM_API_KEY}}
           command:
             - /bin/sh
             - -c

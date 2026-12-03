@@ -1,0 +1,37 @@
+# The Playground's model endpoint: Qwen through MaaS, with the API key read
+# from Secret playground-maas (written by shared/manifests/rome/rhoai-3.6/maas-keys.yaml).
+# Same object the dashboard writes for AI asset endpoints -> Models -> Create endpoint.
+#
+#   oc apply -f model-endpoint.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gen-ai-aa-custom-model-endpoints
+  namespace: agent-school
+data:
+  config.yaml: |
+    providers:
+      inference:
+      - provider_id: endpoint-1
+        provider_type: remote::openai
+        config:
+          base_url: http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
+          allowed_models:
+          - redhataiqwen36-35b-a3b-fp8
+          custom_gen_ai:
+            api_key:
+              secretRef:
+                name: "playground-maas"
+                key: api_key
+    registered_resources:
+      models:
+      - provider_id: endpoint-1
+        model_id: redhataiqwen36-35b-a3b-fp8
+        model_type: llm
+        metadata:
+          display_name: Qwen3.6-35B-A3B-FP8 (shared from telco-aix)
+          custom_gen_ai:
+            use_cases: Chat and tool calling for Agent School courses
+          capabilities:
+          - text-generation
+          - tool-calling

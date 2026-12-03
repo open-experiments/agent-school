@@ -33,12 +33,12 @@ spec:
             - {name: HOME, value: /tmp}
             - {name: PIP_NO_CACHE_DIR, value: "1"}
             - {name: MLFLOW_EXPERIMENT, value: 302-energy-optimizer}
-            # LLM-as-judge backing model: the cluster's own vLLM
-            # (OpenAI-compatible). Key is a placeholder; the in-cluster
-            # endpoint does not require auth.
-            - {name: OPENAI_API_BASE,
-               value: "http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1"}
-            - {name: OPENAI_API_KEY, value: "not-needed-in-cluster"}
+            # LLM-as-judge backing model: the cluster's own model through
+            # MaaS. URL and API key come from llm-credentials (maas-keys.yaml).
+            - name: OPENAI_API_BASE
+              valueFrom: {secretKeyRef: {name: llm-credentials, key: LLM_BASE_URL}}
+            - name: OPENAI_API_KEY
+              valueFrom: {secretKeyRef: {name: llm-credentials, key: LLM_API_KEY}}
             - {name: MLFLOW_GENAI_EVAL_MAX_WORKERS, value: "2"}
             - {name: USE_LLM_JUDGE, value: "1"}
           command:

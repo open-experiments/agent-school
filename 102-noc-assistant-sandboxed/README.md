@@ -1,10 +1,24 @@
 # 102 · NOC Assistant, Sandboxed
 
-> **Status: authored, not yet demonstrated.** Every claim below is written
-> against the OpenShell and NemoClaw documentation, not against a captured
-> run. Nothing here is QA-passed and the course does not appear on the site
-> or in the interactive labs until [QA/](./QA/) holds real evidence. See
-> [Why this status line exists](#why-this-status-line-exists).
+> **Status: demonstrated on Rome (RHOAI 3.6, OpenShell 0.1.2, OpenClaw
+> 2026.9.8).** OpenClaw answers the NOC question from inside the sandbox,
+> calling course 101's MCP tools and the model through MaaS, with an API key
+> it never holds. The four labs and the agent run have captured evidence in
+> [QA/](./QA/). Install and run:
+> [deploy/ocp/openshell/](./deploy/ocp/openshell/) (five files, in order).
+
+```mermaid
+flowchart LR
+  subgraph SB[Sandbox noc]
+    OC[OpenClaw<br/>holds a placeholder, not the key]
+  end
+  OC -- allowed for node --> PX[OpenShell boundary<br/>policy + key injection]
+  PX -- real MaaS key added here --> M[MaaS gateway] --> Q[Qwen3.6]
+  PX -- allowed --> T[MCP: telemetry, runbooks]
+  PX -. denied .-> X[Everything else]
+  GW[OpenShell gateway<br/>stores the key] -. provider .-> PX
+  DASH[RHOAI dashboard<br/>Agents - Deployments] -. lists .-> SB
+```
 
 The same NOC assistant as [101](../101-noc-assistant/), with the same skills,
 answering the same question — inside a sandbox that decides what it may touch.

@@ -1,0 +1,35 @@
+# Ask the template's orchestrator one question over A2A (JSON-RPC SendMessage)
+# and print both agents' cards. The question needs the specialist's tool, so
+# the answer proves the hop: client -> LangGraph -> (A2A) -> CrewAI -> tool.
+#
+#   oc create -f job-ask.yaml
+#   oc -n agent-school logs -f job/$(oc -n agent-school get jobs -o name | grep a2a-ask | tail -1 | cut -d/ -f2)
+apiVersion: batch/v1
+kind: Job
+metadata: {generateName: a2a-ask-, namespace: agent-school}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: ask
+          image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+          command:
+            - /bin/bash
+            - -c
+            - |
+              LG=http://a2a-langgraph-agent:8080; CR=http://a2a-crew-agent:8080
+              for a in $LG $CR; do
+                echo "card $a: $(curl -s -m 20 $a/.well-known/agent-card.json | grep -o '"name":"[^"]*"\|"description":"[^"]*"' | head -2 | tr '\n' ' ')"
+              done
+              # A2A 1.0 JSON-RPC: method SendMessage, role ROLE_USER, parts [{text}].
+              # (The template README still shows the 0.3 form "message/send"; its
+              # own server, built on a2a-sdk 1.x, answers that with "Method not found".)
+              Q='{"jsonrpc":"2.0","method":"SendMessage","id":"1","params":{"message":{"messageId":"agent-school-0001","role":"ROLE_USER","parts":[{"text":"Ask the specialist to look up the Red Hat encrypted string with its web search tool, then tell me the exact string."}]}}}'
+              s=$(date +%s)
+              curl -s -m 300 -X POST $LG/ -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' -d "$Q" > /tmp/r
+              echo "answer after $(( $(date +%s) - s ))s:"
+              grep -o '"text":"[^"]*"' /tmp/r | tail -1 | cut -c1-600
+              grep -q 'Uhg_Kdw-07' /tmp/r && echo "A2A_HOP_OK (the string only the specialist tool knows came back)" || { echo "A2A_HOP_MISSING"; head -c 600 /tmp/r; exit 1; }

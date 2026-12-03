@@ -116,6 +116,15 @@ def save_report(text: str) -> Path:
     return path
 
 
+def _tool_args(raw):
+    """Tool arguments as a dict. Some small models send the JSON object
+    encoded twice (a JSON string that holds JSON); decode until it is one."""
+    args = json.loads(raw or "{}")
+    if isinstance(args, str):
+        args = json.loads(args)
+    return args if isinstance(args, dict) else {}
+
+
 def run_live(question: str) -> str:
     client = _make_client()
     small = os.environ.get("LLM_MODEL_SMALL") or os.environ["LLM_MODEL"]
@@ -136,7 +145,7 @@ def run_live(question: str) -> str:
         messages.append(msg.model_dump(exclude_none=True))
         for call in msg.tool_calls:
             result = run_tool(call.function.name,
-                              json.loads(call.function.arguments or "{}"))
+                              _tool_args(call.function.arguments))
             evidence_blobs.append(result)
             messages.append({"role": "tool", "tool_call_id": call.id,
                              "content": result})

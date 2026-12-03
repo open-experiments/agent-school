@@ -1,0 +1,49 @@
+# Watch the gateway broker one model between two consumers.
+# The same request is sent with two keys: one on the tiny demo-throttled plan
+# (1,000 tokens a minute), one on agents-standard (300,000). The small plan
+# runs out and gets 429; the other keeps getting 200 from the same model.
+# The budget refills every minute: wait a minute between runs.
+#
+#   oc -n agent-school delete job maas-broker-demo --ignore-not-found
+#   oc apply -f maas-broker-demo.yaml
+#   oc -n agent-school logs -f job/maas-broker-demo
+apiVersion: batch/v1
+kind: Job
+metadata: {name: maas-broker-demo, namespace: agent-school}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: demo
+          image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+          env:
+            - name: URL
+              valueFrom: {secretKeyRef: {name: maas-demo-throttled, key: url}}
+            - name: MODEL
+              valueFrom: {secretKeyRef: {name: maas-demo-throttled, key: model}}
+            - name: SMALL_KEY
+              valueFrom: {secretKeyRef: {name: maas-demo-throttled, key: api_key}}
+            - name: BIG_KEY
+              valueFrom: {secretKeyRef: {name: llm-credentials, key: LLM_API_KEY}}
+          command:
+            - /bin/bash
+            - -c
+            - |
+              B="{\"model\":\"$MODEL\",\"max_tokens\":300,\"messages\":[{\"role\":\"user\",\"content\":\"List ten 5G core KPIs, one line each.\"}]}"
+              ask() {   # ask <key> -> "<http code> <total tokens>"
+                curl -s -m 90 -o /tmp/r -w '%{http_code}' $URL/chat/completions \
+                  -H "Authorization: Bearer $1" -H 'Content-Type: application/json' -d "$B" > /tmp/c
+                echo "$(cat /tmp/c) $(grep -o '"total_tokens":[0-9]*' /tmp/r | cut -d: -f2)"
+              }
+              echo "plan demo-throttled (1,000 tokens/min):"
+              used=0
+              for i in $(seq 1 20); do
+                set -- $(ask "$SMALL_KEY"); used=$((used + ${2:-0}))
+                echo "  request $i -> HTTP $1  tokens ${2:-0}  running total $used"
+                [ "$1" = 429 ] && break
+              done
+              echo "plan agents-standard (300,000 tokens/min), same second, same model:"
+              set -- $(ask "$BIG_KEY"); echo "  request -> HTTP $1  tokens ${2:-0}"
