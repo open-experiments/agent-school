@@ -1,5 +1,5 @@
 # GenAI evaluation of the 302 judge (EA-12 made measurable): creates
-# the evaluation dataset, registers the LLM-as-judge (cluster Kimi),
+# the evaluation dataset, registers the LLM-as-judge (cluster model),
 # and runs mlflow.genai.evaluate() against the LIVE judge agent over
 # A2A with the groundedness/correctness/qos-safety scorers. Populates
 # the managed MLflow GenAI tabs: Datasets, Judges, Evaluation runs,
@@ -33,11 +33,11 @@ spec:
             - {name: HOME, value: /tmp}
             - {name: PIP_NO_CACHE_DIR, value: "1"}
             - {name: MLFLOW_EXPERIMENT, value: 302-energy-optimizer}
-            # LLM-as-judge backing model: the cluster's own Kimi vLLM
+            # LLM-as-judge backing model: the cluster's own vLLM
             # (OpenAI-compatible). Key is a placeholder; the in-cluster
             # endpoint does not require auth.
             - {name: OPENAI_API_BASE,
-               value: "http://kimi-linear-48b-a3b-predictor.telco-aix.svc.cluster.local:8080/v1"}
+               value: "http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1"}
             - {name: OPENAI_API_KEY, value: "not-needed-in-cluster"}
             - {name: MLFLOW_GENAI_EVAL_MAX_WORKERS, value: "2"}
             - {name: USE_LLM_JUDGE, value: "1"}

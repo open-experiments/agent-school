@@ -23,7 +23,28 @@ Distributed Inference with llm-d is available as Technology Preview in
 Red Hat AI Inference 3.4 for scale-out serving; the examples do not require
 it, and they benefit from it transparently when it fronts the same endpoint.
 
-## Option E: Rome sandbox (SNO · RHOAI 3.5 EA2 · reference platform)
+## Option E: Rome sandbox (SNO · RHOAI 3.6 EA2 · reference platform)
+
+Since the move to RHOAI 3.6 the reference model is **Qwen3.6-35B-A3B-FP8**
+on one RTX 4090D 48 GB, deployed from the RHOAI model catalog
+(`rome/rhoai-3.6/`):
+
+```
+# in-cluster (agent pods), no token
+LLM_BASE_URL=http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
+LLM_API_KEY=none
+LLM_MODEL=redhataiqwen36-35b-a3b-fp8
+
+# laptop, through Models-as-a-Service (create a key in Gen AI studio -> API keys)
+LLM_BASE_URL=https://maas.apps.<cluster-domain>/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
+LLM_API_KEY=<your MaaS key>
+LLM_MODEL=redhataiqwen36-35b-a3b-fp8
+```
+
+Tool calling: `--enable-auto-tool-choice --tool-call-parser=qwen3_coder`.
+Thinking is off by default on the server.
+
+### Previous reference (RHOAI 3.5 EA2, Kimi-Linear)
 
 The curriculum's reference deployment: a single-node OpenShift 4.22 cluster
 ("rome") running RHOAI 3.5 EA2 with 2x RTX 4090D, serving

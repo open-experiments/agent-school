@@ -94,6 +94,8 @@ agent-school/
 
 ## Deploy on OpenShift
 
+**New cluster on OpenShift AI 3.6?** Start with [docs/RHOAI-3.6-Quickstart.md](./docs/RHOAI-3.6-Quickstart.md): platform pack, one model on one GPU, a `verify.sh` health check, then course 101 as a Job and in Gen AI studio.
+
 All five courses ship `deploy/` folders: UBI9 Containerfiles, ImageStream + BuildConfig for in-cluster builds, and restricted-PSS manifests with the right workload shapes (agents as Jobs/CronJobs, backends and scorers as Deployment/KServe + Service, and Kuadrant gateway policies for the governed courses). One `llm-credentials` Secret serves all courses ([shared/manifests/ocp/secret-llm.example.yaml](./shared/manifests/ocp/secret-llm.example.yaml)). Start at [101-noc-assistant/deploy/](./101-noc-assistant/deploy/).
 
 ## License

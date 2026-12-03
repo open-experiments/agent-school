@@ -8,7 +8,7 @@
 #   oc create -f deploy/ocp/job-rca.yaml
 #
 # LLM_MODEL_SMALL / LLM_MODEL_LARGE are omitted here, so both phases use the
-# single Kimi deployment; point them at two registry deployments to exercise
+# single Qwen3.6 deployment (shared/manifests/rome/rhoai-3.6/); point them at two registry deployments to exercise
 # the small-vs-large routing story on real endpoints.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -21,9 +21,9 @@ resources:
 secretGenerator:
   - name: llm-credentials
     literals:
-      - LLM_BASE_URL=http://kimi-linear-48b-a3b-predictor.telco-aix.svc.cluster.local:8080/v1
+      - LLM_BASE_URL=http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
       - LLM_API_KEY=none
-      - LLM_MODEL=kimi-linear-48b-a3b
+      - LLM_MODEL=redhataiqwen36-35b-a3b-fp8
 
 # Every RCA run lands in the RHOAI Experiments tab (traces for both phases:
 # the tool-calling investigation and the report write-up). Imported as

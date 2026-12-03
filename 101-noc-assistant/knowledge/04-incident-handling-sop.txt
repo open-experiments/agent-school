@@ -1,0 +1,42 @@
+5G CORE NOC KNOWLEDGE BASE - 04 - INCIDENT HANDLING PROCEDURE AND REPORTING TEMPLATE
+Agent School course 101 demo material. Illustrative procedure for the course's fictional "Rome NOC".
+
+THE FIVE-STEP LOOP
+1. DETECT. Read the active alert feed. Note type, severity, component and the scenario named in each description.
+2. CORRELATE. Group alerts by scenario. Identify the originating component from the scenario prefix. Check the KPI summary and run anomaly detection on the originating component first, then on the downstream ones.
+3. DIAGNOSE. Compare KPIs with the alert's before/during snapshot and with the normal bands in the KPI dictionary. State which KPIs moved, by how much, and which did not move. A KPI that stayed normal is evidence too: healthy policy_installation_rate rules out the PCF, healthy ngap_success_rate rules out the radio side.
+4. ACT. Look up the runbook for the alert type. Apply only steps within your approval level; recommend the rest and name who must approve.
+5. VALIDATE AND CLOSE. Use the runbook's validation criteria. Do not close on "alert cleared" alone; confirm the KPIs are back inside their normal band for at least two consecutive checks 5 minutes apart.
+
+EVIDENCE RULES
+- Quote KPI values exactly as the tools return them, with the KPI name. Do not round away the difference between before and during.
+- Say where each number came from: alert snapshot, KPI summary, or anomaly detection.
+- If a tool returns no data or an error, say so. Do not fill the gap with a typical value.
+- Distinguish "observed" (from telemetry) from "inferred" (your reasoning) in the write-up.
+
+CHANGE CONTROL DURING AN INCIDENT
+- One change at a time, then re-measure. If two changes go in together you cannot tell which one worked.
+- Emergency changes for CRITICAL incidents need verbal approval from the on-call core engineer and are recorded in the ticket within one hour.
+- Changes for MAJOR incidents follow the expedited change path: on-call approval plus a ticket entry before the change.
+- No configuration change is made on more than one network function in the same 10-minute window unless the runbook says so.
+- Roll back any change that has not improved the target KPI within two back-off cycles or 15 minutes, whichever is longer.
+
+HANDOVER AT SHIFT CHANGE
+The outgoing operator hands over every open incident with: current severity, originating component, last action taken and its time, next check due, and who has been paged. An incident without a named owner is escalated to the duty manager.
+
+INCIDENT SUMMARY TEMPLATE
+Use this structure for every NOC answer and ticket update.
+  FINDINGS: what the alerts and KPIs show, with values and sources.
+  SCOPE: components affected, originating component, number of alerts and how they group into scenarios.
+  PROBABLE CAUSE: the most likely cause and the evidence for it; name what was ruled out.
+  RECOMMENDED NEXT ACTION: numbered steps from the runbook, each marked "Tier 1" or "needs on-call approval".
+  VALIDATION: the KPIs and values that will show recovery.
+  CONFIDENCE: high, medium or low, with one sentence on what would change it.
+
+POST-INCIDENT REVIEW
+Required for every CRITICAL incident and for any scenario that recurs three times in 24 hours. Due within 5 working days. It records the timeline, detection delay (time from first out-of-band KPI to alert), mitigation delay, what worked, and one preventive action with an owner. Reviews are blameless: they describe systems and decisions, not individuals.
+
+COMMUNICATION NOTES
+- Internal updates use plain language and lead with user impact.
+- Do not speculate about vendor faults in customer-facing text.
+- Do not include subscriber identifiers (IMSI, MSISDN, IP addresses) in tickets or chat; refer to counts and groups (TAC, slice, device fleet) instead.

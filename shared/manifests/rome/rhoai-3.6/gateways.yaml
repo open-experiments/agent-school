@@ -1,0 +1,33 @@
+# Inference gateway the 3.6 LLMInferenceService controller expects by name
+# (it does not create it), plus the SNO fix for both inference gateways.
+#
+# SNO has no LoadBalancer, so a default Gateway Service stays Pending and the
+# Gateway never reaches Programmed=True. That blocks LLMInferenceService
+# readiness and MaaS publishing. The Istio annotation below makes the Service
+# ClusterIP. Apply the same annotation to the pre-existing MaaS gateway:
+#
+#   oc -n openshift-ingress annotate gateway maas-default-gateway \
+#     networking.istio.io/service-type=ClusterIP
+#
+# The passthrough Route maas-gateway (maas.apps.<domain>) keeps fronting it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: openshift-ai-inference
+  namespace: openshift-ingress
+  annotations:
+    networking.istio.io/service-type: ClusterIP
+spec:
+  gatewayClassName: openshift-default
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes: {namespaces: {from: All}}
+    - name: https
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs: [{name: router-certs-default}]
+      allowedRoutes: {namespaces: {from: All}}

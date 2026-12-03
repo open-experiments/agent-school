@@ -1,0 +1,131 @@
+# Course 101 tools as network MCP servers (streamable HTTP on :8000/mcp).
+# Same image and same tools/lib.py as the agent Job; only the transport
+# changes (stdio -> http) so GenAI Studio's Playground can call them.
+#
+#   oc apply -f mcp-servers.yaml            # namespace agent-school
+#
+# No auth on purpose: 101 teaches the tool loop. Governed MCP (Kuadrant in
+# front of the server) is course 301.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: noc-telemetry-mcp
+  namespace: agent-school
+  labels:
+    app: noc-telemetry-mcp
+    app.kubernetes.io/part-of: agent-school
+    agent-school/course: "101"
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: noc-telemetry-mcp}
+  template:
+    metadata:
+      labels:
+        app: noc-telemetry-mcp
+        app.kubernetes.io/part-of: agent-school
+        agent-school/course: "101"
+    spec:
+      serviceAccountName: noc-assistant
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mcp
+          image: image-registry.openshift-image-registry.svc:5000/agent-school/noc-assistant:latest
+          command:
+            - python
+            - -c
+            - |
+              from tools.telemetry_mcp import mcp
+              try:
+                  mcp.run(transport='http', host='0.0.0.0', port=8000)
+              except (ValueError, TypeError):
+                  mcp.run(transport='streamable-http', host='0.0.0.0', port=8000)
+          ports: [{containerPort: 8000, name: http}]
+          envFrom:
+            - configMapRef: {name: feature-store-client, optional: true}
+          readinessProbe:
+            tcpSocket: {port: 8000}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: noc-telemetry-mcp
+  namespace: agent-school
+  labels:
+    app: noc-telemetry-mcp
+    app.kubernetes.io/part-of: agent-school
+    agent-school/course: "101"
+spec:
+  selector: {app: noc-telemetry-mcp}
+  ports: [{name: http, port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: noc-runbooks-mcp
+  namespace: agent-school
+  labels:
+    app: noc-runbooks-mcp
+    app.kubernetes.io/part-of: agent-school
+    agent-school/course: "101"
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: noc-runbooks-mcp}
+  template:
+    metadata:
+      labels:
+        app: noc-runbooks-mcp
+        app.kubernetes.io/part-of: agent-school
+        agent-school/course: "101"
+    spec:
+      serviceAccountName: noc-assistant
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mcp
+          image: image-registry.openshift-image-registry.svc:5000/agent-school/noc-assistant:latest
+          command:
+            - python
+            - -c
+            - |
+              from tools.runbook_mcp import mcp
+              try:
+                  mcp.run(transport='http', host='0.0.0.0', port=8000)
+              except (ValueError, TypeError):
+                  mcp.run(transport='streamable-http', host='0.0.0.0', port=8000)
+          ports: [{containerPort: 8000, name: http}]
+          readinessProbe:
+            tcpSocket: {port: 8000}
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: noc-runbooks-mcp
+  namespace: agent-school
+  labels:
+    app: noc-runbooks-mcp
+    app.kubernetes.io/part-of: agent-school
+    agent-school/course: "101"
+spec:
+  selector: {app: noc-runbooks-mcp}
+  ports: [{name: http, port: 8000, targetPort: 8000}]

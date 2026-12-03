@@ -1,0 +1,56 @@
+# Qwen3.6-35B-A3B-FP8 on ONE RTX 4090D 48 GB (the second GPU stays free).
+# Deployed from the RHOAI 3.6 model catalog wizard; this is the resulting
+# LLMInferenceService spec. The wizard also creates the
+# LLMInferenceServiceConfig named in baseRefs, so deploy from the catalog
+# first, then apply this file to set the args and gateway refs.
+#
+# Weights use 33.4 GiB; at 0.95 GPU memory the KV cache holds ~436k tokens,
+# so 131,072 context fits on a single card.
+#
+# Thinking is OFF by default (last arg): the Playground guardrails give the
+# judge model 200 tokens, and a thinking model spends them before answering
+# (lessons-learned G-2). Keep the single quotes around the JSON.
+apiVersion: serving.kserve.io/v1alpha2
+kind: LLMInferenceService
+metadata:
+  name: redhataiqwen36-35b-a3b-fp8
+  namespace: telco-aix
+  labels:
+    opendatahub.io/dashboard: "true"
+    opendatahub.io/genai-asset: "true"
+  annotations:
+    openshift.io/display-name: RedHatAI/Qwen3.6-35B-A3B-FP8
+    opendatahub.io/model-type: generative
+    opendatahub.io/model-capabilities: '["Tool calling"]'
+    opendatahub.io/genai-use-case: Chat and tool calling for telco NOC and NetOps agents
+    opendatahub.io/hardware-profile-name: nvidia-rtx-4090d
+    opendatahub.io/hardware-profile-namespace: redhat-ods-applications
+    security.opendatahub.io/enable-auth: "false"
+spec:
+  baseRefs:
+    - name: redhataiqwen36-35b-a3b-fp8
+  model:
+    name: redhataiqwen36-35b-a3b-fp8
+    uri: oci://registry.redhat.io/rhai/modelcar-redhatai-qwen3-6-35b-a3b-fp8:3.0
+  replicas: 1
+  router:
+    route: {}
+    gateway:
+      refs:
+        # in-cluster, no token: what the Playground and course agents use
+        - {name: openshift-ai-inference, namespace: openshift-ingress}
+        # MaaS: API key + subscription (see maas-qwen.yaml)
+        - {name: maas-default-gateway, namespace: openshift-ingress}
+  template:
+    containers:
+      - name: main
+        env:
+          - name: VLLM_ADDITIONAL_ARGS
+            value: >-
+              --max-model-len=131072 --gpu-memory-utilization=0.95
+              --language-model-only --reasoning-parser=qwen3
+              --enable-auto-tool-choice --tool-call-parser=qwen3_coder
+              --default-chat-template-kwargs='{"enable_thinking":false}'
+        resources:
+          requests: {cpu: "8", memory: 32Gi, nvidia.com/gpu: "1"}
+          limits: {cpu: "12", memory: 48Gi, nvidia.com/gpu: "1"}

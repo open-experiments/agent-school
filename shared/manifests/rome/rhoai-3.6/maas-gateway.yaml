@@ -1,0 +1,50 @@
+# MaaS gateway + passthrough Route. RHOAI does not create these.
+# Replace CLUSTER_DOMAIN first:
+#
+#   D=$(oc get ingresses.config/cluster -o jsonpath='{.spec.domain}')   # apps.<cluster>
+#   sed "s/CLUSTER_DOMAIN/$D/g" maas-gateway.yaml | oc apply -f -
+#
+# The service-type annotation is for clusters with no LoadBalancer (SNO,
+# bare metal without MetalLB). With a LoadBalancer you can drop it and the
+# Route. The TLS secret is the default router's wildcard certificate.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: maas-default-gateway
+  namespace: openshift-ingress
+  labels:
+    istio.io/rev: openshift-gateway
+  annotations:
+    networking.istio.io/service-type: ClusterIP
+spec:
+  gatewayClassName: openshift-default
+  listeners:
+    - name: http
+      hostname: maas.CLUSTER_DOMAIN
+      port: 80
+      protocol: HTTP
+      allowedRoutes: {namespaces: {from: All}}
+    - name: https
+      hostname: maas.CLUSTER_DOMAIN
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs: [{name: router-certs-default}]
+      allowedRoutes: {namespaces: {from: All}}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: maas-gateway
+  namespace: openshift-ingress
+spec:
+  host: maas.CLUSTER_DOMAIN
+  to:
+    kind: Service
+    name: maas-default-gateway-openshift-default
+  port:
+    targetPort: 443
+  tls:
+    termination: passthrough
+    insecureEdgeTerminationPolicy: Redirect

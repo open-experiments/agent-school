@@ -3,7 +3,7 @@
 LangGraph harness, A2A surface, externalized state (12-Factor Agent
 discipline): the graph senses the live anomaly verdicts 101's pipeline
 pushes to the Feast online store, reasons over them with the cluster's
-own Kimi-Linear endpoint, writes its findings to the external workflow
+own model endpoint, writes its findings to the external workflow
 state store (Redis), and answers over A2A. The pod holds no state a
 retry would miss — kill it mid-loop and a fresh session picks up from
 the store.

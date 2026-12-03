@@ -6,6 +6,9 @@ narrative, including every failure mode hit and fixed, is in
 [install-report.md](./install-report.md) — read it first; the manifests
 here cover what was built *on top* of that base install.
 
+> **RHOAI 3.6.0-ea.2:** Rome now runs 3.6. The additions for Gen AI studio,
+> MCP, MaaS and the one-GPU Qwen model are in [rhoai-3.6/](./rhoai-3.6/README.md).
+
 ## Order of operations
 
 1. **Base platform** — follow [install-report.md](./install-report.md):
@@ -37,7 +40,9 @@ here cover what was built *on top* of that base install.
    (EA2: the operator may reconcile this away; re-check after operator
    updates. The 201 LLM-judge runs client-side anyway — see
    201-rca-investigator/deploy/ocp/rome.)
-5. **Model serving** — `vllm-kimi-linear.yaml` (ServingRuntime + KServe
+5. **Model serving** — on RHOAI 3.6 use `rhoai-3.6/vllm-qwen36.yaml`
+   (catalog model, one GPU) and skip the rest of this step. On 3.5:
+   `vllm-kimi-linear.yaml` (ServingRuntime + KServe
    InferenceService). Stage weights in the MinIO `models` bucket and wire
    an S3 data connection first. **Venice sizing note:** Rome needs
    `--tensor-parallel-size=2` across 2× RTX 4090D (24G each) for

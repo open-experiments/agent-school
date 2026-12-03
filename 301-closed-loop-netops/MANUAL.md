@@ -85,7 +85,7 @@ With clean telemetry the correct plan is "no remediation needed," and the co-dec
 ## Prerequisites (verify before you start)
 
 1. Courses 101 and 202 environments in place: project `agent-school` with `llm-credentials`, `mlflow-tracking`, `feature-store-client`, the SA-group MLflow binding, `dspa-minio-creds`, and the `fraud-serving` SA + `aws-connection-minio-models` data connection (202 Step 6; the 301 serving reuses both).
-2. Kimi-Linear Ready in `telco-aix`; managed MLflow with server-side job execution on; MinIO with the `models` bucket.
+2. The model (`redhataiqwen36-35b-a3b-fp8`) Ready in `telco-aix`; managed MLflow with server-side job execution on; MinIO with the `models` bucket.
 3. The Gateway class `data-science-gateway-class` exists (RHOAI aigateway component). The platform's shared gateway only accepts routes from its own namespaces, so this course creates its own Gateway; on bare-metal SNO it will show `AddressNotAssigned`, which is fine because all calls are east-west through the ClusterIP.
 4. Feast `fivegprod` loaded (101): Diagnostic reads anomaly verdicts from the online store.
 
@@ -99,9 +99,9 @@ With clean telemetry the correct plan is "no remediation needed," and the co-dec
 oc create secret generic loop-state-auth -n agent-school \
   --from-literal=password="$(openssl rand -hex 16)"
 oc create secret generic llm-credentials -n think-tank \
-  --from-literal=LLM_BASE_URL=http://kimi-linear-48b-a3b-predictor.telco-aix.svc.cluster.local:8080/v1 \
+  --from-literal=LLM_BASE_URL=http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1 \
   --from-literal=LLM_API_KEY=none \
-  --from-literal=LLM_MODEL=kimi-linear-48b-a3b
+  --from-literal=LLM_MODEL=redhataiqwen36-35b-a3b-fp8
 ```
 
 **Expect:** both namespaces exist with their labels; both secrets exist.
@@ -132,7 +132,7 @@ oc create configmap loop-smoke-src       -n agent-school --from-file=smoke_loop.
 oc create configmap validate-smoke-src   -n agent-school --from-file=smoke_validate.py=agents/validation/smoke_validate.py
 oc create configmap remediation-train-src -n agent-school --from-file=train.py=training/train_remediation_risk.py
 oc create configmap remediation-stage-src -n agent-school --from-file=stage_model.py=serving/stage_model.py
-oc create configmap llama-stack-config   -n agent-school --from-file=run.yaml=../302-energy-optimizer/agent/run.yaml
+oc create configmap llama-stack-config-302 -n agent-school --from-file=run.yaml=../302-energy-optimizer/agent/run.yaml
 ```
 
 **Expect:** sixteen ConfigMaps created without error.
@@ -145,7 +145,7 @@ oc create configmap llama-stack-config   -n agent-school --from-file=run.yaml=..
 - `execution-rbac.yaml`: binds Execution's identity to what it may touch. Note what is missing: no cluster roles, no wildcard verbs.
 - `think-tank.yaml`: the external reasoner as an MCP server over streamable HTTP. Planning knows only its URL; the wire contract would be identical if this ran off-cluster, which is the point of the boundary.
 - `netops-gateway.yaml` + `mcp-playbook.yaml` + `mcp-gateway-policies.yaml`: the governed tool path. The playbook MCP server runs under the `playbook-actuator` SA (the only identity bound to `nf-actuator`), an HTTPRoute publishes it on the course's own Gateway, and the AuthPolicy authenticates callers by ServiceAccount token and authorizes exactly `execution-agent`, with a RateLimitPolicy capping actuation. Agents do not get network power; one route does, and policy decides who may call it.
-- `llama-stack.yaml`: the harness runtime the plan-judge uses (Responses-style API over the same Kimi model). It runs as a plain Deployment because the EA operator path is Removed; `enableServiceLinks: false` is load-bearing (the Service named `llama-stack` would otherwise inject `LLAMA_STACK_PORT=tcp://...` and crash the server's port parsing).
+- `llama-stack.yaml`: the harness runtime the plan-judge uses (Responses-style API over the same model). It runs as a plain Deployment because the EA operator path is Removed; `enableServiceLinks: false` is load-bearing (the Service named `llama-stack` would otherwise inject `LLAMA_STACK_PORT=tcp://...` and crash the server's port parsing).
 
 **Do (Console):** Import YAML, paste from `301-closed-loop-netops/deploy/ocp/rome/`, in this order: `state-store.yaml`, `fiveg-core.yaml`, `execution-rbac.yaml`, `execution.yaml`, `think-tank.yaml`, `netops-gateway.yaml`, `mcp-playbook.yaml`, `mcp-gateway-policies.yaml`, then `../302-energy-optimizer/deploy/ocp/rome/llama-stack.yaml`.
 

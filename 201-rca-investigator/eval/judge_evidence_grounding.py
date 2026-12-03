@@ -33,7 +33,7 @@ from pathlib import Path
 WORKSPACE = os.environ.get("MLFLOW_WORKSPACE")
 
 JUDGE_MODEL = os.environ.get(
-    "JUDGE_MODEL", "hosted_vllm:/kimi-linear-48b-a3b"
+    "JUDGE_MODEL", "hosted_vllm:/redhataiqwen36-35b-a3b-fp8"
 )
 
 INSTRUCTIONS = (

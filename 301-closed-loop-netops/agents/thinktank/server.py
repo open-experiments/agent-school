@@ -11,7 +11,7 @@ trail; the service itself stays a black box to the loop.
 
 Real MCP (streamable-HTTP, python-sdk 1.28.x, stateless): one tool,
 `determine_remediation_flow`, which reasons over Diagnostic findings
-with the cluster's Kimi-Linear endpoint and returns a strict-JSON flow
+with the cluster's model endpoint and returns a strict-JSON flow
 built from the governed autonet playbook catalog — the only actions
 Execution is allowed to take.
 

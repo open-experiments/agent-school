@@ -1,0 +1,44 @@
+# Publish Qwen through Models-as-a-Service on RHOAI 3.6.
+# Prereqs: gateways.yaml (maas-default-gateway Programmed), authorino-tls.yaml,
+# networkpolicies.yaml, and the LLMInferenceService routed to
+# maas-default-gateway (vllm-qwen36.yaml).
+#
+# Then create a key in Gen AI studio -> API keys (subscription qwen-homelab):
+#   https://maas.apps.rome.narlabs.io/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
+# Verified with shared/manifests/rome/rhoai-3.6/test-maas.sh.
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSModelRef
+metadata:
+  name: redhataiqwen36-35b-a3b-fp8
+  namespace: telco-aix
+spec:
+  modelRef:
+    kind: LLMInferenceService
+    name: redhataiqwen36-35b-a3b-fp8
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSAuthPolicy
+metadata:
+  name: qwen-all-users
+  namespace: models-as-a-service
+spec:
+  modelRefs:
+    - {name: redhataiqwen36-35b-a3b-fp8, namespace: telco-aix}
+  subjects:
+    groups:
+      - name: system:authenticated
+---
+apiVersion: maas.opendatahub.io/v1alpha1
+kind: MaaSSubscription
+metadata:
+  name: qwen-homelab
+  namespace: models-as-a-service
+spec:
+  owner:
+    groups:
+      - name: system:authenticated
+  modelRefs:
+    - name: redhataiqwen36-35b-a3b-fp8
+      namespace: telco-aix
+      tokenRateLimits:
+        - {limit: 500000, window: 1m}

@@ -8,7 +8,7 @@ logged into the cluster. Run from this directory
 
 Prereqs already on Rome from Track 4 / earlier courses: the
 `netops-gateway`, the Authorino-TLS-disabled patch (see
-`mcp-gateway-policies.yaml` header), `llama-stack` (OGX/Kimi), and the
+`mcp-gateway-policies.yaml` header), `llama-stack` (OGX), and the
 `mlflow-tracking` ConfigMap + `dspa-minio-creds` Secret + `fraud-serving`
 SA. Namespace: `agent-school`.
 

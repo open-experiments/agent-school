@@ -1,0 +1,45 @@
+5G CORE NOC KNOWLEDGE BASE - 01 - KPI DICTIONARY AND BASELINES
+Agent School course 101 demo material. Baselines are computed from the course dataset (fenar/5gcore-prod, 24 hours, one sample per minute, 1441 samples per network function). They describe this dataset, not any live operator network.
+
+HOW TO READ THE NUMBERS
+Rate and success-rate KPIs in this dataset are index values centred on about 100, not percentages. A registration_success_rate of 98.6 is the normal median, and values up to about 135 are normal. Never report these as "percent". Only cpu_utilization, memory_utilization and buffer_utilization are true percentages. packet_drop_rate is a percentage of packets, latency_ms is milliseconds, throughput_mbps is megabits per second.
+"Normal band" below means the 5th to 95th percentile over the 24 hours. A value outside the band for one minute is noise. A value outside the band for five or more consecutive minutes is worth an anomaly check.
+
+AMF (Access and Mobility Management Function) - median, normal band
+cpu_utilization: 30.2 percent, band 20.5 to 40.6. Sustained above 80 percent is the scale-out trigger used by the runbooks.
+memory_utilization: 40.4 percent, band 27.3 to 54.2.
+registration_rate: 100.6, band 68.7 to 134.9. UE registration attempts. Spikes above 140 together with n1n2_message_rate are the signature of a registration storm.
+session_setup_rate: 80.8, band 54.3 to 108.6. Session setup requests the AMF forwards toward the SMF.
+authentication_success_rate: 100.3, band 67.5 to 134.6. A fall of more than 5 percent from the pre-alert value means the AUSF/UDM path is saturating.
+n1n2_message_rate: 202.4, band 136.5 to 270.9. NAS (N1) and NGAP (N2) signalling volume. Roughly twice registration_rate when healthy.
+registration_success_rate: 98.6, band 67.0 to 132.6.
+slice_selection_success_rate: 100.0, band 67.6 to 134.4. Falls when NSSF selection fails or a slice is at capacity.
+nas_security_success_rate: 100.2, band 68.2 to 134.9. NAS security mode procedure success.
+ngap_success_rate: 100.5, band 68.2 to 134.8. Health of the N2 interface toward the gNBs.
+http_connectivity: 1.0, band 0.7 to 1.4. Service-based interface (SBI) reachability index.
+
+SMF (Session Management Function) - median, normal band
+cpu_utilization: 35.2 percent, band 24.0 to 47.4.
+memory_utilization: 45.2 percent, band 30.6 to 61.3.
+session_establishment_rate: 90.6, band 61.2 to 121.9. PDU session establishments. The first KPI to sag in a session management failure.
+n4_message_rate: 151.1, band 102.1 to 203.4. N4 signalling toward the UPF.
+pfcp_message_rate: 181.8, band 123.2 to 242.8. PFCP messages on N4. If pfcp_message_rate falls while n4_message_rate holds, suspect PFCP association loss rather than load.
+session_modification_rate: 50.3, band 34.2 to 67.9.
+policy_installation_rate: 95.7, band 64.5 to 128.8. Rules received from the PCF and installed. A drop here with healthy N4 points at the PCF, not the UPF.
+session_success_rate: 99.2, band 67.0 to 133.1.
+
+UPF (User Plane Function) - median, normal band
+cpu_utilization: 40.4 percent, band 27.2 to 54.2.
+memory_utilization: 50.5 percent, band 34.0 to 67.5.
+packet_processing_rate: 10092.5 packets per second index, band 6797.2 to 13572.1.
+tunnel_establishment_rate: 85.7, band 57.7 to 115.4. GTP-U tunnel setups requested by the SMF.
+buffer_utilization: 30.2 percent, band 20.5 to 40.7. Above 80 percent means downlink buffering is close to exhaustion.
+qos_flow_success_rate: 99.9, band 67.4 to 134.0.
+throughput_mbps: 1012.7, band 682.9 to 1355.1.
+packet_drop_rate: 0.1 percent, flat. Any reading at or above 1 percent is abnormal for this dataset.
+latency_ms: 10.1 ms, band 6.8 to 13.5. User-plane forwarding latency.
+
+QUICK RULES OF THUMB
+1. Compare against the alert's own before/during snapshot first, and against the normal band second.
+2. One KPI out of band is a symptom. Two or more KPIs out of band on the same network function in the same five-minute window is an incident candidate.
+3. CPU and memory rarely lead. In this dataset the signalling and success-rate KPIs move first and resource KPIs follow.

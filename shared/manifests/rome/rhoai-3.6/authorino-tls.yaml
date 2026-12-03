@@ -1,0 +1,99 @@
+# Authorino listener TLS ON for every gateway (supersedes the 3.5 interim
+# "consistent plaintext" workaround in docs/Rome-LessonsLearned-RHOAI-EA.md).
+#
+# MaaS requires Authorino's ext_authz listener on TLS, and odh-model-controller
+# gives maas-default-gateway an EnvoyFilter (maas-default-gateway-authn-ssl)
+# that speaks TLS to it. Kuadrant's own injected cluster for other gateways is
+# plaintext, so with TLS on they fail and with TLS off MaaS fails (HTTP 500
+# from /maas-api/*). The fix is the same TLS patch on the other two gateways,
+# then TLS on:
+#
+#   oc apply -f authorino-tls.yaml
+#   oc -n kuadrant-system patch authorino authorino --type merge \
+#     -p '{"spec":{"listener":{"tls":{"enabled":true}}}}'
+#
+# Check: unauthenticated calls to 301's /score, /mcp, /plan-score return 401
+# (not 500), and Gen AI studio -> API keys loads.
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: netops-gateway-authn-ssl
+  namespace: agent-school
+spec:
+  priority: -1
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: netops-gateway
+  configPatches:
+  - applyTo: CLUSTER
+    match:
+      cluster:
+        service: authorino-authorino-authorization.kuadrant-system.svc.cluster.local
+    patch:
+      operation: ADD
+      value:
+        name: kuadrant-auth-service
+        type: STRICT_DNS
+        connect_timeout: 1s
+        lb_policy: ROUND_ROBIN
+        http2_protocol_options: {}
+        load_assignment:
+          cluster_name: kuadrant-auth-service
+          endpoints:
+          - lb_endpoints:
+            - endpoint:
+                address:
+                  socket_address:
+                    address: authorino-authorino-authorization.kuadrant-system.svc.cluster.local
+                    port_value: 50051
+        transport_socket:
+          name: envoy.transport_sockets.tls
+          typed_config:
+            '@type': type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+            common_tls_context:
+              validation_context:
+                trusted_ca:
+                  filename: /var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt
+---
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata:
+  name: openshift-ai-inference-authn-ssl
+  namespace: openshift-ingress
+spec:
+  priority: -1
+  targetRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: openshift-ai-inference
+  configPatches:
+  - applyTo: CLUSTER
+    match:
+      cluster:
+        service: authorino-authorino-authorization.kuadrant-system.svc.cluster.local
+    patch:
+      operation: ADD
+      value:
+        name: kuadrant-auth-service
+        type: STRICT_DNS
+        connect_timeout: 1s
+        lb_policy: ROUND_ROBIN
+        http2_protocol_options: {}
+        load_assignment:
+          cluster_name: kuadrant-auth-service
+          endpoints:
+          - lb_endpoints:
+            - endpoint:
+                address:
+                  socket_address:
+                    address: authorino-authorino-authorization.kuadrant-system.svc.cluster.local
+                    port_value: 50051
+        transport_socket:
+          name: envoy.transport_sockets.tls
+          typed_config:
+            '@type': type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+            common_tls_context:
+              validation_context:
+                trusted_ca:
+                  filename: /var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt

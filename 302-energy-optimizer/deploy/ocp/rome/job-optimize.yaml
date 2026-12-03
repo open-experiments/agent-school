@@ -34,6 +34,7 @@ spec:
           env:
             - {name: HOME, value: /tmp}
             - {name: PIP_NO_CACHE_DIR, value: "1"}
+            - {name: LS_MODEL, value: redhataiqwen36-35b-a3b-fp8}
             - {name: MLFLOW_EXPERIMENT, value: 302-energy-optimizer}
             - {name: MIN_SAVINGS_PCT, value: "3.0"}
             - {name: MAX_QOS_DROP_PCT, value: "0.5"}

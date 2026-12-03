@@ -3,12 +3,14 @@
 # EA2 state: the DataScienceCluster runs llamastackoperator Removed,
 # so the stack runs as a plain Deployment (documented honestly; swap
 # to the operator's LlamaStackDistribution CR when it graduates).
-# Inference provider is remote::vllm -> the cluster's Kimi-Linear
+# Inference provider is remote::vllm -> the cluster's Qwen3.6
 # endpoint. Version pinned to 0.2.12; the extra pip packages are the
 # deps discovered by booting 0.2.12 from a bare venv.
 #
 # Prereq ConfigMap:
-#   oc create configmap llama-stack-config -n agent-school \
+# (named -302 because RHOAI 3.6's GenAI Studio Playground owns the name
+# llama-stack-config in every project it runs in)
+#   oc create configmap llama-stack-config-302 -n agent-school \
 #     --from-file=run.yaml=../../../agent/run.yaml
 apiVersion: apps/v1
 kind: Deployment
@@ -33,7 +35,7 @@ spec:
       enableServiceLinks: false
       volumes:
         - name: config
-          configMap: {name: llama-stack-config}
+          configMap: {name: llama-stack-config-302}
       containers:
         - name: server
           image: registry.access.redhat.com/ubi9/python-311:latest
@@ -45,11 +47,11 @@ spec:
               pip install -q llama-stack==0.2.12
               llama-stack-client==0.2.12 opentelemetry-sdk
               opentelemetry-exporter-otlp-proto-http aiosqlite
-              faiss-cpu autoevals sqlalchemy mcp &&
+              faiss-cpu autoevals sqlalchemy mcp greenlet &&
               exec llama stack run /config/run.yaml
           env:
             - {name: VLLM_URL,
-               value: "http://kimi-linear-48b-a3b-predictor.telco-aix.svc.cluster.local:8080/v1"}
+               value: "http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1"}
           ports:
             - {containerPort: 8321, name: http}
           startupProbe:

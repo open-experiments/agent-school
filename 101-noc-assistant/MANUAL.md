@@ -69,7 +69,7 @@ flowchart LR
   ON --> T1
   ON --> T2
   REG2["Model Registry<br/>5gprod-anomaly-isolationforest"] --> T2
-  LOOP <--> LLM["vLLM on RHOAI (KServe)<br/>kimi-linear-48b-a3b, stateless"]
+  LOOP <--> LLM["vLLM on RHOAI (KServe)<br/>Qwen3.6-35B-A3B, stateless"]
   LOOP --> ANS["structured NOC answer<br/>cites KPIs + alerts + runbook"]
   LOOP --> TR["MLflow Traces<br/>experiment 101-noc-assistant<br/>every tool call + reasoning span"]
 ```
@@ -100,7 +100,7 @@ flowchart LR
 | Training | IsolationForest per NF + Ray sweep | [`training/train_anomaly.py`](./training/train_anomaly.py), [`training/ray_contamination_sweep.py`](./training/ray_contamination_sweep.py) |
 | Tracking / registry | MLflow Experiments → Model Registry | experiments `5gprod-anomaly-sweep`, registered model `5gprod-anomaly-isolationforest` |
 | Serving (model) | registry model loaded as a tool | `detect_anomalies` in [`tools/lib.py`](./tools/lib.py) |
-| Serving (LLM) | stateless vLLM endpoint on KServe | `kimi-linear-48b-a3b` via the `llm-credentials` Secret |
+| Serving (LLM) | stateless vLLM endpoint on KServe | `redhataiqwen36-35b-a3b-fp8` via the `llm-credentials` Secret |
 | Agent runtime | one run = one Job; scheduled = CronJob | [`deploy/ocp/job-ask.yaml`](./deploy/ocp/job-ask.yaml), `noc-sweep` CronJob |
 | Score control | traces per run, judged downstream | MLflow Traces in `101-noc-assistant` (judge arrives in course 201) |
 | Resolution | runbook-guided advisory | [`runbooks/`](./runbooks/), human executes |
@@ -109,9 +109,9 @@ flowchart LR
 
 Work through this list in the dashboards. Every item must be true before Step 1.
 
-1. OpenShift 4.22+ with RHOAI 3.5 EA2 installed from the **beta** channel, DataScienceCluster with dashboard, workbenches, aipipelines, kserve, modelregistry, feastoperator, ray, mlflowoperator all Managed, kueue **Unmanaged** (RHBOK operator installed instead). Full install narrative: `shared/manifests/rome/install-report.md`.
+1. OpenShift 4.22+ with RHOAI 3.6 EA2 (or 3.5 EA2) installed from the **beta** channel; on 3.6 also apply the platform pack in `shared/manifests/rome/rhoai-3.6/` and run its `verify.sh`.  DataScienceCluster with dashboard, workbenches, aipipelines, kserve, modelregistry, feastoperator, ray, mlflowoperator all Managed, kueue **Unmanaged** (RHBOK operator installed instead). Full install narrative: `shared/manifests/rome/install-report.md`.
 2. The internal image registry is configured. Check: Console, Administration, Cluster Settings, `configs.imageregistry` shows `managementState: Managed` with a storage PVC. If it shows `Removed`, builds will sit in `New` forever. Fix (admin): create a 100Gi PVC named `image-registry-storage` in `openshift-image-registry` on your default StorageClass, then set the config to Managed, replicas 1, rolloutStrategy Recreate, storage `pvc: {claim: image-registry-storage}`.
-3. Kimi-Linear is served and Ready: RHOAI dashboard, AI hub, Models, Deployments shows `kimi-linear-48b-a3b` in project `telco-aix`. If not, deploy `shared/manifests/rome/vllm-kimi-linear.yaml` first (see its header; on a single 96G GPU use `--tensor-parallel-size=1 --max-num-seqs=64`, and on Blackwell nodes add `NCCL_P2P_DISABLE=1` and `--disable-custom-all-reduce` plus an 8Gi `/dev/shm` volume).
+3. The model is served and Ready: RHOAI dashboard, AI hub, Models, Deployments shows `redhataiqwen36-35b-a3b-fp8` in project `telco-aix` (deploy it with `shared/manifests/rome/rhoai-3.6/`). On RHOAI 3.5 the reference model was Kimi-Linear (`shared/manifests/rome/vllm-kimi-linear.yaml`); any OpenAI-compatible endpoint with tool calling works, set it in the `llm-credentials` Secret.
 4. Managed MLflow is running: Console, project `redhat-ods-applications`, Deployment `mlflow` is Ready.
 5. Kueue cluster objects exist: ResourceFlavors `default-flavor` and `nvidia-gpu-flavor`, ClusterQueue `default`, and the Kueue cluster CR frameworks list is exactly `["BatchJob","PyTorchJob","RayCluster","RayJob","TrainJob"]`. Never add Deployment/Pod/StatefulSet to that list; the webhook then breaks operator-owned Deployments.
 
@@ -147,9 +147,9 @@ metadata:
   namespace: agent-school
 type: Opaque
 stringData:
-  LLM_BASE_URL: http://kimi-linear-48b-a3b-predictor.telco-aix.svc.cluster.local:8080/v1
+  LLM_BASE_URL: http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1
   LLM_API_KEY: none
-  LLM_MODEL: kimi-linear-48b-a3b
+  LLM_MODEL: redhataiqwen36-35b-a3b-fp8
 ---
 apiVersion: v1
 kind: ConfigMap

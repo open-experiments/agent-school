@@ -93,7 +93,7 @@ The harness is a **Llama Stack** server
 ([agent/run.yaml](./agent/run.yaml),
 [deploy/ocp/rome/llama-stack.yaml](./deploy/ocp/rome/llama-stack.yaml))
 with the `remote::vllm` inference provider pointing at the cluster's
-own Kimi endpoint. (EA2 honesty: the DataScienceCluster runs
+own model endpoint. (EA2 honesty: the DataScienceCluster runs
 `llamastackoperator` Removed, so the stack runs as a plain Deployment
 rather than a `LlamaStackDistribution` CR — swap when it graduates.)
 
@@ -156,7 +156,7 @@ simulates, and scores; the GenAI judge grounds on the same governed
 scorer and co-decides with a hard QoS rail, every quant-vs-judge
 disagreement recorded as an audited override. And the judge is itself
 evaluated as platform data: a curated eight-case dataset, a
-`verdict-groundedness` LLM-as-a-judge on the cluster's own Kimi
+`verdict-groundedness` LLM-as-a-judge on the cluster's own model
 endpoint, and an evaluation run scoring decision-correctness 0.75,
 groundedness 0.875, and QoS-safety 0.875 — the two failures caught
 being exactly the failure modes the design predicted. All snapshots

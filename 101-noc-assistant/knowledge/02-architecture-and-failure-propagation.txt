@@ -1,0 +1,41 @@
+5G CORE NOC KNOWLEDGE BASE - 02 - ARCHITECTURE PRIMER AND FAILURE PROPAGATION
+Agent School course 101 demo material. General 5G core concepts follow 3GPP TS 23.501 and TS 23.502; the propagation notes are specific to the course dataset.
+
+THE THREE NETWORK FUNCTIONS IN SCOPE
+AMF - Access and Mobility Management Function. Terminates N1 (NAS signalling from the UE) and N2 (NGAP from the gNB). Owns registration, mobility, reachability and paging. It does not handle sessions itself; it relays session messages to the SMF over N11.
+SMF - Session Management Function. Owns PDU session establishment, modification and release, IP address allocation and UPF selection. Talks to the UPF over N4 using PFCP, and to the PCF over N7 for policy rules.
+UPF - User Plane Function. Forwards user traffic. N3 faces the gNB (GTP-U tunnels), N6 faces the data network, N9 connects UPFs to each other. It is programmed by the SMF over N4.
+
+INTERFACES A NOC ENGINEER NEEDS TO RECOGNISE
+N1: UE to AMF, NAS. Registration, authentication, security mode.
+N2: gNB to AMF, NGAP. A falling ngap_success_rate means a radio-side or transport problem toward gNBs, not a core capacity problem.
+N4: SMF to UPF, PFCP. Session rules (PDR, FAR, QER). Loss of the PFCP association stops new sessions but existing sessions keep forwarding for a while.
+N11: AMF to SMF, service-based. Carries session setup requests.
+N3: gNB to UPF, GTP-U user plane.
+SBI: the HTTP/2 service-based interfaces between control-plane functions; http_connectivity on the AMF is its health index.
+Supporting functions not in the dataset but named in runbooks: AUSF and UDM (authentication and subscriber data), PCF (policy), NSSF (slice selection), NRF (service discovery).
+
+HOW A NORMAL ATTACH FLOWS
+1. UE sends a Registration Request over N1 through the gNB (N2) to the AMF.
+2. AMF authenticates the UE with AUSF/UDM and runs NAS security mode.
+3. UE requests a PDU session; AMF forwards it to the SMF over N11.
+4. SMF fetches policy from the PCF, selects a UPF and programs it over N4 (PFCP session establishment).
+5. UPF sets up the GTP-U tunnel on N3 and starts forwarding.
+Every step has a KPI in the dataset: registration_rate and authentication_success_rate (steps 1-2), session_setup_rate (3), session_establishment_rate, policy_installation_rate and pfcp_message_rate (4), tunnel_establishment_rate and qos_flow_success_rate (5).
+
+FAILURE PROPAGATION PATTERNS SEEN IN THE DATASET
+The alert feed labels each alert with a root scenario in its description, for example "SMF affected by amf_registration_storm". The component is where the symptom shows; the scenario name says where it started.
+
+Pattern A - Registration storm: starts at the AMF, reaches the SMF.
+AMF registration_rate and n1n2_message_rate spike, authentication_success_rate sags. Minutes to hours later the SMF shows session_establishment_rate degradation as the re-registering UEs all request sessions. Treat an SMF alert whose description names amf_registration_storm as a downstream effect: fix the AMF overload control first.
+
+Pattern B - Session management failure: starts at the SMF, reaches both the AMF and the UPF.
+SMF session_establishment_rate and session_success_rate drop. The AMF then shows failing session setups (its session_setup_rate sags because retries pile up), and the UPF shows falling tunnel_establishment_rate because fewer sessions reach it. Three alerts on three components with the same scenario name are one incident, not three.
+
+Pattern C - Resource exhaustion: starts at the UPF, reaches the SMF.
+UPF buffer_utilization, cpu_utilization and packet_drop_rate rise and packet_processing_rate falls. The SMF then sees N4 responses slow down, so session_establishment_rate drops even though the SMF itself is healthy. Scaling the SMF does not help; relieve the UPF.
+
+CORRELATION RULES
+1. Group alerts by the scenario name in the description before counting incidents. In the course dataset 7 alerts collapse into 3 scenarios.
+2. The originating component is the one named in the scenario (amf_, smf_, upf_ prefix), even if another component alerted first in time.
+3. If two scenarios overlap in time on the same component, handle the CRITICAL one first and re-check the other after it clears; storms mask lesser faults.

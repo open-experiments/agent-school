@@ -4,7 +4,7 @@
 # so the stack runs as a plain Deployment (deploy/ocp/rome/
 # llama-stack.yaml) — documented honestly; swap to the operator's
 # LlamaStackDistribution CR when it graduates. Inference is
-# remote::vllm pointing at the cluster's own Kimi-Linear endpoint —
+# remote::vllm pointing at the cluster's own Qwen3.6 endpoint —
 # same one model every course shares.
 #
 # Pinned: llama-stack==0.2.12 (+ opentelemetry-sdk,
@@ -58,7 +58,7 @@ providers:
           db_path: /tmp/faiss.db
   tool_runtime: []
 models:
-  - model_id: kimi-linear-48b-a3b
+  - model_id: redhataiqwen36-35b-a3b-fp8
     provider_id: vllm
     model_type: llm
 shields: []

@@ -71,8 +71,8 @@ The optimizer's own gates say a plan passed; the eval asks whether the agent **d
 ## Prerequisites (verify before you start)
 
 1. Project `agent-school` with `llm-credentials`, `mlflow-tracking`, the SA-group MLflow binding, `dspa-minio-creds`, the `fraud-serving` SA and `aws-connection-minio-models` data connection (202 Step 6; the serving stack reuses them).
-2. From 301 Step 3: `llama-stack` Deployment Ready (with its `llama-stack-config` ConfigMap from `302-energy-optimizer/agent/run.yaml`) and Gateway `netops-gateway` present.
-3. Kimi-Linear Ready in `telco-aix`; managed MLflow running; MinIO `models` bucket.
+2. From 301 Step 3: `llama-stack` Deployment Ready (with its `llama-stack-config-302` ConfigMap from `302-energy-optimizer/agent/run.yaml`) and Gateway `netops-gateway` present.
+3. The model (`redhataiqwen36-35b-a3b-fp8`) Ready in `telco-aix`; managed MLflow running; MinIO `models` bucket.
 
 ## Step 1: Source ConfigMaps and the sim RBAC
 
@@ -112,7 +112,7 @@ oc create configmap scorer-mcp-src    -n agent-school --from-file=server.py=agen
 
 ## Step 4: The judge agent
 
-**Why:** the judge is the qualitative check on the optimizer's plans, and it runs through Llama Stack rather than raw chat completions: the harness gives it a structured Responses-style interface over the same in-cluster Kimi model. Architecturally it is one more A2A agent (agent card at `/.well-known/agent.json`, own SA, own Deployment) that consumes the same governed `/score` route as the optimizer, so both the doer and the checker measure with the same governed instrument. `enableServiceLinks: false` matters here for the same port-injection reason as llama-stack itself.
+**Why:** the judge is the qualitative check on the optimizer's plans, and it runs through Llama Stack rather than raw chat completions: the harness gives it a structured Responses-style interface over the same in-cluster model. Architecturally it is one more A2A agent (agent card at `/.well-known/agent.json`, own SA, own Deployment) that consumes the same governed `/score` route as the optimizer, so both the doer and the checker measure with the same governed instrument. `enableServiceLinks: false` matters here for the same port-injection reason as llama-stack itself.
 
 **Do (Console):** Import YAML, paste `judge.yaml`.
 
@@ -141,7 +141,7 @@ To mirror 301's negative-then-positive discipline, re-run once with a tightened 
 - Optimizer cannot create sim Jobs: `sim-rbac.yaml` missing or the Job's `serviceAccountName` changed.
 - Judge/optimizer 401 at `/score`: expected for other identities; for these two, check the AuthPolicy pattern matches their SA names exactly.
 - llama-stack crash with a port parse error: `enableServiceLinks: false` was dropped from the Deployment.
-- Eval judge timeouts: the LLM judge calls Kimi through the in-cluster endpoint; confirm the 101-era `llm-credentials` URL still resolves and the model pod is Ready.
+- Eval judge timeouts: the LLM judge calls the model through the in-cluster endpoint; confirm the 101-era `llm-credentials` URL still resolves and the model pod is Ready.
 
 ## Cleanup
 

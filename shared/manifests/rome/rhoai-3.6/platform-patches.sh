@@ -1,0 +1,33 @@
+#!/bin/bash
+# RHOAI 3.6 platform switches for Agent School. Safe to re-run.
+# Needs: oc logged in as cluster-admin, RHOAI 3.6 operator installed,
+# DataScienceCluster "default-dsc" present, Kuadrant/Authorino installed.
+set -euo pipefail
+APPS_NS=${APPS_NS:-redhat-ods-applications}
+
+echo "1/4 DataScienceCluster: MaaS + MCP lifecycle operator"
+oc patch datasciencecluster default-dsc --type merge -p '{"spec":{"components":{
+  "aigateway":{"modelsAsAService":{"managementState":"Managed"}},
+  "mcplifecycleoperator":{"managementState":"Managed"}}}}'
+
+echo "2/4 Dashboard feature flags (Gen AI studio, MCP, MaaS, guardrails, prompts)"
+FLAGS="genAiStudio agentConfigManagement agentOps agentsCatalog aiAssetCustomEndpoints
+externalModels externalVectorStores genAiTracing globalProjectPrompts guardrails
+llmGatewayField mcpCatalog mcpRegistry modelAsService modelCapabilities
+promptManagement toolCalling vLLMDeploymentOnMaaS"
+J=""; for f in $FLAGS; do J="$J\"$f\":true,"; done
+oc -n "$APPS_NS" patch odhdashboardconfig odh-dashboard-config --type merge \
+  -p "{\"spec\":{\"dashboardConfig\":{${J%,}}}}"
+
+echo "3/4 Gateways as ClusterIP (only when the cluster has no LoadBalancer)"
+if [ "${NO_LOADBALANCER:-true}" = "true" ]; then
+  for g in maas-default-gateway openshift-ai-inference; do
+    oc -n openshift-ingress annotate gateways.gateway.networking.k8s.io "$g" \
+      networking.istio.io/service-type=ClusterIP --overwrite || true
+  done
+fi
+
+echo "4/4 Authorino listener TLS on (apply authorino-tls.yaml first)"
+oc -n kuadrant-system patch authorino authorino --type merge \
+  -p '{"spec":{"listener":{"tls":{"enabled":true}}}}'
+echo "done. Next: ./verify.sh"

@@ -80,7 +80,7 @@ LangGraph graph behind a real A2A surface — agent card at
 pinned: the 1.x line reshuffles the server API). Its three nodes:
 **sense** pulls the live anomaly verdicts and 1h KPI means from 101's
 Feast online store; **analyze** reasons over them with the cluster's
-own Kimi-Linear endpoint; **publish** externalizes the findings. The
+own model endpoint; **publish** externalizes the findings. The
 in-cluster A2A smoke client drove a real iteration end-to-end:
 incident=true across amf/smf/upf with evidence citing the live scores,
 and the state read back by a *different* pod (`status=diagnosed`) —
@@ -108,7 +108,7 @@ its URL. That is the article's separation of "what should we do" from
 (off-cluster in a real deployment; the MCP-over-streamable-HTTP wire
 contract is identical either way). Its single tool,
 `determine_remediation_flow`, reasons over the findings with the
-cluster's Kimi endpoint and answers only in terms of the governed
+cluster's model endpoint and answers only in terms of the governed
 autonet playbook catalog ([agents/thinktank/](./agents/thinktank/)).
 
 The Planning agent ([agents/planning/](./agents/planning/)) reads the
@@ -166,7 +166,7 @@ side by side, all Accepted and Enforced:
 ![Kuadrant AuthPolicies — decision + actuation both governed](./images/rhoai/plan-scorer-authpolicies.png)
 
 *Qual* is the GenAI **plan-judge** (`agents/judge/`, A2A, OGX
-(Llama Stack) on the cluster Kimi). It receives the ordered plan, re-fetches each
+(Llama Stack) on the cluster model). It receives the ordered plan, re-fetches each
 step's calibrated risk itself through the same governed tool (grounded
 by construction), and returns `accept | revise | reject` with
 confidence, rationale, cited risks, and the context a scalar cannot see

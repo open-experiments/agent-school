@@ -34,7 +34,8 @@ spec:
             - {name: HOME, value: /tmp}
             - {name: PIP_NO_CACHE_DIR, value: "1"}
             - {name: HOSTED_VLLM_API_BASE,
-               value: "http://kimi-linear-48b-a3b-predictor.telco-aix.svc.cluster.local:8080/v1"}
+               value: "http://openshift-ai-inference-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1"}
+            - {name: JUDGE_MODEL, value: "hosted_vllm:/redhataiqwen36-35b-a3b-fp8"}
             - {name: HOSTED_VLLM_API_KEY, value: none}
           command:
             - /bin/sh

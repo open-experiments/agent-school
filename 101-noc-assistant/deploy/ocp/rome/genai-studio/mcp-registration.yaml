@@ -1,0 +1,27 @@
+# Lists the two 101 MCP servers in GenAI Studio (AI asset endpoints -> MCP
+# servers, and the Playground's MCP tab) for every project on the cluster.
+# The dashboard reads this exact ConfigMap name in the applications namespace.
+#
+#   oc apply -f mcp-registration.yaml
+#
+# If the ConfigMap already exists, merge the two keys instead of replacing it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gen-ai-aa-mcp-servers
+  namespace: redhat-ods-applications
+  labels:
+    app.kubernetes.io/part-of: agent-school
+data:
+  NOC-Telemetry: |
+    {
+      "url": "http://noc-telemetry-mcp.agent-school.svc.cluster.local:8000/mcp",
+      "description": "Agent School 101: 5G core KPI summaries, Isolation Forest anomaly detection and the active alert feed (AMF/SMF/UPF).",
+      "transport": "streamable-http"
+    }
+  NOC-Runbooks: |
+    {
+      "url": "http://noc-runbooks-mcp.agent-school.svc.cluster.local:8000/mcp",
+      "description": "Agent School 101: search the NOC runbooks for remediation steps.",
+      "transport": "streamable-http"
+    }

@@ -1,7 +1,7 @@
 # The GenAI Judge agent (301 quant+qual co-decision, Step 3).
 #
 # The qualitative half of the Planning decision: an OGX (Llama Stack)
-# agent on the cluster Kimi model that grounds on the classic
+# agent on the cluster model that grounds on the classic
 # remediation-risk scorer — which it reaches ONLY through the Kuadrant-
 # governed scorer tool (/plan-score on the netops-gateway), authenticated
 # as plan-judge-agent — and renders a structured accept/revise/reject
@@ -68,7 +68,7 @@ spec:
             - {name: MLFLOW_EXPERIMENT, value: 301-closed-loop}
             - name: LLAMA_STACK_URL
               value: http://llama-stack.agent-school.svc.cluster.local:8321
-            - {name: LS_MODEL, value: kimi-linear-48b-a3b}
+            - {name: LS_MODEL, value: redhataiqwen36-35b-a3b-fp8}
             - name: SCORE_GATEWAY_URL
               value: http://netops-gateway-data-science-gateway-class.agent-school.svc.cluster.local:8080/plan-score
           volumeMounts:

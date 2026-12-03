@@ -3,7 +3,7 @@
 One optimization episode per run:
 
   propose  — a Llama Stack agent session (Agents API, remote-vLLM →
-             the cluster's Kimi endpoint) proposes cell-sleep windows
+             the cluster's model endpoint) proposes cell-sleep windows
              over the known diurnal traffic shape. Session memory
              carries prior rejections into revision turns.
   dispatch — pattern 3: the proposal becomes a Kueue-admitted
@@ -313,7 +313,7 @@ from llama_stack_client import LlamaStackClient  # noqa: E402
 from llama_stack_client.lib.agents.agent import Agent  # noqa: E402
 
 LS = LlamaStackClient(base_url=LLAMA_STACK_URL)
-MODEL = os.environ.get("LS_MODEL", "kimi-linear-48b-a3b")
+MODEL = os.environ.get("LS_MODEL", "redhataiqwen36-35b-a3b-fp8")
 
 INSTRUCTIONS = """You are the proposal step of a RAN energy optimizer
 for a cluster of {cells} cells (cell ids 0..{maxcell}), each with

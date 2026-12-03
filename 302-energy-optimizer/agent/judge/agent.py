@@ -3,7 +3,7 @@
 The energy optimizer decides with two complementary signals. The
 classic sustainability regressor gives a calibrated but blind-and-mute
 number (energy_efficiency, predicted_fault_rate). This agent adds the
-qualitative half: an LLM (cluster Kimi, served through OGX — the
+qualitative half: an LLM (cluster model, served through OGX — the
 article's name for the agent-framework layer, implemented on Llama
 Stack) that reasons FROM that number — it never invents a score — and
 renders a structured verdict with rationale and flagged risks, catching
@@ -43,7 +43,7 @@ SCORE_GW = os.environ.get(
 LLAMA_STACK_URL = os.environ.get(
     "LLAMA_STACK_URL",
     "http://llama-stack.agent-school.svc.cluster.local:8321")
-MODEL = os.environ.get("LS_MODEL", "kimi-linear-48b-a3b")
+MODEL = os.environ.get("LS_MODEL", "redhataiqwen36-35b-a3b-fp8")
 
 
 # ---------------------------------------------------------------- mlflow

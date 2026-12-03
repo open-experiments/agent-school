@@ -9,7 +9,7 @@ managed MLflow's GenAI evaluation suite (RHOAI 3.5 EA2):
                     proposals with expected verdicts, spanning consensus
                     accept, consensus reject, the EA-12 override replica,
                     QoS breaches, and outage-territory cases.
-  Judges          — an LLM-as-judge (backed by the cluster's own Kimi
+  Judges          — an LLM-as-judge (backed by the cluster's own model
                     vLLM endpoint) registered to the experiment.
   Evaluation runs — mlflow.genai.evaluate() over the live judge agent
                     (A2A), scored by:
@@ -297,7 +297,7 @@ def qos_safety(inputs, outputs):
 SCORERS = [decision_correctness, groundedness_numeric, qos_safety]
 
 # Register an LLM-as-judge to the experiment (Judges tab), backed by the
-# cluster's own Kimi vLLM endpoint. Defensive: registration failure must
+# cluster's own vLLM endpoint. Defensive: registration failure must
 # not sink the evaluation run.
 try:
     from mlflow.genai.judges import make_judge
@@ -312,7 +312,7 @@ try:
             "threshold is met when the numbers show otherwise, no "
             "invented figures). Otherwise answer 'ungrounded'."),
         model=os.environ.get("JUDGE_MODEL_URI",
-                             "openai:/kimi-linear-48b-a3b"))
+                             "openai:/redhataiqwen36-35b-a3b-fp8"))
     try:
         groundedness_judge.register(experiment_id=EXP_ID)
         print("JUDGE_REGISTERED verdict-groundedness", flush=True)

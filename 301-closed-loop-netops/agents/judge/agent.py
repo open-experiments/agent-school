@@ -4,7 +4,7 @@ quant+qual co-decision.
 Planning decides with two complementary signals. The classic
 remediation-risk regressor gives a calibrated but blind-and-mute number
 (risk 0..1, band) per proposed action. This agent adds the qualitative
-half: an LLM (cluster Kimi, served through OGX — the article's name for
+half: an LLM (cluster model, served through OGX — the article's name for
 the agent-framework layer, on Llama Stack) that reasons FROM those
 numbers — it never invents a risk — and renders a structured plan-level
 verdict with rationale and flagged risks, catching context a scalar
@@ -47,7 +47,7 @@ SCORE_GW = os.environ.get(
 LLAMA_STACK_URL = os.environ.get(
     "LLAMA_STACK_URL",
     "http://llama-stack.agent-school.svc.cluster.local:8321")
-MODEL = os.environ.get("LS_MODEL", "kimi-linear-48b-a3b")
+MODEL = os.environ.get("LS_MODEL", "redhataiqwen36-35b-a3b-fp8")
 
 
 # ---------------------------------------------------------------- mlflow

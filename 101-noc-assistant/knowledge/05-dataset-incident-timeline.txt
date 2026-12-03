@@ -1,0 +1,33 @@
+5G CORE NOC KNOWLEDGE BASE - 05 - INCIDENT TIMELINE OF THE COURSE DATASET
+Agent School course 101 demo material. This is a reference reading of the labeled alert windows in the course dataset (data/alerts.json, fenar/5gcore-prod). Times are the dataset's own timestamps on 2025-01-16 and 2025-01-17. Each alert window is five minutes.
+
+OVERVIEW
+The 24-hour dataset contains 7 labeled alerts: 2 CRITICAL and 5 MAJOR. By type: 2 REGISTRATION_STORM, 3 SESSION_MANAGEMENT_FAILURE, 2 RESOURCE_EXHAUSTION. By component: AMF 2, SMF 3, UPF 2. They belong to 3 root scenarios.
+
+CHRONOLOGICAL LIST
+1. 2025-01-16 12:22 to 12:27 - RESOURCE_EXHAUSTION, MAJOR, component SMF, scenario upf_resource_exhaustion. The SMF feels a UPF resource problem through slow N4 responses.
+2. 2025-01-16 16:37 to 16:42 - REGISTRATION_STORM, CRITICAL, component AMF, scenario amf_registration_storm. The storm at its origin.
+3. 2025-01-16 22:29 to 22:34 - SESSION_MANAGEMENT_FAILURE, MAJOR, component SMF, scenario smf_session_management_failure. The failure at its origin.
+4. 2025-01-17 00:47 to 00:52 - SESSION_MANAGEMENT_FAILURE, MAJOR, component AMF, scenario smf_session_management_failure. Downstream effect on the AMF.
+5. 2025-01-17 02:42 to 02:47 - RESOURCE_EXHAUSTION, MAJOR, component UPF, scenario upf_resource_exhaustion. The exhaustion at its origin.
+6. 2025-01-17 06:37 to 06:42 - SESSION_MANAGEMENT_FAILURE, MAJOR, component UPF, scenario smf_session_management_failure. Downstream effect on the UPF.
+7. 2025-01-17 07:12 to 07:17 - REGISTRATION_STORM, CRITICAL, component SMF, scenario amf_registration_storm. Downstream effect on the SMF.
+
+GROUPED BY SCENARIO
+amf_registration_storm: alerts 2 (AMF, origin) and 7 (SMF, downstream). Both CRITICAL. Owner: AMF.
+smf_session_management_failure: alerts 3 (SMF, origin), 4 (AMF) and 6 (UPF). All MAJOR. Owner: SMF.
+upf_resource_exhaustion: alerts 5 (UPF, origin) and 1 (SMF). Both MAJOR. Owner: UPF. Note that here the downstream SMF alert appears in the data before the UPF origin alert; origin is decided by the scenario name, not by which alert came first.
+
+HOW TO USE THIS WHEN ANSWERING
+- When asked "what is wrong right now", report 3 incidents (scenarios), not 7 unrelated problems, and order them CRITICAL first.
+- The recommended priority order is: amf_registration_storm (CRITICAL, two components), then smf_session_management_failure (MAJOR, three components), then upf_resource_exhaustion (MAJOR, two components).
+- Under the Rome NOC demo policy, two CRITICAL alerts on different components (AMF and SMF) meet the condition for declaring a major incident.
+- The alert feed is a labeled history, not a live stream: all 7 alerts are returned as "active" by the tool. Say this if the user asks about timing.
+
+WHAT THE ANOMALY MODEL ADDS
+The course trains one IsolationForest per network function on 1-hour rolling features from the Feast feature store and validates it against these same alert windows. An anomaly flagged outside any alert window is not automatically a false positive; it may be the lead-up to, or the tail of, a labeled window. Check the nearest alert within 30 minutes before dismissing it.
+
+LIMITS OF THE DATASET
+- KPIs are per-minute aggregates for one AMF, one SMF and one UPF. There is no per-site, per-slice or per-subscriber breakdown.
+- AUSF, UDM, PCF, NRF and the radio network are not instrumented; conclusions about them are inferences from AMF and SMF KPIs.
+- Rate KPIs are index values centred on about 100, not percentages.

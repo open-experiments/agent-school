@@ -1,0 +1,43 @@
+5G CORE NOC KNOWLEDGE BASE - 03 - ALERT TAXONOMY, SEVERITY AND ESCALATION POLICY
+Agent School course 101 demo material. The escalation policy below is an illustrative policy written for the course's fictional "Rome NOC". It is not a real operator's procedure.
+
+ALERT TYPES IN THE FEED
+REGISTRATION_STORM - typical severity CRITICAL. A surge of UE registrations, usually after a site recovery, a misbehaving device fleet or a paging misconfiguration. Runbook: registration-storm.
+SESSION_MANAGEMENT_FAILURE - typical severity MAJOR. PDU sessions fail to establish or are released abnormally. Common causes: PFCP association loss, PCF latency, UPF selection failure. Runbook: session-management-failure.
+RESOURCE_EXHAUSTION - typical severity MAJOR. A network function is running out of CPU, memory or buffer. In the dataset it originates at the UPF. Runbook: resource-exhaustion.
+
+Each alert carries: type, severity, component (AMF, SMF or UPF), a description naming the root scenario, start_time and end_time (alert windows in the dataset are five minutes), and a metrics_snapshot with KPI values before and during the window.
+
+SEVERITY DEFINITIONS (Rome NOC demo policy)
+CRITICAL - subscriber-facing service is failing for many users, or will within 15 minutes if nothing is done. Example: registrations or authentications failing network-wide.
+MAJOR - service is degraded for a subset of users or one network function is close to a limit. Example: session establishment down by more than 15 percent, UPF buffer above 80 percent.
+MINOR - a KPI is out of its normal band but no user impact is visible. Watch, do not page.
+WARNING - informational; a threshold was approached and recovered on its own.
+
+RESPONSE TARGETS (Rome NOC demo policy)
+CRITICAL: acknowledge within 5 minutes, first mitigation within 15 minutes, status update every 30 minutes, page the on-call core engineer immediately, notify the duty manager within 15 minutes.
+MAJOR: acknowledge within 15 minutes, first mitigation within 60 minutes, status update every 60 minutes, page the on-call core engineer if not mitigated within 30 minutes.
+MINOR: acknowledge within 4 hours, handle in business hours, ticket only.
+WARNING: no acknowledgement required; reviewed in the weekly trend report.
+
+ESCALATION LADDER (Rome NOC demo policy)
+Tier 1 - NOC operator on shift. Owns triage, correlation and runbook steps marked "safe".
+Tier 2 - on-call 5G core engineer. Owns overload-control changes, scaling actions and PFCP re-association.
+Tier 3 - vendor support and the core architecture team. Engaged when a CRITICAL incident is not mitigated within 60 minutes, or when the same scenario recurs three times in 24 hours.
+Duty manager - owns external communication and the decision to declare a major incident.
+
+WHAT A TIER 1 OPERATOR MAY DO WITHOUT APPROVAL
+- Read telemetry, run anomaly detection, read runbooks, open and update tickets.
+- Recommend actions.
+WHAT NEEDS TIER 2 APPROVAL
+- Any change to AMF overload control or back-off timers.
+- Scaling any network function in or out.
+- Restarting a PFCP association or any network function pod.
+- Traffic shaping or rate limiting for a TAC, slice or device group.
+An AI assistant operating in the NOC has Tier 1 rights only: it may recommend the Tier 2 actions but must say that they need on-call approval.
+
+MAJOR INCIDENT DECLARATION (Rome NOC demo policy)
+Declare a major incident when any of these holds: a CRITICAL alert lasts more than 30 minutes; two CRITICAL alerts are open on different components at once; more than three alerts from the same scenario are open at once. Declaration starts a bridge call and a 30-minute update cadence.
+
+DEDUPLICATION RULE
+Alerts on different components that share the same scenario name and start within 24 hours of each other are tracked under one incident ticket, with the originating component as the ticket owner.

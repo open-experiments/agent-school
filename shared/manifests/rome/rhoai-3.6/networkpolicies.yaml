@@ -1,0 +1,51 @@
+# Two gaps in the operator-managed policies of openshift-ingress on 3.6.0-ea.2.
+#
+# 1. payload-pre-processing has no policy at all, so the namespace default-deny
+#    blocks it. This mirrors the operator's own payload-processing policy.
+# 2. The operator's payload-processing policy admits only data-science-gateway,
+#    but MaaS and inference traffic reaches the ext_proc from the other two
+#    gateways. Symptom: chat completions through MaaS return HTTP 500 after 10 s
+#    (ext_proc_error_gRPC_error_14 ... connection_timeout in the gateway log)
+#    while /v1/models works.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: payload-pre-processing
+  namespace: openshift-ingress
+spec:
+  podSelector:
+    matchLabels: {app: payload-pre-processing}
+  policyTypes: [Ingress, Egress]
+  egress: [{}]
+  ingress:
+    - ports: [{protocol: TCP, port: 9004}]
+      from:
+        - podSelector:
+            matchLabels: {gateway.networking.k8s.io/gateway-name: data-science-gateway}
+          namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: openshift-ingress}
+    - ports: [{protocol: TCP, port: 9005}, {protocol: TCP, port: 9090}]
+      from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: openshift-monitoring}
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: openshift-user-workload-monitoring}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: payload-processing-allow-inference-gateways
+  namespace: openshift-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app, operator: In, values: [payload-processing, payload-pre-processing]}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{protocol: TCP, port: 9004}]
+      from:
+        - podSelector:
+            matchExpressions:
+              - key: gateway.networking.k8s.io/gateway-name
+                operator: In
+                values: [maas-default-gateway, openshift-ai-inference]

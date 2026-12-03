@@ -185,6 +185,10 @@ The runbooks in `runbooks/` are written against those three real alert types.
 The agent above is the teaching harness: a custom loop you can read top to
 bottom. The same skills run unchanged under product harnesses:
 
+- [GenAI Studio track](./deploy/ocp/rome/genai-studio/README.md) (RHOAI 3.6): the
+  same assistant built in the Playground with a managed prompt, a knowledge
+  base ([knowledge/](./knowledge/)), the two MCP servers over HTTP, and
+  guardrails, then saved as an agent. No agent code.
 - [OpenClaw track](./harness-tracks/openclaw.md): register the two MCP
   servers and the RHOAI endpoint in `~/.openclaw/openclaw.json` and ask the
   same question through OpenClaw's own always-on loop. No agent code involved.
