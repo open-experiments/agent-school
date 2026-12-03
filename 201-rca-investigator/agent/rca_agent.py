@@ -15,10 +15,12 @@ Offline mode (--offline) runs the same shape deterministically with no LLM.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
 import time
+import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -52,8 +54,44 @@ WRITER_PROMPT = (
 MAX_TURNS = int(os.environ.get("RCA_MAX_TURNS", "6"))
 
 
+COURSE = "201"
+
+
 def trace(step: str, detail: str) -> None:
     print(f"[trace] {time.strftime('%H:%M:%S')} {step:<12} {detail}", flush=True)
+
+
+# ---------------------------------------------------------------- tracing
+# One agent run = one MLflow trace: an AGENT root span, with the model calls
+# (mlflow.openai.autolog) and every tool call (TOOL span) nested inside it.
+# Runs that share AGENT_SESSION_ID are grouped under Sessions in the UI.
+_MLFLOW = None  # set by _enable_mlflow(); None means tracing is off
+SESSION_ID = os.environ.get("AGENT_SESSION_ID") or f"{COURSE}-{uuid.uuid4().hex[:8]}"
+
+
+@contextlib.contextmanager
+def span(name: str, span_type: str, inputs=None):
+    """An MLflow span when tracing is on, otherwise nothing."""
+    if _MLFLOW is None:
+        yield None
+        return
+    with _MLFLOW.start_span(name=name, span_type=span_type) as s:
+        if inputs is not None:
+            s.set_inputs(inputs)
+        yield s
+
+
+def tag_trace(**tags) -> None:
+    """Tags you can filter traces by, plus the session the run belongs to."""
+    if _MLFLOW is None:
+        return
+    try:
+        _MLFLOW.update_current_trace(
+            tags={"course": COURSE, **{k: str(v) for k, v in tags.items()}},
+            metadata={"mlflow.trace.session": SESSION_ID,
+                      "mlflow.trace.user": os.environ.get("AGENT_USER", "agent-school")})
+    except Exception as exc:  # tracing must never break the loop
+        trace("mlflow", f"trace tags skipped ({exc})")
 
 
 def run_tool(name: str, args: dict) -> str:
@@ -61,7 +99,10 @@ def run_tool(name: str, args: dict) -> str:
     if handler is None:
         return json.dumps({"error": f"unknown tool {name}"})
     trace("tool-call", f"{name}({json.dumps(args)})")
-    result = handler(**args)
+    with span(name, "TOOL", args) as s:
+        result = handler(**args)
+        if s is not None:
+            s.set_outputs(result)
     trace("tool-result", result[:160] + ("..." if len(result) > 160 else ""))
     return result
 
@@ -135,6 +176,18 @@ def run_live(question: str) -> str:
     messages = [{"role": "system", "content": INVESTIGATOR_PROMPT},
                 {"role": "user", "content": question}]
     evidence_blobs: list[str] = []
+    with span("investigate", "CHAIN", {"model": small}) as phase:
+        _investigate(client, small, messages, evidence_blobs)
+        if phase is not None:
+            phase.set_outputs({"evidence_records": len(evidence_blobs)})
+
+    report = _write_report(client, large, question, evidence_blobs)
+    save_report(report)
+    return report
+
+
+def _investigate(client, small, messages, evidence_blobs) -> None:
+    """Phase 1: the small model drives the tool loop."""
     for _ in range(MAX_TURNS):
         resp = client.chat.completions.create(
             model=small, messages=messages, tools=TOOL_SCHEMAS, temperature=0.2)
@@ -150,7 +203,9 @@ def run_live(question: str) -> str:
             messages.append({"role": "tool", "tool_call_id": call.id,
                              "content": result})
 
-    # Phase 2: report writing on the large model, evidence-only context.
+
+def _write_report(client, large, question, evidence_blobs) -> str:
+    """Phase 2: report writing on the large model, evidence-only context."""
     # RCA_DISABLE_THINKING=1 (default) disables hybrid-reasoning token burn
     # for the write-up via vLLM's chat_template_kwargs (verified against
     # Qwen3 on RHOAI MaaS); thinking stays ON for phase-1 tool planning.
@@ -158,15 +213,17 @@ def run_live(question: str) -> str:
     evidence = "\n\n".join(evidence_blobs)[:24000]
     extra = ({"chat_template_kwargs": {"enable_thinking": False}}
              if os.environ.get("RCA_DISABLE_THINKING", "1") == "1" else None)
-    resp = client.chat.completions.create(
-        model=large, temperature=0.2,
-        max_tokens=int(os.environ.get("RCA_REPORT_MAX_TOKENS", "1200")),
-        extra_body=extra,
-        messages=[{"role": "system", "content": WRITER_PROMPT},
-                  {"role": "user",
-                   "content": f"Incident question: {question}\n\nEvidence records:\n{evidence}"}])
-    report = resp.choices[0].message.content or ""
-    save_report(report)
+    with span("write_report", "CHAIN", {"model": large}) as phase:
+        resp = client.chat.completions.create(
+            model=large, temperature=0.2,
+            max_tokens=int(os.environ.get("RCA_REPORT_MAX_TOKENS", "1200")),
+            extra_body=extra,
+            messages=[{"role": "system", "content": WRITER_PROMPT},
+                      {"role": "user",
+                       "content": f"Incident question: {question}\n\nEvidence records:\n{evidence}"}])
+        report = resp.choices[0].message.content or ""
+        if phase is not None:
+            phase.set_outputs(report)
     return report
 
 
@@ -253,6 +310,8 @@ def _enable_mlflow() -> None:
         mlflow.set_tracking_uri(uri)
         mlflow.set_experiment(os.environ.get("MLFLOW_EXPERIMENT", "201-rca-investigator"))
         mlflow.openai.autolog()
+        global _MLFLOW
+        _MLFLOW = mlflow
         suffix = f" (workspace {workspace})" if workspace else ""
         trace("mlflow", f"autolog enabled -> {uri}{suffix}")
     except Exception as exc:  # tracing must never break the loop
@@ -266,7 +325,13 @@ def main() -> None:
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     _enable_mlflow()
-    answer = run_offline(args.question) if args.offline else run_live(args.question)
+    with span("rca_agent", "AGENT", {"question": args.question}) as root:
+        tag_trace(model_small=os.environ.get("LLM_MODEL_SMALL") or os.environ.get("LLM_MODEL", "offline"),
+                  model_large=os.environ.get("LLM_MODEL_LARGE") or os.environ.get("LLM_MODEL", "offline"),
+                  mode="offline" if args.offline else "live")
+        answer = run_offline(args.question) if args.offline else run_live(args.question)
+        if root is not None:
+            root.set_outputs(answer)
     print("\n=== RCA Investigator ===")
     print(answer)
 

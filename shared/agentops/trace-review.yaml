@@ -1,0 +1,210 @@
+# AgentOps: review what the agents did, from their traces.
+#
+# Reads the latest agent traces in MLflow (courses 101 and 201), scores each
+# one, and writes the scores back onto the trace. They show up in AI hub ->
+# Develop & train -> Experiments -> <course> -> Quality, on each trace
+# (Show assessments), and as an evaluation run.
+#
+#   oc apply -f trace-review.yaml
+#   oc -n agent-school logs -f job/trace-review      # table, then REVIEW_OK
+#
+# Every judge verdict comes with a one-line reason, also stored on the trace.
+#
+# Re-run: oc -n agent-school delete job trace-review, apply again. Traces
+# already reviewed are skipped. For a standing review, turn the Job into a
+# CronJob (same pod spec).
+#
+# Scores:
+#   used_tools       code   the agent called at least one tool
+#   tool_errors      code   no span in the run failed
+#   latency_budget   code   the run finished within its course's budget
+#   grounded         LLM    every claim in the answer comes from tool output
+#                           (judge: the cluster's own model through MaaS,
+#                           key from llm-credentials)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agentops-reviewer
+  namespace: agent-school
+  labels: {app.kubernetes.io/part-of: agent-school}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trace-review-src
+  namespace: agent-school
+  labels: {app.kubernetes.io/part-of: agent-school}
+data:
+  review.py: |
+    import json
+    import os
+    import time
+    from pathlib import Path
+
+    # Experiments to review, and the time budget for one agent run per course.
+    EXPERIMENTS = ["101-noc-assistant", "201-rca-investigator"]
+    BUDGET_S = {"101": 60, "201": 300}
+    LOOKBACK_H = float(os.environ.get("LOOKBACK_HOURS", "24"))
+    MAX_TRACES = int(os.environ.get("MAX_TRACES", "10"))
+    RESCORE = os.environ.get("RESCORE") == "1"   # score again traces reviewed before
+
+
+    def connect():
+        """RHOAI's MLflow: workspace header plus the pod's token."""
+        ws = os.environ["MLFLOW_WORKSPACE"]
+        os.environ.setdefault("MLFLOW_TRACKING_INSECURE_TLS", "true")
+        tok = Path("/var/run/secrets/kubernetes.io/serviceaccount/token")
+        os.environ.setdefault("MLFLOW_TRACKING_TOKEN", tok.read_text().strip())
+        from mlflow.store.tracking import rest_store
+        from mlflow.utils import rest_utils
+        orig = rest_utils.http_request
+
+        def with_ws(host_creds, endpoint, method, *a, **kw):
+            headers = dict(kw.pop("extra_headers", None) or {})
+            headers["X-MLFLOW-WORKSPACE"] = ws
+            return orig(host_creds, endpoint, method, *a, extra_headers=headers, **kw)
+
+        rest_utils.http_request = with_ws
+        rest_store.http_request = with_ws
+        import mlflow
+        mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
+        return mlflow
+
+
+    mlflow = connect()
+    from mlflow.entities import Feedback, SpanType  # noqa: E402
+    from mlflow.genai.scorers import scorer  # noqa: E402
+    from openai import OpenAI  # noqa: E402
+    import pandas as pd  # noqa: E402
+
+    judge = OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key=os.environ["LLM_API_KEY"])
+    JUDGE_MODEL = os.environ["LLM_MODEL"]
+
+
+    def root(trace):
+        return next(s for s in trace.data.spans if s.parent_id is None)
+
+
+    def tool_spans(trace):
+        return [s for s in trace.data.spans if s.span_type == SpanType.TOOL]
+
+
+    @scorer
+    def used_tools(trace) -> Feedback:
+        n = len(tool_spans(trace))
+        return Feedback(value=n > 0, rationale=f"{n} tool calls")
+
+
+    @scorer
+    def tool_errors(trace) -> Feedback:
+        bad = [s.name for s in trace.data.spans if s.status.status_code == "ERROR"]
+        return Feedback(value=not bad, rationale="failed: " + ", ".join(bad) if bad else "no failed spans")
+
+
+    @scorer
+    def latency_budget(trace) -> Feedback:
+        secs = trace.info.execution_duration / 1000
+        budget = BUDGET_S.get(trace.info.tags.get("course"), 120)
+        return Feedback(value=secs <= budget, rationale=f"{secs:.1f}s of {budget}s")
+
+
+    JUDGE_PROMPT = (
+        "You check an operations agent's answer against the tool results it saw. "
+        "Answer 'yes' if every number, alert and component named in the answer "
+        "appears in, or follows directly from, the tool results; otherwise 'no'. "
+        "Reply as JSON: {\"grounded\": \"yes\" or \"no\", \"reason\": one sentence "
+        "naming any unsupported claim}.\n\nTOOL RESULTS:\n%s\n\nANSWER:\n%s")
+
+
+    @scorer
+    def grounded(trace) -> Feedback:
+        # Whole tool results: a cut-off here makes the judge call true claims invented.
+        evidence = "\n".join(
+            f"[{s.name}] {s.outputs}" for s in tool_spans(trace))[:60000]
+        answer = str(root(trace).outputs)[:6000]
+        resp = judge.chat.completions.create(
+            model=JUDGE_MODEL, temperature=0, max_tokens=200,
+            response_format={"type": "json_object"},
+            extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+            messages=[{"role": "user", "content": JUDGE_PROMPT % (evidence, answer)}])
+        try:
+            v = json.loads(resp.choices[0].message.content)
+            return Feedback(value=str(v.get("grounded")).lower() == "yes",
+                            rationale=str(v.get("reason", ""))[:300])
+        except Exception as exc:
+            return Feedback(error=f"judge reply not JSON: {exc}")
+
+
+    SCORERS = [used_tools, tool_errors, latency_budget, grounded]
+    since = int((time.time() - LOOKBACK_H * 3600) * 1000)
+    reviewed = 0
+    for name in EXPERIMENTS:
+        exp = mlflow.get_experiment_by_name(name)
+        if exp is None:
+            print(f"{name}: no experiment yet")
+            continue
+        mlflow.set_experiment(name)
+        traces = mlflow.search_traces(
+            locations=[exp.experiment_id], return_type="list", max_results=200,
+            filter_string=f"trace.timestamp_ms > {since}", order_by=["timestamp_ms DESC"])
+        todo = []
+        for t in traces:
+            r = root(t)
+            if r.span_type != SpanType.AGENT:   # older runs: one trace per model call
+                continue
+            if not RESCORE and any(a.name == "grounded" for a in (t.info.assessments or [])):
+                continue                          # reviewed before
+            todo.append(t)
+        todo = todo[:MAX_TRACES]
+        print(f"{name}: {len(todo)} new agent traces to review")
+        if not todo:
+            continue
+        result = mlflow.genai.evaluate(data=pd.DataFrame({"trace": todo}), scorers=SCORERS)
+        # The scores now sit on each trace; read them back for the log.
+        print(f"  {'trace':<14}{'tools':<7}{'errors':<8}{'latency':<9}{'grounded':<9}")
+        for t in todo:
+            got = {a.name: a for a in mlflow.get_trace(t.info.trace_id).info.assessments or []}
+            cell = lambda k: ("pass" if got[k].value else "FAIL") if k in got and got[k].value is not None else "n/a"
+            print(f"  {t.info.trace_id[:12]:<14}{cell('used_tools'):<7}{cell('tool_errors'):<8}"
+                  f"{cell('latency_budget'):<9}{cell('grounded'):<9}")
+            if "grounded" in got and got["grounded"].value is False:
+                print(f"      why: {got['grounded'].rationale}")
+        print(f"  aggregate: {json.dumps({k: round(v, 2) for k, v in result.metrics.items() if k.endswith('/mean')})}")
+        reviewed += len(todo)
+    print(f"REVIEW_OK reviewed={reviewed}")
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: trace-review
+  namespace: agent-school
+  labels: {app.kubernetes.io/part-of: agent-school}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: agentops-reviewer
+      volumes:
+        - name: src
+          configMap: {name: trace-review-src}
+      containers:
+        - name: review
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          envFrom:
+            - configMapRef: {name: mlflow-tracking}
+            - secretRef: {name: llm-credentials}
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: PIP_NO_CACHE_DIR, value: "1"}
+            - {name: MLFLOW_GENAI_EVAL_MAX_WORKERS, value: "2"}
+          command: [/bin/sh, -c, 'pip install -q "mlflow==3.18.0" openai && python3 /src/review.py']
+          volumeMounts:
+            - {name: src, mountPath: /src}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            runAsNonRoot: true
+            seccompProfile: {type: RuntimeDefault}

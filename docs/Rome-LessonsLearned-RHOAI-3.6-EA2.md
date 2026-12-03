@@ -372,21 +372,37 @@ added by `genai-studio/mcp-gateway.yaml`. What mattered on Rome:
 - No auth on this gateway yet (101 teaches the tool loop). An AuthPolicy on
   the `mcp` listener, like 301's, is the next step.
 
+## A-1 — Tracing: one agent run was several unrelated traces
+
+With only `mlflow.openai.autolog()`, each model call became its own trace;
+tool calls were not traced at all, so MLflow's Tool calls, Sessions and
+Quality views stayed empty. Fixed in the 101 and 201 agents: an `AGENT`
+root span, a `TOOL` span per tool call, tags and a session id
+(`shared/agentops/`).
+
+## A-2 — Judge said "not grounded" because the reviewer cut the evidence
+
+The first `trace-review` passed the judge 1,500 characters per tool result;
+it then called true KPI values "invented" in 2 of 3 runs. With whole tool
+results, both 101 runs pass. The remaining 201 failure is real: the report
+cites `alert-4`..`alert-6`, which no tool returned (checked span by span).
+Same lesson as E-1 in 302: give the judge everything the agent saw.
+
 ## Open
 
+- 201: the report writer cites evidence ids it never received when phase 1
+  skips an incident type (A-2). Candidates: require one retrieval per
+  incident type, or have the writer refuse ids that are not in the evidence.
 - The old `noc-telemetry-mcp` / `noc-runbooks-mcp` Deployments still run
   on Rome, unused (G-6); delete them with
   `oc -n agent-school delete deploy,svc noc-telemetry-mcp noc-runbooks-mcp`.
 - Not re-run on 3.6: the 202 pipeline and approved-path run.
-- 302 LLM judge says "ungrounded" on every eval row (E-1).
-- 101's image on Rome predates feature-store mode; the Feast token fix in
-  `tools/lib.py` is untested there until the image is rebuilt.
-- The 101 image on Rome predates the `mlflow` requirement (Job logs
-  "mlflow disabled"); rebuild it to get traces.
+- 302 LLM judge says "ungrounded" on every eval row (E-1). Possibly the A-2
+  pattern (the judge does not see the evidence); not checked yet.
 - A from-scratch 3.6 base install has not been walked through; Rome's 3.6 is
-  a reinstall over the 3.5 base. `verify.sh` passed on Rome (27 checks,
-  2026-12-02) before its model check moved to MaaS keys; re-run it; `platform-patches.sh` is written from the applied commands and
-  has not been run end to end yet.
+  a reinstall over the 3.5 base. `verify.sh` passed on Rome (34 checks,
+  2026-12-03, commit c3e17ac); `platform-patches.sh` is written from the
+  applied commands and has not been run end to end yet.
 - 102: MCP over stdio inside the sandbox is untried (HTTP works); the
   sandbox image uses community pieces (openshell-base, the openclaw npm
   package) that Red Hat does not build or scan.

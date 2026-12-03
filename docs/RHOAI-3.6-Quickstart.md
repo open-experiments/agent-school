@@ -127,6 +127,7 @@ its own MaaS key (2026-12-03).
 | 201 RCA Investigator | **Working** — RCA Job produces an evidence-cited report; the LLM-judge Job logs verdicts on the traces; `job-rca-routed.yaml` splits the work between a small CPU model and Qwen through one gateway URL | judge needs ConfigMap `rca-eval-src` (header of `job-judge.yaml`) |
 | 202 Fraud Triage | **Working** — triage Job scores 6 cases on the served model and parks escalations at the approval gate | all 6 decisions came from the policy rail, so the LLM path was not exercised; pipeline not re-run |
 | 301 Closed-Loop NetOps | **Working** (plus `template-track/`: the Red Hat A2A agent template running unmodified through the gateway) — full loop smoke and the quant + qual planning drill pass on Qwen | governed scorer route and judge both exercised; see lessons C-1 for the think-tank secret |
+| AgentOps (all courses) | **Working** — one trace per agent run (101, 201) and a review Job that scores traces into MLflow's Quality tab | `shared/agentops/` |
 | 302 Energy Optimizer | **Working** — one optimize episode passes on Qwen (propose, simulate, score, judge, accept) | ConfigMap renamed to `llama-stack-config-302`; GenAI eval Job runs natively (lessons E-1); its LLM judge needs a look |
 
 ## If something breaks
