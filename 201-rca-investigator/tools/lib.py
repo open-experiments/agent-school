@@ -21,15 +21,19 @@ DATA_DIR = Path(os.environ.get(
 
 
 def get_incident(component: str = "all") -> str:
-    """Return the alert feed entries (type, severity, window, KPI deltas)."""
+    """Return the alert feed entries (id, type, severity, window, KPI deltas).
+
+    The id is the alert's evidence id in the RAG backend (alert-<position in
+    the feed>), so the report can cite every alert it was shown.
+    """
     raw = json.loads((DATA_DIR / "alerts.json").read_text())
     alerts = []
-    for a in raw.get("alerts", []):
+    for i, a in enumerate(raw.get("alerts", [])):
         if component.lower() != "all" and a.get("component", "").lower() != component.lower():
             continue
         deltas = a.get("metrics_snapshot", {}).get("delta_percent", {})
         alerts.append({
-            "type": a.get("type"), "severity": a.get("severity"),
+            "id": f"alert-{i}", "type": a.get("type"), "severity": a.get("severity"),
             "component": a.get("component"), "description": a.get("description"),
             "start_time": a.get("start_time"), "end_time": a.get("end_time"),
             "kpi_delta_percent": {k: round(v, 1) for k, v in deltas.items() if abs(v) >= 1.0},

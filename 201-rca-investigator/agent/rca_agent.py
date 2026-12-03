@@ -18,6 +18,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import sys
 import time
 import uuid
@@ -222,9 +223,23 @@ def _write_report(client, large, question, evidence_blobs) -> str:
                       {"role": "user",
                        "content": f"Incident question: {question}\n\nEvidence records:\n{evidence}"}])
         report = resp.choices[0].message.content or ""
+        report = flag_unverified_citations(report, evidence)
         if phase is not None:
             phase.set_outputs(report)
     return report
+
+
+def flag_unverified_citations(report: str, evidence: str) -> str:
+    """Every [id] the report cites must be in the evidence the writer saw.
+    Anything else is listed under the report, so a reader never trusts it."""
+    cited = set(re.findall(r"\[([a-z]+-\d+)\]", report))
+    known = set(re.findall(r'"id": "([a-z]+-\d+)"', evidence))
+    missing = sorted(cited - known)
+    if not missing:
+        return report
+    trace("check", f"unverified citations: {', '.join(missing)}")
+    return (report + "\n\n> **Unverified citations:** " + ", ".join(missing)
+            + " are not in the evidence given to the writer.")
 
 
 def run_offline(question: str) -> str:

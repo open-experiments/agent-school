@@ -64,7 +64,10 @@ data:
   check.py: |
     import asyncio
     from mcp import ClientSession
-    from mcp.client.streamable_http import streamablehttp_client
+    try:  # mcp >= 1.2x renamed the client; the 101 image takes the latest mcp
+        from mcp.client.streamable_http import streamable_http_client as http_client
+    except ImportError:
+        from mcp.client.streamable_http import streamablehttp_client as http_client
 
     URL = "http://mcp-gateway-openshift-default.mcp-system.svc.cluster.local:8080/mcp"
     WANT = {"telemetry_get_kpi_summary", "telemetry_detect_anomalies",
@@ -72,16 +75,17 @@ data:
 
     def args_for(tool):
         """One plausible value for each required argument."""
-        props = (tool.inputSchema or {}).get("properties", {})
+        schema = getattr(tool, "input_schema", None) or getattr(tool, "inputSchema", None) or {}
+        props = schema.get("properties", {})
         out = {}
-        for name in (tool.inputSchema or {}).get("required", []):
+        for name in schema.get("required", []):
             kind = props.get(name, {}).get("type")
             out[name] = 5 if kind in ("integer", "number") else "registration storm"
         return out
 
     async def main():
-        async with streamablehttp_client(URL) as (r, w, _):
-            async with ClientSession(r, w) as s:
+        async with http_client(URL) as streams:   # (read, write[, session id])
+            async with ClientSession(streams[0], streams[1]) as s:
                 await s.initialize()
                 tools = {t.name: t for t in (await s.list_tools()).tools}
                 print("tools through the gateway:", sorted(tools))
@@ -91,8 +95,9 @@ data:
                         continue
                     res = await s.call_tool(name, args_for(tools[name]))
                     text = res.content[0].text if res.content else ""
-                    print(f"call {name}: error={res.isError} {text[:160]!r}")
-                    ok = ok and not res.isError and bool(text)
+                    failed = getattr(res, "is_error", getattr(res, "isError", False))
+                    print(f"call {name}: error={failed} {text[:160]!r}")
+                    ok = ok and not failed and bool(text)
                 return ok
 
     ok = asyncio.run(main())

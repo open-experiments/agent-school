@@ -187,9 +187,7 @@ earlier in the log `Failed to log span ... ENDPOINT_NOT_FOUND`.
 **Fix.** `@mlflow.trace` on `predict_fn`; rewrite the host for `/v1/traces`
 in the request shim (as 201 already did); re-create the ConfigMap from the
 repo. Result: `GENAI_EVAL_OK native`, no logging warnings.
-**Still open.** The LLM judge `verdict-groundedness` answers "ungrounded" on
-every row while the numeric groundedness check passes 8 of 8. Read its
-rationales in the Traces tab before trusting either.
+The LLM judge then answered "ungrounded" on every row: see A-4.
 
 ## C-2 — Feast now requires a token; the 301 loop "passed" on its own 401s
 
@@ -393,17 +391,37 @@ root span, a `TOOL` span per tool call, tags and a session id
    the one real defect: a 201 report citing `alert-4`..`alert-6`, which no
    tool returned. The LLM `grounded` score stays, marked advisory.
 
+## A-3 — 201 report cited alerts it was never shown an id for
+
+Root cause: two tools named the same alerts two ways. The RAG backend gives
+alerts ids by feed position (`alert-0`..`alert-6`); `get_incident` returned
+the alerts without ids. The writer saw all seven, had ids for some, and
+guessed the rest (correctly, but unverifiably). Fixed: `get_incident` returns
+the same ids, and the agent lists any cited id that is not in its evidence
+under the report ("Unverified citations"). Re-run on Rome: `facts_found` pass.
+
+## A-4 — 302 judge said "ungrounded" on every row (E-1)
+
+The judge prompt said "the numbers are `{{ inputs }}`", but the efficiency
+and fault-rate figures come from the governed scorer, in
+`outputs.actual_score`. Every verdict quoting them looked invented. Fixed:
+the prompt names both sources and asks for numbers only. Labels changed
+from `grounded`/`ungrounded` to `yes`/`no`: MLflow could not aggregate the
+old ones ("Invalid assessment value") so the Quality tab had no pass rate.
+Remaining "no" verdicts argue interpretation; the deterministic
+`groundedness_numeric` passes every row and stays the gate (as in A-2).
+
+## A-5 — The 101 image takes the newest MCP SDK
+
+`fastmcp>=2.0` pulls the latest `mcp`, which renamed `streamablehttp_client`
+to `streamable_http_client` (two return values, not three) and uses
+snake_case fields (`input_schema`, `is_error`). The servers kept working;
+`mcp-gateway-check` broke and now accepts both. Courses 301/302 pin
+`mcp==1.28.1` and are unaffected.
+
 ## Open
 
-- 201: the report writer cites evidence ids it never received when phase 1
-  skips an incident type (A-2). Candidates: require one retrieval per
-  incident type, or have the writer refuse ids that are not in the evidence.
-- The old `noc-telemetry-mcp` / `noc-runbooks-mcp` Deployments still run
-  on Rome, unused (G-6); delete them with
-  `oc -n agent-school delete deploy,svc noc-telemetry-mcp noc-runbooks-mcp`.
 - Not re-run on 3.6: the 202 pipeline and approved-path run.
-- 302 LLM judge says "ungrounded" on every eval row (E-1). Possibly the A-2
-  pattern (the judge does not see the evidence); not checked yet.
 - A from-scratch 3.6 base install has not been walked through; Rome's 3.6 is
   a reinstall over the 3.5 base. `verify.sh` passed on Rome (34 checks,
   2026-12-03, commit c3e17ac); `platform-patches.sh` is written from the

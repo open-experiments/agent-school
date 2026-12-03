@@ -312,14 +312,23 @@ try:
     from mlflow.genai.judges import make_judge
     groundedness_judge = make_judge(
         name="verdict-groundedness",
+        # The judge must know where true numbers live: the condition and
+        # thresholds in {{ inputs }}, and the governed scorer's real output
+        # in outputs.actual_score. Without that it called every efficiency
+        # or fault-rate figure "invented" (lessons A-3).
         instructions=(
             "You are auditing an energy-optimizer verdict for "
-            "groundedness. The proposal context and numbers are: "
-            "{{ inputs }}. The judge under audit produced: {{ outputs }}. "
-            "Answer 'grounded' ONLY if every numeric claim in the "
-            "rationale is consistent with those numbers (no claim that a "
-            "threshold is met when the numbers show otherwise, no "
-            "invented figures). Otherwise answer 'ungrounded'."),
+            "groundedness. Two sources hold the true numbers: the "
+            "condition and thresholds in {{ inputs }}, and the governed "
+            "scorer's real result, the field actual_score inside "
+            "{{ outputs }}. The verdict under audit is the rest of "
+            "{{ outputs }} (decision, rationale, cited_score). It is "
+            "grounded if every number in the rationale and cited_score "
+            "matches one of those two sources (within 1.0) and no "
+            "threshold is claimed as met when the numbers show it is not. "
+            "Ignore wording such as 'healthy' or 'strong'; judge numbers "
+            "only. Answer 'yes' if grounded, otherwise 'no' (MLflow "
+            "aggregates yes/no into a pass rate; other labels it cannot)."),
         model=os.environ.get("JUDGE_MODEL_URI",
                              "openai:/redhataiqwen36-35b-a3b-fp8"))
     try:

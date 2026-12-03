@@ -100,7 +100,7 @@ oc -n agent-school logs -f job/mcp-register  # ends with MCP_REGISTRY_OK
 
 The Playground, the saved agent and course 102 use these URLs.
 `mcp-servers.yaml` (plain Deployments named `*-mcp`) is the older way and is
-no longer needed.
+no longer needed; Rome no longer runs it.
 
 ### One URL for all tools: the MCP gateway
 

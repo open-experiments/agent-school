@@ -77,6 +77,7 @@ centre (`shared/manifests/rome/rhoai-3.6/README.md`, broker section).
 | 101, three runs | all pass | pass on one, FAIL on two | the FAILs are wrong: the judge says the −19.9% belongs to another KPI; the alert feed has `latency_ms: -19.9` |
 | 201, run 1 | `facts_found` FAIL: `alert-4`, `alert-5`, `alert-6` | FAIL | right: no tool returned those ids. The small model searched two of three incident types and the writer invented ids for the third |
 | 201, run 2 | all pass | pass, later FAIL | the FAIL objects to an interpretation, not a fact |
+| 201, after the fix (lessons A-3) | all pass | FAIL | the judge's reason contradicts itself ("claims 2025-01-17 but tools show 2025-01-17 02:42") |
 
 Same traces, same prompt, different verdicts: a 35B model is not a reliable
 judge over 10–20k tokens of raw tool JSON. The code check gave the same
