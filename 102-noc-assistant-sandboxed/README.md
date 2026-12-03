@@ -85,8 +85,12 @@ but does not state how stdio MCP servers are treated inside a sandbox. Every
 course in this repo depends on that answer: if stdio MCP crosses cleanly, the
 whole skill layer transfers unchanged; if it does not, the skills move behind
 the gateway as network integrations and the blueprint's "tools go through
-MCP" convention acquires a caveat worth teaching. Nobody in this repo has
-measured it. The answer lands in `QA/`.
+MCP" convention acquires a caveat worth teaching.
+
+**Answer (Rome, 2026-12-03): it does.** `05-stdio-mcp-job.yaml` runs a stdio
+MCP server inside the sandbox next to an HTTP one; OpenClaw called both,
+and the stdio server needed no policy rule and left no network event.
+Details in `QA/README.md`, Lab 5.
 
 ## Prerequisites
 

@@ -419,16 +419,47 @@ snake_case fields (`input_schema`, `is_error`). The servers kept working;
 `mcp-gateway-check` broke and now accepts both. Courses 301/302 pin
 `mcp==1.28.1` and are unaffected.
 
+## P-6 — Single node full: 250 pods
+
+A single-node cluster accepts 250 pods. Rome reached it on 2026-12-03 (49
+pods in `redhat-ods-applications` alone): new pods stayed Pending with
+"Too many pods", including a Job and an operator. Freed two by scaling the
+idle A2A template demo to 0. Lasting fixes: raise `maxPods` with a
+KubeletConfig (the node reboots), or stop what a lab does not need.
+
+## C-3 — 202 re-run on 3.6: the pipeline stalls, the triage passes
+
+- Triage, both directions, on the served model:
+  `TRIAGE_OK {"clear": 4, "awaiting_approval": 2}` without a token,
+  `TRIAGE_OK {"clear": 4, "escalated": 2}` with one. All six decisions came
+  from the code rails: the model scores these cases near 0 or 1.0, so the
+  band where the LLM decides is not reached.
+- The pipeline run never started: after the 3.6 reinstall the Argo
+  controller again lacks read access to `clusterworkflowtemplates` (the fix
+  in 202 MANUAL step 4 is cluster-scoped and has to be re-applied).
+
+## S-6 — `maas-keyminter` no longer has edit
+
+It now has a Role with exactly what the key Job does (write Secrets,
+restart and watch Deployments) in `agent-school` and `think-tank`. Checked:
+it can still create Secrets and patch Deployments in `think-tank`, and can no
+longer delete Deployments, read ConfigMaps or create pods there. In
+`agent-school` every ServiceAccount still has edit through 101's
+`mlflow-workspace-rbac.yaml` group binding (MLflow requires it).
+
 ## Open
 
-- Not re-run on 3.6: the 202 pipeline and approved-path run.
+- 202 pipeline: re-apply the Argo `clusterworkflowtemplates` read access (C-3), then re-run.
 - A from-scratch 3.6 base install has not been walked through; Rome's 3.6 is
   a reinstall over the 3.5 base. `verify.sh` passed on Rome (34 checks,
   2026-12-03, commit c3e17ac); `platform-patches.sh` is written from the
   applied commands and has not been run end to end yet.
-- 102: MCP over stdio inside the sandbox is untried (HTTP works); the
-  sandbox image uses community pieces (openshell-base, the openclaw npm
-  package) that Red Hat does not build or scan.
-- MaaS usage pages in the dashboard need the DSCI metrics stack and Perses (M-3).
+- 102: the sandbox image uses community pieces (openshell-base, the openclaw
+  npm package) that Red Hat does not build or scan.
+- MaaS usage pages (M-3): user-workload monitoring is on and the Cluster
+  Observability Operator is installed (2026-12-03). Still to do once the node
+  has pod room (P-6): `spec.monitoring.metrics` on the DSCInitialization,
+  `observabilityDashboard: true` in the dashboard config, and
+  `spec.observability.enable: true` on the Kuadrant CR.
 - The 301 loop's plan varies between runs on the same data (3 steps one run,
   an empty "escalate" flow the next); the smoke Job does not assert on it.

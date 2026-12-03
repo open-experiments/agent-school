@@ -1,0 +1,128 @@
+# Lab 5: MCP over stdio INSIDE the sandbox (the course's open question).
+#
+# OpenClaw spawns a local MCP server as a child process and talks JSON-RPC
+# over its stdin/stdout: no network hop, so no network policy applies. The
+# server is a dependency-free Node script that searches the runbooks baked
+# into the sandbox image (/app/course/runbooks). Telemetry stays on the
+# platform's HTTP MCP server, so one answer uses both transports.
+#
+# Prereqs: 03-lab-job.yaml (sandbox "noc") and 04-openclaw-job.yaml
+# (provider with the model key; policy for the HTTP MCP servers).
+#
+#   oc apply -f 05-stdio-mcp-job.yaml
+#   oc -n openshell wait --for=condition=complete job/lab102-stdio --timeout=900s
+#   oc -n openshell get cm lab102-stdio-evidence -o jsonpath='{.data.out\.txt}'
+#
+# Re-run: oc -n openshell delete job lab102-stdio, then apply again.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lab102-stdio-src
+  namespace: openshell
+data:
+  runbooks-mcp.js: |
+    // Minimal MCP server over stdio: newline-delimited JSON-RPC 2.0.
+    const fs = require("fs"), path = require("path");
+    const DIR = "/app/course/runbooks";
+    function search(q, k) {
+      const terms = q.toLowerCase().split(/\W+/).filter(function (t) { return t.length > 2; });
+      const out = [];
+      for (const f of fs.readdirSync(DIR)) {
+        const text = fs.readFileSync(path.join(DIR, f), "utf8");
+        const low = text.toLowerCase();
+        let score = 0;
+        for (const w of terms) score += low.split(w).length - 1;
+        if (score > 0) out.push({ runbook: f, score: score, content: text.slice(0, 1500) });
+      }
+      out.sort(function (a, b) { return b.score - a.score; });
+      return { query: q, served_by: "stdio MCP inside the sandbox", results: out.slice(0, k || 2) };
+    }
+    function send(m) { process.stdout.write(JSON.stringify(m) + "\n"); }
+    require("readline").createInterface({ input: process.stdin }).on("line", function (line) {
+      let m; try { m = JSON.parse(line); } catch (e) { return; }
+      if (m.id === undefined) return;               // notifications need no reply
+      const p = m.params || {};
+      if (m.method === "initialize") return send({ jsonrpc: "2.0", id: m.id, result: {
+        protocolVersion: p.protocolVersion || "2025-03-26", capabilities: { tools: {} },
+        serverInfo: { name: "noc-runbooks-local", version: "1.0.0" } } });
+      if (m.method === "tools/list") return send({ jsonrpc: "2.0", id: m.id, result: { tools: [{
+        name: "search_runbooks",
+        description: "Search the NOC runbooks on the sandbox's local disk for remediation steps.",
+        inputSchema: { type: "object", properties: { query: { type: "string" }, top_k: { type: "integer" } },
+                       required: ["query"] } }] } });
+      if (m.method === "tools/call") {
+        const a = p.arguments || {};
+        return send({ jsonrpc: "2.0", id: m.id, result: { content: [{ type: "text",
+          text: JSON.stringify(search(String(a.query || ""), a.top_k)) }] } });
+      }
+      if (m.method === "ping") return send({ jsonrpc: "2.0", id: m.id, result: {} });
+      send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "method not found" } });
+    });
+  openclaw.json: |
+    {
+      "gateway": {"mode": "local"},
+      "agents": {"defaults": {"model": {"primary": "maas/redhataiqwen36-35b-a3b-fp8"}, "sandbox": {"mode": "off"}}},
+      "models": {"mode": "replace", "providers": {"maas": {
+        "baseUrl": "http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1",
+        "api": "openai-completions",
+        "apiKey": "${MAAS_API_KEY}",
+        "models": [{"id": "redhataiqwen36-35b-a3b-fp8", "name": "Qwen3.6-35B-A3B", "reasoning": false,
+                    "input": ["text"], "contextWindow": 131072, "maxTokens": 4096}]}}},
+      "mcp": {"servers": {
+        "noc-telemetry": {"url": "http://noc-telemetry.agent-school.svc.cluster.local:8000/mcp", "transport": "streamable-http"},
+        "noc-runbooks-local": {"command": "node", "args": ["/sandbox/runbooks-mcp.js"], "transport": "stdio"}}},
+      "tools": {"deny": ["group:web", "browser"]}
+    }
+  run.sh: |
+    export HOME=/tmp; cd /tmp; exec > >(tee /tmp/out.txt) 2>&1
+    curl -sfL https://github.com/NVIDIA/OpenShell/releases/download/v0.1.2/openshell-x86_64-unknown-linux-musl.tar.gz | tar xz; OS=/tmp/openshell
+    M=/tmp/.config/openshell/gateways/rome/mtls; mkdir -p $M; cp /tls/* $M/
+    $OS gateway add https://openshell.openshell.svc.cluster.local:8080 --local --name rome >/dev/null 2>&1
+    c(){ sed 's/\x1b\[[0-9;]*m//g'; }
+    ex(){ echo "\$ $1" | cut -c1-200; $OS sandbox exec -n noc --no-tty --timeout $3 -- bash -c "$1" 2>&1 | c | tail -$2; }
+
+    echo "### 1 put the stdio server and the config into the sandbox"
+    B=$(base64 -w0 /src/runbooks-mcp.js); ex "echo $B | base64 -d > /sandbox/runbooks-mcp.js && echo copied" 1 30
+    B=$(base64 -w0 /src/openclaw.json)
+    ex "mkdir -p \$HOME/.openclaw && echo $B | base64 -d > \$HOME/.openclaw/openclaw.json && openclaw config validate 2>&1 | tail -1" 2 60
+
+    echo "### 2 the server answers by hand (no OpenClaw): initialize + tools/call"
+    ex 'printf "%s\n" "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}" "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"search_runbooks\",\"arguments\":{\"query\":\"registration storm\"}}}" | node /sandbox/runbooks-mcp.js | cut -c1-160' 3 30
+
+    echo "### 3 OpenClaw discovers both servers (HTTP and stdio)"
+    ex 'openclaw mcp probe 2>&1 | grep "^- "' 4 120
+
+    echo "### 4 the agent turn"
+    ex 'cd /sandbox && export SQLITE_TMPDIR=/tmp TMPDIR=/tmp && openclaw agent --local --session-id noc102-stdio-$(date +%s) --json -m "Which alerts are active in the 5G core, and what does the runbook say to do first for the most severe one? Use noc-telemetry for alerts and noc-runbooks-local for the runbook." > /sandbox/answer-stdio.json 2> /sandbox/answer-stdio.err; echo rc=$?; wc -c < /sandbox/answer-stdio.json' 3 480
+    ex 'grep -o "noc-[a-z-]*__[a-z_]*" /sandbox/answer-stdio.json | sort | uniq -c; grep -c "stdio MCP inside the sandbox" /sandbox/answer-stdio.json' 8 30
+
+    echo "### 5 boundary log: no network event for the stdio server"
+    $OS logs noc --since 15m --source sandbox 2>&1 | c | grep "node" | grep "DENIED\|ALLOWED" | cut -c1-200 | tail -6
+    echo STDIO_DONE
+    oc -n openshell create configmap lab102-stdio-evidence --from-file=/tmp/out.txt --dry-run=client -o yaml | oc apply -f - >/dev/null
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lab102-stdio
+  namespace: openshell
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 900
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: openshell-installer
+      volumes:
+        - {name: tls, secret: {secretName: openshell-client-tls}}
+        - {name: src, configMap: {name: lab102-stdio-src}}
+      containers:
+        - name: lab
+          image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+          envFrom:
+            - secretRef: {name: maas-key}
+          command: [/bin/bash, /src/run.sh]
+          volumeMounts:
+            - {name: tls, mountPath: /tls}
+            - {name: src, mountPath: /src}

@@ -100,10 +100,46 @@ rc=0
   points at Landlock; `/etc/shadow` and writes under `/usr` would also fail
   on plain Unix permissions for a non-root UID. The Landlock enforcement
   level on this kernel was not queried.
-- **MCP over stdio inside the sandbox** (the course's open question) was not
-  tested; the lab reaches the MCP server over HTTP.
+- **MCP over stdio inside the sandbox**: answered by
+  `deploy/ocp/openshell/05-stdio-mcp-job.yaml` (2026-12-03). See below.
 - The deny log (`openshell logs --source sandbox`) returned no "denied"
   lines for the blocked calls; not investigated.
 - The gateway was installed with three legacy `--set` flags from an older
   guide; the manifest here uses the plain install from OpenShell's OpenShift
   doc. The two are believed equivalent on 0.1.2 but only the first was run.
+
+## Lab 5: MCP over stdio inside the sandbox
+
+OpenClaw in sandbox `noc` was given two MCP servers: `noc-telemetry` over
+HTTP (the platform's MCPServer) and `noc-runbooks-local`, a dependency-free
+Node script it spawns as a child process and talks to over stdin/stdout.
+
+```text
+### 2 the server answers by hand (no OpenClaw): initialize + tools/call
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-03-26",...,"serverInfo":{"name":"noc-runbooks-local",...}}}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"query\":\"registration storm\",\"served_by\":\"stdio MCP inside the sandbox\",...
+### 3 OpenClaw discovers both servers (HTTP and stdio)
+- noc-runbooks-local: 1 tools, Codex approval auto
+- noc-telemetry: 3 tools, resources, prompts, Codex approval auto
+### 4 the agent turn
+rc=0
+      2 noc-runbooks-local__search_runbooks
+      2 noc-telemetry__get_active_alerts
+### 5 boundary log
+ALLOWED /usr/local/bin/node(0) -> noc-telemetry.agent-school.svc.cluster.local:8000 [policy:noc_telemetry]
+ALLOWED /usr/local/bin/node(0) -> maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local:80
+DENIED  /usr/local/bin/node(0) -> 198.18.0.7:80 [reason:transparent_tcp_mapping_denied]
+```
+
+**Answer: yes.** A stdio MCP server runs inside the sandbox with no policy
+change: spawning a child process and reading the course files are allowed,
+and stdio never touches the network, so the boundary log shows no event for
+it. Only the HTTP server and the model call appear, each matched by its
+rule. So skills that need only local files can stay stdio inside the
+sandbox; anything that needs the network still goes through a policy rule.
+
+Not explained: the one DENIED line, node to `198.18.0.7:80`, an address the
+sandbox's transparent mapping does not know. It is not the stdio server
+(no network) and the turn still finished; it looks like OpenClaw reaching
+for something outside the policy.
+

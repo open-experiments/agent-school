@@ -13,6 +13,9 @@
 #   agent-school/playground-maas     platform-services  Gen AI studio custom endpoint
 #   agent-school/maas-demo-throttled demo-throttled     maas-broker-demo.yaml
 #
+# Upgrading from the version that bound `edit`:
+#   oc -n agent-school delete rolebinding maas-keyminter-edit
+#   oc -n think-tank   delete rolebinding maas-keyminter-edit
 # Rotate: delete the Job and apply again. It mints new keys, restarts the
 # consumers, then revokes this ServiceAccount's older keys.
 # Change MODEL_NS / MODEL below for your cluster.
@@ -20,16 +23,33 @@ apiVersion: v1
 kind: ServiceAccount
 metadata: {name: maas-keyminter, namespace: agent-school}
 ---
+# Only what the Job does: write the key Secrets, restart the consumers and
+# wait for them. (In agent-school every ServiceAccount also gets edit from
+# 101's mlflow-workspace-rbac.yaml; in think-tank this Role is all it has.)
 apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata: {name: maas-keyminter-edit, namespace: agent-school}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
-subjects: [{kind: ServiceAccount, name: maas-keyminter, namespace: agent-school}]
+kind: Role
+metadata: {name: maas-keyminter, namespace: agent-school}
+rules:
+  - {apiGroups: [""], resources: [secrets], verbs: [get, create, patch, update]}
+  - {apiGroups: [apps], resources: [deployments], verbs: [get, list, watch, patch]}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: maas-keyminter-edit, namespace: think-tank}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: edit}
+metadata: {name: maas-keyminter, namespace: agent-school}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: maas-keyminter}
+subjects: [{kind: ServiceAccount, name: maas-keyminter, namespace: agent-school}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: maas-keyminter, namespace: think-tank}
+rules:
+  - {apiGroups: [""], resources: [secrets], verbs: [get, create, patch, update]}
+  - {apiGroups: [apps], resources: [deployments], verbs: [get, list, watch, patch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: maas-keyminter, namespace: think-tank}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: maas-keyminter}
 subjects: [{kind: ServiceAccount, name: maas-keyminter, namespace: agent-school}]
 ---
 apiVersion: batch/v1
