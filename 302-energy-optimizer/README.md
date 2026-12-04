@@ -14,10 +14,9 @@ and [sustainability](https://github.com/open-experiments/Telco-AIX/tree/main/sus
 
 ## Walkthrough video
 
-A narrated walkthrough (7:09) — the problem, then the step-by-step quant+qual
-agentic solution over the live RHOAI portal and OpenShift console on our
-reference cluster called Venice, through the governed scorer and the GenAI
-evaluation suite. Click the poster to play or download:
+A narrated walkthrough (2:48) — the problem, then the step-by-step quant+qual
+agentic solution over the live RHOAI portal on our reference cluster Rome, on Red Hat OpenShift AI 3.6, through the governed
+scorer and the GenAI evaluation of the judge. Click the poster to play or download:
 
 [![302 · Energy Optimizer — narrated walkthrough](./images/walkthrough-poster.png)](./images/302-energy-optimizer.mp4)
 

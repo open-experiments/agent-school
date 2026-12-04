@@ -10,25 +10,25 @@ The working-group kickoff deck (November 2026) presents this plan: [PDF](roadmap
 |---|------------------|--------|-------------------|
 | 1 | Agent blueprint / GitOps *(declare, deploy, version)* | Partial | Kustomize base + `rome/` overlays in every `deploy/`; no Helm/ArgoCD GitOps versioning as a lesson |
 | 2 | Agent orchestration *(multi-agent coordination, discovery)* | Covered | 301 runs five agents over A2A with AgentCards; AGNTCY Agent-Exchange not touched |
-| 3 | Sandbox runtime / supervisor *(constrain files, network, syscalls)* | Skipped — 102 in build, unproven | restricted-PSS `securityContext` is the closest today; 102 authors an OpenShell policy but ships no captured denials yet, so the row stays Skipped |
-| 4 | Harness *(loop, memory, context, tool use)* | Covered | custom loop (101), two-phase loop (201), LangGraph (202, 301), OGX (302), plus the OpenClaw product-harness track (101) |
+| 3 | Sandbox runtime / supervisor *(constrain files, network, syscalls)* | Covered (December 2026) | 102 runs OpenClaw in an NVIDIA OpenShell sandbox on Rome; files, network and credentials each have a captured denial in [102's QA pack](../102-noc-assistant-sandboxed/QA/README.md) |
+| 4 | Harness *(loop, memory, context, tool use)* | Covered | custom loop (101), two-phase loop (201), LangGraph (202, 301), Llama Stack (302), the OpenClaw product harness (101 track, 102), and Red Hat's A2A agent template (301 template track) |
 | 5 | Agentic loop runtime / Agent-as-a-Service *(server-side loop, trace store)* | Partial | 302 uses OGX (Llama Stack); "server-side loop" is never the explicit lesson |
-| 6 | Model *(reasoning service)* | Covered | vLLM serving Kimi and others on RHOAI, consumed by every course |
-| 7 | AI gateway / MaaS *(auth, quota, OpenAI API)* | Partial | the RHOAI MaaS endpoint is consumed; not taught as a component |
+| 6 | Model *(reasoning service)* | Covered | vLLM on RHOAI serving Qwen3.6 and Gemma 4 (one GPU each) and a small CPU model on Rome (Kimi and others on RHOAI 3.5), consumed by every course |
+| 7 | AI gateway / MaaS *(auth, quota, OpenAI API)* | Covered (December 2026) | on RHOAI 3.6 every caller has its own MaaS key on a plan with a token budget and rate limit, minted by a Job; usage is metered per user ([pack README](../shared/manifests/rome/rhoai-3.6/README.md)). In front of MaaS, a Praxis AI gateway keeps short turns on a CPU model and sends the rest to MaaS (101 and 201; [ai-gateway](../shared/manifests/rome/rhoai-3.6/ai-gateway/README.md)) |
 | 8 | Semantic routing *(pick best price/performant model)* | Skipped as infra | 201 teaches an agent-side small-vs-large heuristic, not the vLLM Semantic Router |
 | 9 | Inference routing *(pick replica: KV cache, load)* | Skipped | no llm-d Router / EPP |
 | 10 | Model workers *(token generation on accelerators)* | Covered (implicit) | vLLM on the cluster serves every model |
-| 11 | Skills *(domain capabilities as tools)* | Covered | MCP tool servers per course (telemetry, runbooks, retrieval, scorer, playbook, thinktank) |
+| 11 | Skills *(domain capabilities as tools)* | Covered | MCP tool servers per course (telemetry, runbooks, retrieval, scorer, playbook, thinktank); on 3.6, 101's run as platform MCPServers in the MCP registry behind one MCP gateway |
 | 12 | Workload identity *(cryptographic agent identity)* | Skipped | asserted in Conventions #3; 301 uses per-agent ServiceAccounts but no SPIFFE/SPIRE SVID |
 | 13 | Tool governance *(authorize tool calls by token claims)* | Covered, strong | Kuadrant AuthPolicy + RateLimitPolicy in front of the MCP gateways in 301 and 302 |
 
-**Scoreline:** covered 6, strong 1, partial 3, skipped 3. The harness, model, skills, and tool-governance rows are the repo's spine. The gaps cluster into two themes that line up with the platform's two headline promises.
+**Scoreline (December 2026, RHOAI 3.6):** covered 8 (one of them strong), partial 2, skipped 3. Rows 3 and 7 moved to covered with 102 and the MaaS work on 3.6. The harness, model, skills, and tool-governance rows are the repo's spine. The gaps cluster into two themes that line up with the platform's two headline promises.
 
 ## The gaps, grouped
 
-**Price / performance — the model-serving intelligence tier.** Rows 7, 8, 9. Today a course picks a model and calls it; nothing in the repo routes a query to the cheapest capable model (semantic routing) or picks the warmest replica (inference routing). 201's "small-vs-large routing" is an agent-side heuristic, not the infrastructure component the article names. Closing this is the most direct expression of the price/performance argument.
+**Price / performance — the model-serving intelligence tier.** Rows 8 and 9 (row 7, the MaaS gateway, is covered since RHOAI 3.6). Today a course picks a model and calls it; nothing in the repo routes a query to the cheapest capable model (semantic routing) or picks the warmest replica (inference routing). 201's "small-vs-large routing" is an agent-side heuristic, not the infrastructure component the article names. Closing this is the most direct expression of the price/performance argument.
 
-**Security — the constrain-and-identify tier.** Rows 3, 12, and part of 1. The Conventions section already promises "one agent, one identity" and "the sandbox decides what the agent may touch" — but no course gives an agent a cryptographic SVID, runs it under a sandbox supervisor, or versions it through GitOps. This is the biggest integrity gap: the repo asserts these properties without demonstrating them.
+**Security — the constrain-and-identify tier.** Row 12 and part of 1 (row 3, the sandbox, is covered by 102 since December 2026). The Conventions section already promises "one agent, one identity" and "the sandbox decides what the agent may touch" — 102 now demonstrates the sandbox half, but no course gives an agent a cryptographic SVID or versions it through GitOps. Identity is the biggest remaining integrity gap.
 
 **Platform layer: the cross-workload tier.** Row 11 in both of its halves (skills as procedural knowledge, capabilities as MCP), the knowledge placement rule, and the domain-model track (rows 6 and 7). None of the 1xx to 3xx courses can carry these without being rewritten, which is why they get a grade of their own: the 4xx series below.
 
@@ -38,13 +38,13 @@ Each is scoped to close specific Table 1 rows. Numbering follows the grading sch
 
 Candidates are also debated in [GitHub Discussions](https://github.com/open-experiments/agent-school/discussions). Until November 2026 the threads carried a 4xx ballot alias per candidate; those aliases are **retired** now that 4xx is a grade of its own (the platform layer, below). The [retired alias table](#retired-ballot-aliases) at the end keeps the votes traceable.
 
-### 102 — NOC Assistant, Sandboxed *(in build, 1xx)*
+### 102 — NOC Assistant, Sandboxed *(shipped December 2026, 1xx)*
 Closes row 3 — the only *Skipped* row — and takes a first bite of 12. Reuses 101's skills verbatim under the OpenClaw product harness, running inside an [NVIDIA OpenShell](https://github.com/NVIDIA/openshell) sandbox via [NemoClaw](https://github.com/NVIDIA/NemoClaw): filesystem confined by Landlock, egress by network policy, syscalls by seccomp, all declared in [`102-noc-assistant-sandboxed/openshell/policy.yaml`](../102-noc-assistant-sandboxed/openshell/policy.yaml) rather than promised in a prompt. NemoClaw's gateway rewrites `Authorization` at egress, so the agent never holds `LLM_API_KEY` — the first demonstration in this repo of Convention #3 rather than an assertion of it.
 
-Authored August 2026; **not yet demonstrated**, and it does not move row 3 off *Skipped* until [its QA pack](../102-noc-assistant-sandboxed/QA/README.md) holds captured denials. It also answers an open question the whole curriculum rests on: whether MCP-over-stdio survives a sandbox boundary intact.
+Authored August 2026; **demonstrated on Rome in December 2026** (RHOAI 3.6, OpenShell 0.1.2). [Its QA pack](../102-noc-assistant-sandboxed/QA/README.md) holds the captured denials, an agent run that answers the NOC question inside the sandbox, and the answer to the open question the whole curriculum rests on: MCP over stdio does survive the sandbox boundary, with no policy rule needed.
 
 ### 104 — NOC Assistant, Served *(proposed, 1xx)*
-Closes row 5 (and touches 7). Reuses 101's exact skills but drives them through a **server-side loop runtime** (OGX / Responses API) instead of the client-side loop 101 hand-writes. Completes a clean arc — *the same skills, three ways to drive the loop*: client loop (101 `agent/`), product harness (101 OpenClaw track), server runtime (102). Laptop-runnable, smallest scope, no new infrastructure.
+Closes row 5 (and touches 7). Reuses 101's exact skills but drives them through a **server-side loop runtime** (OGX / Responses API) instead of the client-side loop 101 hand-writes. Completes a clean arc — *the same skills, three ways to drive the loop*: client loop (101 `agent/`), product harness (101 OpenClaw track), server runtime (104). Laptop-runnable, smallest scope, no new infrastructure.
 
 ### 203 — Routing Done Right *(proposed, 2xx)*
 Closes rows 7, 8, 9 — the **price/performance** theme. Replaces 201's agent-side heuristic with the real components: a vLLM Semantic Router that picks the cheapest capable model per query, llm-d / EPP inference routing that picks the warmest replica, behind a MaaS gateway. The lesson is measured cost and latency deltas, not a hand-wave.
@@ -105,7 +105,7 @@ Until November 2026 the discussion threads labelled candidates with a 4xx ballot
 | 403 Workload identity ([#23](https://github.com/open-experiments/agent-school/discussions/23)) | **303** | 3, 12; deepens 13 | proposed |
 | 404 Telco-SME rebuild ([#23](https://github.com/open-experiments/agent-school/discussions/23)) | **103** | none new | proposed |
 | no thread yet | **104** | 5; touches 7 | proposed |
-| no thread yet | **102** | 3; touches 12 | in build, unproven |
+| no thread yet | **102** | 3; touches 12 | shipped (December 2026) |
 
 New 4xx course threads open under their real numbers (401, 402, 403), so the old labels do not collide: a 4xx number in a thread opened after this note names a course.
 

@@ -1,7 +1,8 @@
-# The gateway as inference broker: one plan (MaaSSubscription) per kind of
+# MaaS as inference broker: one plan (MaaSSubscription) per kind of
 # consumer. Each plan has its own token budget and its own cost centre, so
-# the gateway can limit, meter and bill each consumer separately while they
-# share the same models: Qwen on one GPU and a small Granite on CPU.
+# MaaS can limit, meter and bill each consumer separately while they
+# share the same models: Qwen on GPU 1 and Gemma 4 on GPU 2.
+# (The small CPU model sits behind the AI gateway, not in MaaS.)
 #
 #   oc apply -f maas-plans.yaml      # then maas-keys.yaml mints a key per plan
 #
@@ -18,7 +19,7 @@ spec:
     - name: redhataiqwen36-35b-a3b-fp8
       namespace: telco-aix
       tokenRateLimits: [{limit: 300000, window: 1m}]
-    - name: small-cpu
+    - name: gemma4-26b-a4b-it-fp8
       namespace: telco-aix
       tokenRateLimits: [{limit: 300000, window: 1m}]
 ---
@@ -35,7 +36,7 @@ spec:
     - name: redhataiqwen36-35b-a3b-fp8
       namespace: telco-aix
       tokenRateLimits: [{limit: 60000, window: 1m}]
-    - name: small-cpu
+    - name: gemma4-26b-a4b-it-fp8
       namespace: telco-aix
       tokenRateLimits: [{limit: 60000, window: 1m}]
 ---
@@ -51,7 +52,7 @@ spec:
     - name: redhataiqwen36-35b-a3b-fp8
       namespace: telco-aix
       tokenRateLimits: [{limit: 200000, window: 1m}]
-    - name: small-cpu
+    - name: gemma4-26b-a4b-it-fp8
       namespace: telco-aix
       tokenRateLimits: [{limit: 200000, window: 1m}]
 ---
@@ -67,7 +68,7 @@ spec:
     - name: redhataiqwen36-35b-a3b-fp8
       namespace: telco-aix
       tokenRateLimits: [{limit: 1000, window: 1m}]
-    - name: small-cpu
+    - name: gemma4-26b-a4b-it-fp8
       namespace: telco-aix
       tokenRateLimits: [{limit: 1000, window: 1m}]
 ---
@@ -79,4 +80,4 @@ metadata: {name: default-tenant, namespace: models-as-a-service}
 spec:
   telemetry:
     enabled: true
-    metrics: {captureOrganization: true, captureModelUsage: true, captureUser: false, captureGroup: false}
+    metrics: {captureOrganization: true, captureModelUsage: true, captureUser: true, captureGroup: false}  # user: the Usage dashboard groups by it

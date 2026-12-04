@@ -426,8 +426,10 @@ pods in `redhat-ods-applications` alone): new pods stayed Pending with
 "Too many pods", including a Job and an operator. Freed two by scaling the
 idle A2A template demo to 0. Lasting fixes: raise `maxPods` with a
 KubeletConfig (the node reboots), or stop what a lab does not need.
+Rome now runs `maxPods: 1000` (applied 2026-12-03); with the default 10 pods
+per core the node's own ceiling is about 875.
 
-## C-3 — 202 re-run on 3.6: the pipeline stalls, the triage passes
+## C-3 — 202 re-run on 3.6: pipeline needs its Argo fix again; then all passes
 
 - Triage, both directions, on the served model:
   `TRIAGE_OK {"clear": 4, "awaiting_approval": 2}` without a token,
@@ -435,8 +437,11 @@ KubeletConfig (the node reboots), or stop what a lab does not need.
   from the code rails: the model scores these cases near 0 or 1.0, so the
   band where the LLM decides is not reached.
 - The pipeline run never started: after the 3.6 reinstall the Argo
-  controller again lacks read access to `clusterworkflowtemplates` (the fix
-  in 202 MANUAL step 4 is cluster-scoped and has to be re-applied).
+  controller again lacked read access to `clusterworkflowtemplates`. The fix
+  in 202 MANUAL step 4 is cluster-scoped and must be re-applied after a
+  reinstall. With it, the run went green (9/9) on a full node, one step pod
+  at a time: fraud precision 0.996, recall 0.999, ROC AUC 1.000 on 300k test
+  rows, registered as `revassurance-fraud-brf` version 2.
 
 ## S-6 — `maas-keyminter` no longer has edit
 
@@ -447,19 +452,55 @@ longer delete Deployments, read ConfigMaps or create pods there. In
 `agent-school` every ServiceAccount still has edit through 101's
 `mlflow-workspace-rbac.yaml` group binding (MLflow requires it).
 
+## M-5 — Usage dashboard: two operators, three patches, and captureUser
+
+What it took on Rome (all in `shared/manifests/rome/rhoai-3.6/observability.yaml`):
+user-workload monitoring; the Cluster Observability Operator **and** the
+Red Hat build of OpenTelemetry (the DSCInitialization stays
+`MonitoringDependenciesReady=False` without the second); `spec.monitoring.metrics`
+on the DSCInitialization; `observabilityDashboard: true`; Kuadrant
+`observability.enable`.
+
+Then the Usage tab loaded and showed 0 everywhere. The data was there
+(`authorized_hits_total` in the data-science Prometheus), but the panels group
+by `user`, and the operator-generated TelemetryPolicy had no `user` label:
+`captureUser` is `false` by default in the MaaS tenant config. With
+`captureUser: true` the next requests showed up (115 tokens, 7 requests, 1
+user). The "user" is whoever minted the key.
+
+Also seen: after the KubeletConfig reboot the CPU model crash-looped
+(`HFValidationError ... '/mnt/models'`): its model-car sidecar restarted
+before the main container. Deleting the pod fixed it.
+
+## G-8 — AI gateway in front of MaaS: three surprises
+
+Praxis AI (`shared/manifests/rome/rhoai-3.6/ai-gateway/`) now sits in front
+of MaaS and keeps short turns on the CPU model. Wiring 101 and 201 to it
+turned up three things, all fixed on 2026-12-04:
+
+- **Mixed models in one loop.** Granite sent a tool call's arguments encoded
+  twice; the agent copied that into the history, and Gemma's chat template
+  rejected it on the next turn (HTTP 400, and vLLM left the connection
+  hanging). The 101 and 201 agents now store the arguments as they decoded
+  them.
+- **Model names.** The shared Secret names Qwen by its short name, which
+  works only on Qwen's own MaaS URL. MaaS's shared `/v1` path needs
+  `publishers/telco-aix/models/<name>`; the 101 Rome overlay sets it.
+- **openai 3.x.** It depends on `httpx2`, not `httpx`, so `LLM_WIRE_LOG`
+  crashed in the 101 image built on 2026-12-03 (`import httpx`). The agents
+  now import `httpx2` when present.
+
+The Praxis build needs the experimental `http_callout` filter, which the
+published images leave out: `ai-gateway/build.yaml` builds it in the cluster
+(about 20 minutes, fat LTO).
+
 ## Open
 
-- 202 pipeline: re-apply the Argo `clusterworkflowtemplates` read access (C-3), then re-run.
 - A from-scratch 3.6 base install has not been walked through; Rome's 3.6 is
   a reinstall over the 3.5 base. `verify.sh` passed on Rome (34 checks,
   2026-12-03, commit c3e17ac); `platform-patches.sh` is written from the
   applied commands and has not been run end to end yet.
 - 102: the sandbox image uses community pieces (openshell-base, the openclaw
   npm package) that Red Hat does not build or scan.
-- MaaS usage pages (M-3): user-workload monitoring is on and the Cluster
-  Observability Operator is installed (2026-12-03). Still to do once the node
-  has pod room (P-6): `spec.monitoring.metrics` on the DSCInitialization,
-  `observabilityDashboard: true` in the dashboard config, and
-  `spec.observability.enable: true` on the Kuadrant CR.
 - The 301 loop's plan varies between runs on the same data (3 steps one run,
   an empty "escalate" flow the next); the smoke Job does not assert on it.

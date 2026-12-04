@@ -24,7 +24,7 @@ Each domain gets these boundaries drawn for it. That is what turns a pile of age
 
 ## How the courses demonstrate it
 
-Each course isolates one part of the enterprise argument so it can be seen and trusted: 101 shows the governed agent loop and the model as a served endpoint; 201 shows evidence-grounded reasoning measured as platform data; 202 shows a classic model consumed as a governed tool with a human-approval gate; 301 closes the loop with four agents acting under a governed actuation path; 302 has a calibrated model and a GenAI judge co-decide, then measures the judge. Read together, they are not five demos. They are one platform argument, told in five governed workloads.
+Each course isolates one part of the enterprise argument so it can be seen and trusted: 101 shows the governed agent loop and the model as a served endpoint; 102 runs the same agent in a sandbox that decides what it may touch and never hands it the key; 201 shows evidence-grounded reasoning measured as platform data; 202 shows a classic model consumed as a governed tool with a human-approval gate; 301 closes the loop with four agents acting under a governed actuation path; 302 has a calibrated model and a GenAI judge co-decide, then measures the judge. Read together, they are not six demos. They are one platform argument, told in six governed workloads, all running on Red Hat OpenShift AI 3.6.
 
 ## The catalog question
 

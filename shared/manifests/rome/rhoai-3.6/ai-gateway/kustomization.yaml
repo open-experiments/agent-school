@@ -1,0 +1,12 @@
+# oc apply -k shared/manifests/rome/rhoai-3.6/ai-gateway/
+# (build.yaml first, once: it builds the Praxis image in-cluster)
+namespace: ai-gateway
+resources:
+  - gateway.yaml
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: praxis-config
+    files: [praxis.yaml]
+  - name: route-checker
+    files: [route_checker.py]

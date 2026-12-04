@@ -1,0 +1,31 @@
+# 201 through the AI gateway (Praxis AI) on Rome, RHOAI 3.6 -- 2026-12-04
+# Job: deploy/ocp/rome/job-rca-routed.yaml (LLM_BASE_URL = the gateway,
+# LLM_MODEL_SMALL = Gemma 4, LLM_MODEL_LARGE = Qwen 3.6, LLM_WIRE_LOG = stdout)
+# Run rca-routed-run-tqxqq, status Succeeded, 24 s end to end.
+#
+# Pre-push validation: the cluster image builds from GitHub main, so this run
+# applied the agent change in this commit (tool-call arguments stored as
+# decoded, agent/rca_agent.py _investigate) inside the container before
+# starting. Without it, turn 2 failed: Gemma's chat template rejected the
+# CPU model's double-encoded arguments (HTTP 400, vLLM log 17:38:00).
+#
+# Wire log, one line per call: what the agent asked for -> who answered.
+REQ  17:41:40Z asks gemma4-26b-a4b-it-fp8 msgs 2 tools 2
+RESP 17:41:49Z 200 answered-by small-cpu              calls ["get_incident"]       tokens 406/28
+REQ  17:41:49Z asks gemma4-26b-a4b-it-fp8 msgs 4 tools 2
+RESP 17:41:49Z 200 answered-by gemma4-26b-a4b-it-fp8  calls ["retrieve_evidence"]  tokens 1318/81
+REQ  17:41:49Z asks gemma4-26b-a4b-it-fp8 msgs 6 tools 2
+RESP 17:41:50Z 200 answered-by gemma4-26b-a4b-it-fp8  calls ["retrieve_evidence"]  tokens 3056/77
+REQ  17:41:50Z asks gemma4-26b-a4b-it-fp8 msgs 8 tools 2
+RESP 17:41:53Z 200 answered-by gemma4-26b-a4b-it-fp8  calls []                     tokens 4459/289
+[trace] 17:41:53 phase-2      write report with publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8
+REQ  17:41:53Z asks redhataiqwen36-35b-a3b-fp8 msgs 2 tools 0 max_tokens 1200
+RESP 17:42:04Z 200 answered-by redhataiqwen36-35b-a3b-fp8 calls []                 tokens 3899/1200
+[trace] 17:42:04 artifact     /reports/rca_20261204_174204.md
+#
+# Route checker log (oc -n ai-gateway logs deploy/route-checker), same run:
+{"route": "cpu", "reason": "simple: tool turn (2 tools), 2 messages, 358 chars", "model": "publishers/telco-aix/models/gemma4-26b-a4b-it-fp8"}
+{"route": "maas", "reason": "prompt 2630 chars > 2000", "model": "publishers/telco-aix/models/gemma4-26b-a4b-it-fp8"}
+{"route": "maas", "reason": "6 messages > 4", "model": "publishers/telco-aix/models/gemma4-26b-a4b-it-fp8"}
+{"route": "maas", "reason": "8 messages > 4", "model": "publishers/telco-aix/models/gemma4-26b-a4b-it-fp8"}
+{"route": "maas", "reason": "prompt 8332 chars > 2000", "model": "publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8"}

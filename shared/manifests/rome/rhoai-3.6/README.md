@@ -42,13 +42,16 @@ oc apply -f maas-plans.yaml -f maas-keys.yaml   # plans, then one API key per co
 | `networkpolicies.yaml` | Lets the inference gateways reach the payload-processing service |
 | `authorino-tls.yaml` | TLS from every gateway to Authorino, which MaaS requires |
 | `platform-patches.sh` | DataScienceCluster switches, dashboard flags, ClusterIP gateways, Authorino TLS |
-| `vllm-small-cpu.yaml` | A second, small model on CPU (Granite 4.0 H Tiny) so the gateway has two models to route between |
-| `vllm-qwen36.yaml` | Model settings: 131k context, tool calling, thinking off, both gateways |
-| `maas-qwen.yaml` | Publishes the model through MaaS with a subscription |
+| `vllm-qwen36.yaml` | Qwen 3.6 on GPU 1: 131k context, tool calling, thinking off, both gateways |
+| `vllm-gemma4.yaml` | Gemma 4 26B (FP8) on GPU 2: 131k context, tool calling |
+| `vllm-small-cpu.yaml` | A small model on CPU (Granite 4.0 H Tiny), reached only through the AI gateway |
+| `maas-qwen.yaml` | Publishes Qwen and Gemma through MaaS with a subscription |
+| `ai-gateway/` | The AI gateway (Praxis AI) in front of MaaS: short turns to CPU, the rest to MaaS ([README](ai-gateway/README.md)) |
 | `maas-plans.yaml` | One plan per kind of consumer: token budget, cost centre, usage labels |
 | `maas-keys.yaml` | Mints one MaaS API key per consumer, on its plan, into a Secret; rotates and revokes on re-run |
 | `maas-broker-demo.yaml` | Shows a small plan hitting 429 while another plan keeps working |
 | `mcp-gateway.yaml` | MCP gateway (tech preview): one in-cluster MCP URL in front of many MCP servers; apply twice (see header) |
+| `observability.yaml` | Usage dashboard for MaaS: user-workload monitoring, two operators, three patches in its header |
 | `verify.sh` | Read-only health check of all of the above (plus course 101 with `COURSE_NS=`) |
 | `test-maas.sh` | Calls the MaaS endpoint with your API key |
 | `fix-playground-ca-loop.sh` | Stops the Playground restart loop (lessons-learned G-1) |
@@ -82,9 +85,11 @@ default; ask for it per request with
 
 ## The gateway as inference broker
 
-Two models (Qwen on one GPU, a small Granite on CPU), many consumers, one
-URL. The gateway decides who gets in, which model serves the request, how
-much each consumer may use, and records who used what.
+Two GPU models (Qwen on GPU 1, Gemma 4 on GPU 2), many consumers, one URL.
+MaaS decides who gets in, which model serves the request, how much each
+consumer may use, and records who used what. In front of it, the AI gateway
+([ai-gateway/](ai-gateway/README.md)) keeps short turns on a CPU model and
+sends the rest on to MaaS: two levels of control on one traffic path.
 
 ```mermaid
 flowchart LR
@@ -92,9 +97,9 @@ flowchart LR
   T[Think-tank<br/>other trust domain] -- key --> P2[Plan external-limited<br/>60k tokens/min]
   S[Llama Stack, Playground] -- key --> P3[Plan platform-services<br/>200k tokens/min]
   D[Demo] -- key --> P4[Plan demo-throttled<br/>1k tokens/min]
-  P1 & P2 & P3 & P4 --> G[MaaS gateway<br/>auth, route, limit, meter]
-  G -- model: ...qwen36... --> Q[Qwen3.6, 1 GPU]
-  G -- model: .../small-cpu --> C[Granite 4.0 H Tiny, CPU]
+  P1 & P2 & P3 & P4 --> G[MaaS<br/>auth, route, limit, meter]
+  G -- model: ...qwen36... --> Q[Qwen3.6, GPU 1]
+  G -- model: ...gemma4... --> E[Gemma 4, GPU 2]
   G -. tokens per plan .-> M[(Prometheus)]
 ```
 
@@ -119,18 +124,30 @@ plan agents-standard (300,000 tokens/min), same second, same model:
 **One URL, two models.** Send every request to
 `http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/v1`
 (outside the cluster: `https://maas.<cluster-domain>/v1`) and name the model
-in the body; the gateway routes on it:
+in the body; MaaS routes on it:
 
 | `model` | Served by |
 |---|---|
 | `publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8` | Qwen3.6 on the GPU |
-| `publishers/telco-aix/models/small-cpu` | Granite 4.0 H Tiny on CPU |
+| `publishers/telco-aix/models/gemma4-26b-a4b-it-fp8` | Gemma 4 on the second GPU |
 
-Course 201 uses this: `201-rca-investigator/deploy/ocp/rome/job-rca-routed.yaml`
-gathers evidence on the small model and writes the report on the large one,
-with one key. The older per-model URLs (`.../telco-aix/<model>/v1`) still work.
+Courses 101 and 201 call the AI gateway instead
+(`http://praxis.ai-gateway.svc.cluster.local:8080/v1`, same key, same model
+names): `201-rca-investigator/deploy/ocp/rome/job-rca-routed.yaml` investigates
+with Gemma and writes the report with Qwen, and the AI gateway serves its first,
+short turn from the CPU model. The older per-model URLs (`.../telco-aix/<model>/v1`) still work.
 
-**See who used what.** OpenShift console → Observe → Metrics:
+**See who used what.** AI hub → Observe & monitor → Dashboard → **Usage**
+(after `observability.yaml`): tokens, requests and 429s per user, plan and
+model.
+
+![MaaS usage dashboard](images/maas-usage-dashboard.jpg)
+
+"User" is the identity that minted the key. All agent keys here are minted
+by one ServiceAccount, so they show as one user; filter by plan
+(Subscription) to tell consumers apart.
+
+Without the dashboard, the same numbers in OpenShift console → Observe → Metrics:
 
 ```promql
 sum by (subscription, model) (authorized_hits{subscription!=""})   # tokens per plan and model

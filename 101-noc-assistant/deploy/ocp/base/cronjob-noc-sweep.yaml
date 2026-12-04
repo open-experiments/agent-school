@@ -38,6 +38,11 @@ spec:
               envFrom:
                 - secretRef:
                     name: llm-credentials
+                # Optional endpoint override (the AI gateway on Rome); listed after
+                # the Secret so its LLM_BASE_URL wins. Absent elsewhere.
+                - configMapRef:
+                    name: llm-endpoint
+                    optional: true
                 - configMapRef:
                     name: mlflow-tracking
                     optional: true

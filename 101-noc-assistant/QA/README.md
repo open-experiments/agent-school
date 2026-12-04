@@ -15,6 +15,7 @@ Model-as-a-Service (LiteLLM gateway) with model `Qwen3.6-35B-A3B`.
 | 5 | Live agent vs Rome sandbox (self-hosted vLLM), broad question | `rome_live_run1_trace.log` + `rome_live_run1_wire.jsonl` | PASS |
 | 6 | Live agent vs Rome sandbox, narrow ranking question | `rome_live_run2_trace.log` + `rome_live_run2_wire.jsonl` | PASS |
 | 7 | Rome in-cluster run with MLflow Experiments tracking (workspace-scoped, SA-token auth) | `rome_mlflow_tracked_run.log` | PASS |
+| 8 | Rome, RHOAI 3.6: run through the AI gateway (turn 1 on CPU, the rest on Qwen3.6 via MaaS) | `rome_aigw_run.log` | PASS (agent change applied in the container before push; see the log header) |
 
 A fifth test, the live loop against a deterministic mock endpoint (validates
 tool-call plumbing without model variance), runs in CI fashion via the

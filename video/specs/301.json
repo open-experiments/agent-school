@@ -2,140 +2,128 @@
  "output": "301-closed-loop-netops/images/301-closed-loop-netops.mp4",
  "course": {
   "banner": "301 · Closed-Loop NetOps · Agents That Act, Under Governance",
-  "footer": "Agentic AI Stack · captured live on the Venice reference cluster · Red Hat OpenShift AI 3.5 EA"
+  "footer": "Agentic AI Stack · captured live on the Rome reference cluster · Red Hat OpenShift AI 3.6"
  },
  "scenes": [
   {
    "type": "title",
    "title": "The problem: every minute of a degraded core burns money",
    "subtitle": "SLA penalties, escalations, churn — the ROI of closing the remediation loop is measured in MTTR. It is also where agentic AI gets dangerous: an agent that can run playbooks against a live core is the highest-scrutiny component in the system, and a fluent-but-uncalibrated say-so is not enough to approve a plan.",
-   "say": "Every minute of a degraded five G core burns money — S L A penalties, escalations, customer churn — so the return on closing the remediation loop is measured directly in mean time to repair. It is also exactly where agentic A I gets dangerous. An agent that can run playbooks against a live core is the highest-scrutiny component in the entire system, and a plan approved on a language model's fluent but uncalibrated say-so is not enough. This is course three-oh-one, the flagship: four agents close the loop, and governance — not trust — is what lets them act."
+   "say": "Every minute of a degraded five-G core burns money: S L A penalties, escalations, churn. So the return on closing the remediation loop is measured in mean time to repair. It is also where agentic A I gets dangerous. An agent that can run playbooks against a live core is the highest-scrutiny component in the system, and a fluent but uncalibrated say-so is not enough to approve a plan. This is course three-oh-one."
   },
   {
    "type": "title",
-   "title": "Inside the machine: trust domains, the loop, the audit",
-   "subtitle": "Build: three namespaces that share nothing, plus a calibrated remediation-risk scorer behind a governed route. Run: Diagnostic → Planning → Execution → Validation over A2A, with a quant + qual co-decision. Govern: hard rails and audited overrides — disagreement is data.",
-   "say": "Hold the map: three loops. First, the trust domains — agents, actuation target, and external reasoner live in three namespaces that share nothing, and a calibrated remediation-risk model is served behind a governed scoring route that admits exactly two identities. Second, the loop itself: diagnostic, planning, execution and validation talk over the agent-to-agent protocol, and every plan is a co-decision — the calibrated score and the judge must agree, with one hard risk rail no signal can override. Third, the audit: when they disagree, the loop produces an audited override record instead of silent autonomy. Disagreement is data."
+   "title": "Inside the machine: the loop, the co-decision, the gate",
+   "subtitle": "Four agents — Diagnostic → Planning → Execution → Validation — talk over A2A and share nothing but an external state store. Planning is co-decided by a calibrated risk model and a GenAI judge. Execution acts only through a Kuadrant-governed gateway.",
+   "say": "Four agents run the loop: diagnostic, planning, execution, and validation. They talk over the agent-to-agent protocol and share nothing but an external state store, so any of them can die and be retried. The plan is co-decided by a calibrated risk model and a generative judge. And execution can act only through a governed gateway."
   },
   {
    "type": "tab",
    "step": 1,
-   "tab": "Solution shape · a four-agent loop with one governed actuation path",
+   "tab": "Solution shape — intelligence in the middle, code at both safety ends",
    "image": "301-closed-loop-netops/images/architecture.png",
-   "caption": "Diagnose → plan → gate → execute → validate. Four specialist agents over A2A; intelligence in the middle, deterministic safety at the ends; a single, governed path to the network.",
-   "say": "Here is the shape. Four specialist agents talk to each other over the agent-to-agent protocol. A diagnostic agent detects the incident. A planning agent proposes a remediation, consulting a think-tank tool over M C P. A human-approval gate stands between planning and doing. An execution agent actuates. And a validation agent checks the result, and can trigger a rollback. Notice the design principle: intelligence lives in the middle — diagnosis and planning — while both safety-critical ends, execution and validation, are deterministic code, not creativity. And critically, there is exactly one governed path from the agents to the network. And before any plan takes that path, its risk and approval are now grounded in a quant-plus-qual co-decision, which we will look at next.",
+   "caption": "All four agents reason with Qwen3.6 through MaaS, each with its own key. The risk scorer is reached only via Kuadrant /plan-score; playbooks only via /mcp.",
+   "say": "Here is the shape. All four agents reason with Kwen three point six through models as a service, each with its own key. The plan is scored by a remediation-risk model that is reached only through a governed route, and judged by a plan judge that grounds on that same score. Execution runs audited playbooks only through the Kuadrant gateway, which checks identity and caps the rate.",
    "cuts": [
-    {"at": "Four specialist agents", "image": "301-closed-loop-netops/images/architecture-highlight-agent.png"},
-    {"at": "consulting a think-tank tool", "image": "301-closed-loop-netops/images/architecture-highlight-think-tank.png"},
-    {"at": "execution agent", "image": "301-closed-loop-netops/images/architecture-highlight-execution-agent.png"},
-    {"at": "Notice the design principle", "image": "301-closed-loop-netops/images/architecture.png"}
+    {
+     "at": "each with its own key",
+     "image": "301-closed-loop-netops/images/architecture-highlight-maas.png"
+    },
+    {
+     "at": "remediation-risk model",
+     "image": "301-closed-loop-netops/images/architecture-highlight-risk-model.png"
+    },
+    {
+     "at": "judged by a plan judge",
+     "image": "301-closed-loop-netops/images/architecture-highlight-judge.png"
+    },
+    {
+     "at": "only through the Kuadrant gateway",
+     "image": "301-closed-loop-netops/images/architecture-highlight-gateway.png"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 2,
-   "tab": "Develop & train · Experiments · the closed loop, run after run",
-   "image": "301-closed-loop-netops/images/rhoai/loop-runs.png",
-   "caption": "Every decision is a tracked run on our reference cluster, Venice: a live diagnostic → planning episode, two governance drills of a registration-storm incident — each planning run paired with the plan-judge run that scored it — and the training run of the remediation-risk model the scorer serves.",
-   "say": "And here is the loop actually running on our reference cluster, Venice. Read the run names down the list: a diagnostic run and the planning run it fed, from a live episode. Above them, two more planning episodes — governance drills of the same registration-storm scenario the course dataset carries — and next to each, a plan-judge run: the judge's verdict is itself a tracked, first-class run. And at the bottom, the training run of the remediation-risk model that scores every plan. This is the loop captured decision by decision. An autonomous system that touches the network must be auditable after the fact, and here every decision the agents took is a permanent, inspectable record.",
+   "tab": "Experiments · 301-closed-loop — the loop, run by run",
+   "image": "301-closed-loop-netops/images/rhoai36/loop-runs.jpg",
+   "caption": "Each loop leaves one run per stage: diagnostic, planning, plan-judge, execution — all on RHOAI 3.6 with Qwen.",
+   "say": "And here is the loop running on Rome, on three point six. Read the run names from the bottom up: diagnostic, then planning, then the plan judge, then execution. One loop, one run per stage, all sharing a loop id.",
    "cuts": [
-    {"at": "Read the run", "image": "301-closed-loop-netops/images/rhoai/loop-runs-highlight-run-names.png"},
-    {"at": "diagnostic run", "image": "301-closed-loop-netops/images/rhoai/loop-runs-highlight-diagnostic-run.png"},
-    {"at": "two more planning episodes", "image": "301-closed-loop-netops/images/rhoai/loop-runs-highlight-planning-run.png"},
-    {"at": "plan-judge run", "image": "301-closed-loop-netops/images/rhoai/loop-runs-highlight-plan-judge-run.png"},
-    {"at": "remediation-risk model", "image": "301-closed-loop-netops/images/rhoai/loop-runs-highlight-risk-model.png"}
+    {
+     "at": "Read the run names from the bottom up",
+     "image": "301-closed-loop-netops/images/rhoai36/loop-runs-hl-loop.jpg"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 3,
-   "tab": "Planning run · the plan and its approval gate",
-   "image": "301-closed-loop-netops/images/rhoai/planning-run.png",
-   "caption": "The planning agent's output for the registration storm: a 2-step remediation (scale AMF, then restart SMF) with risk=high and approval_required=True, and max_step_risk 0.816 logged as a metric. The gate is a value in the plan, enforced in code · not a hope pinned to a prompt.",
-   "say": "Open a planning run and you see the discipline directly. For the registration storm, the planning agent produced a two-step remediation — scale the A M F to absorb the load, then restart the S M F to clear the leaked sessions — tagged the plan's risk as high, and set approval-required to true, with the maximum step risk, nought-point-eight-one-six, logged as a metric on the run. That approval flag is not advice to a language model — it is a value in the plan that the execution agent enforces in code. If a plan needs approval and the request does not carry it, the agent records awaiting-approval and refuses to act. The gate is real, and it lives in the deterministic part of the system.",
+   "tab": "Traces · one planning step — determination, plan, co-decision",
+   "image": "301-closed-loop-netops/images/rhoai36/planning-trace.jpg",
+   "caption": "The planning trace keeps the think-tank's determination, the ordered plan of playbooks, and the scored co-decision.",
+   "say": "Open the planning step's trace. First, the determination from the external think-tank: what the simultaneous anomalies mean. Then the plan, an ordered list of playbooks. Then the co-decision, where every step has been scored before anything is published.",
    "cuts": [
-    {"at": "two-step remediation", "image": "301-closed-loop-netops/images/rhoai/planning-run-highlight-two-step-remediation.png"},
-    {"at": "tagged the plan's risk", "image": "301-closed-loop-netops/images/rhoai/planning-run-highlight-risk.png"},
-    {"at": "approval-required", "image": "301-closed-loop-netops/images/rhoai/planning-run-highlight-approval.png"},
-    {"at": "maximum step risk", "image": "301-closed-loop-netops/images/rhoai/planning-run-highlight-step-risk.png"},
-    {"at": "plan needs approval", "image": "301-closed-loop-netops/images/rhoai/planning-run-highlight-approval.png"}
+    {
+     "at": "the determination",
+     "image": "301-closed-loop-netops/images/rhoai36/planning-trace-hl-determination.jpg"
+    },
+    {
+     "at": "Then the plan",
+     "image": "301-closed-loop-netops/images/rhoai36/planning-trace-hl-plan.jpg"
+    },
+    {
+     "at": "Then the co-decision",
+     "image": "301-closed-loop-netops/images/rhoai36/planning-trace-hl-codecision.jpg"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 4,
-   "tab": "Planning's quant + qual co-decision · grounding the plan",
-   "image": "301-closed-loop-netops/images/architecture.png",
-   "caption": "Before a plan is published, Planning grounds its risk and approval on two signals: a calibrated remediation-risk model reached through the governed /plan-score gateway, and a GenAI judge that grounds on the same score. An arbiter combines them, with one hard rail no signal can override.",
-   "say": "But a plan approved on a language model's fluent say-so is not enough, so course three-oh-one now grounds the decision itself. Before the planning agent publishes a plan, two signals co-decide. The first is quantitative: a calibrated remediation-risk model, three-oh-one's own trained model served on K-Serve, that scores how risky each proposed action is, reached only through the same [Kuadrant](/kwˈɑdɹᵊnt/) gateway on a governed score route. The second is qualitative: a GenAI judge that grounds itself on that very same score, then returns a verdict, accept, revise, or reject, catching context a single number misses, like an ordering hazard or an already-degraded neighbour. A code arbiter combines them: the judge is a full co-decider, but one hard risk rail is non-negotiable. A very high-risk step forces human approval no matter what either signal says, and every disagreement between the model and the judge is audited. The calibrated number and the reasoning agent fail in opposite ways, so here they decide together.",
+   "tab": "The planning run — the co-decision, on the record",
+   "image": "301-closed-loop-netops/images/rhoai36/planning-run.jpg",
+   "caption": "max_step_risk 0.813 → risk high, approval_required True; judge_decision revise; quant_ok False; no override, no hard rail.",
+   "say": "And the outcome is on the record. The riskiest step scored zero point eight one three, so the plan is high risk and needs human approval. The judge said revise. The numbers and the judge agreed, so there was no override, and no hard rail had to fire. When they disagree, that disagreement is logged here too.",
    "cuts": [
-    {"at": "two signals co-decide", "image": "301-closed-loop-netops/images/architecture-highlight-two-signals.png"},
-    {"at": "a calibrated remediation-risk model", "image": "301-closed-loop-netops/images/architecture-highlight-risk-model.png"},
-    {"at": "GenAI judge", "image": "301-closed-loop-netops/images/architecture-highlight-judge.png"},
-    {"at": "A very high-risk", "image": "301-closed-loop-netops/images/architecture.png"}
+    {
+     "at": "zero point eight one three",
+     "image": "301-closed-loop-netops/images/rhoai36/planning-run-hl-maxrisk.jpg"
+    },
+    {
+     "at": "needs human approval",
+     "image": "301-closed-loop-netops/images/rhoai36/planning-run-hl-risk.jpg"
+    },
+    {
+     "at": "The judge said revise",
+     "image": "301-closed-loop-netops/images/rhoai36/planning-run-hl-judge.jpg"
+    },
+    {
+     "at": "no override",
+     "image": "301-closed-loop-netops/images/rhoai36/planning-run-hl-rails.jpg"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 5,
-   "tab": "Co-decision, live · the audited episode record",
-   "image": "301-closed-loop-netops/images/rhoai/codecision-run-detail.png",
-   "caption": "One incident, two drills, side by side: standard rail → the scorer prices restart_smf at 0.816, over the 0.66 ceiling — quant holds, judge independently rules revise, override False. Loosened rail → quant would now clear it, the judge still holds → override True, recorded as an audited disagreement. Every column is queryable platform data.",
-   "say": "And here is that co-decision actually happening on our reference cluster, Venice — not a diagram, an audited record, twice over. We drove the same registration-storm incident through the loop two times. First with the standard rail: the served risk model, reached only through the governed gateway, priced the S M F restart at nought-point-eight-one-six — over the ceiling — so the quantitative gate held the plan; and the GenAI judge, grounding itself on that very same number, independently ruled revise, at seventy-five percent confidence. Two kinds of intelligence agreeing to hold a risky plan. Then we deliberately loosened the quant ceiling and drove the incident again: this time the gate would have cleared the plan — but the judge still held it, and the arbiter recorded exactly that as an audited override: judge held for approval what the quant gate would have cleared. Read the two rows: the same risk score, opposite quant verdicts, and the override flag flipping to true. Every element of the co-decision lands as platform data — a decision you can replay, inspect, and defend.",
+   "tab": "AI hub · Models · Deployments — the risk scorer, served",
+   "image": "301-closed-loop-netops/images/rhoai36/model-deployments.jpg",
+   "caption": "netops-remediation-risk is served on KServe, Ready — and reached by agents only through the governed /plan-score route.",
+   "say": "The quantitative half is a real model, the netops remediation risk scorer, served and ready. Agents never call it directly: the only way in is the governed plan-score route, with the same identity checks and rate caps as an action.",
    "cuts": [
-    {"at": "First with the standard rail", "image": "301-closed-loop-netops/images/rhoai/codecision-run-detail-highlight-run-one.png"},
-    {"at": "drove the incident again", "image": "301-closed-loop-netops/images/rhoai/codecision-run-detail-highlight-run-two.png"},
-    {"at": "gate would have cleared the plan", "image": "301-closed-loop-netops/images/rhoai/codecision-run-detail-highlight-clear-plan.png"},
-    {"at": "judge still held it", "image": "301-closed-loop-netops/images/rhoai/codecision-run-detail-highlight-judge-hold.png"},
-    {"at": "audited override", "image": "301-closed-loop-netops/images/rhoai/codecision-run-detail-highlight-override.png"},
-    {"at": "same risk score", "image": "301-closed-loop-netops/images/rhoai/codecision-run-detail-highlight-same-score.png"},
-    {"at": "opposite quant verdicts", "image": "301-closed-loop-netops/images/rhoai/codecision-run-detail-highlight-opposite.png"},
-    {"at": "Every element of", "image": "301-closed-loop-netops/images/rhoai/codecision-run-detail.png"}
-   ]
-  },
-  {
-   "type": "tab",
-   "step": 6,
-   "tab": "Planning trace · the reasoning and the co-decision, explicit",
-   "image": "301-closed-loop-netops/images/rhoai/planning-trace.png",
-   "caption": "The planning trace of the very episode we just watched: the determination (an AMF registration storm cascading into SMF session failures), the 2-step plan, and the full codecision record — reasoning, plan and governance verdict as structured, inspectable outputs.",
-   "say": "The intelligence in the middle is fully observable too, and here is the proof at full resolution: the planning trace from the very episode we just watched being co-decided. At the top, the input — nothing but a loop I D — and the language-model call that turned the diagnosed findings into a plan. Below it, everything the agent concluded, as structured data. The determination, naming the incident in plain language: the A M F overwhelmed by a registration storm, cascading into S M F session failures. The plan itself: scale first, restart second. And the full co-decision record — the scored steps, the quant risks, the judge's verdict, the arbiter's thresholds. Nothing is a black box: the reasoning, the plan, and the governance verdict are all first-class, inspectable platform data.",
-   "cuts": [
-    {"at": "nothing but a", "image": "301-closed-loop-netops/images/rhoai/planning-trace-highlight-loopid.png"},
-    {"at": "the language-model call", "image": "301-closed-loop-netops/images/rhoai/planning-trace-highlight-language-model.png"},
-    {"at": "everything the agent concluded", "image": "301-closed-loop-netops/images/rhoai/planning-trace-highlight-structured-data.png"},
-    {"at": "The determination", "image": "301-closed-loop-netops/images/rhoai/planning-trace-highlight-determination.png"},
-    {"at": "The plan itself", "image": "301-closed-loop-netops/images/rhoai/planning-trace-highlight-plan.png"},
-    {"at": "the full co-decision record", "image": "301-closed-loop-netops/images/rhoai/planning-trace-highlight-co-decision.png"},
-    {"at": "the reasoning, the plan", "image": "301-closed-loop-netops/images/rhoai/planning-trace-highlight-structured-data.png"}
-   ]
-  },
-  {
-   "type": "tab",
-   "step": 7,
-   "tab": "OpenShift · fiveg-core Deployments · the network it remediates",
-   "image": "301-closed-loop-netops/images/rhoai/fiveg-core-after.png",
-   "caption": "The target is real: the AMF, SMF and UPF of a 5G core, running as live Deployments. When the loop scales, restarts, or rebalances a network function, it changes these.",
-   "say": "And the target is not a simulation. This is the five-G core itself, running as live deployments on the cluster — the A M F, the S M F, and the U P F, the core network functions that register subscribers and carry their sessions. When the execution agent scales the A M F, restarts the S M F, or rebalances the U P F, it is changing exactly these workloads. That is what raises the stakes, and why the next piece matters so much."
-  },
-  {
-   "type": "tab",
-   "step": 8,
-   "tab": "Kuadrant AuthPolicies · Enforced · the governed tool boundary",
-   "image": "301-closed-loop-netops/images/rhoai/plan-scorer-authpolicies.png",
-   "caption": "The execution agent no longer holds the keys to the core. It must ask through a Kuadrant-governed MCP gateway · AuthPolicy Accepted & Enforced: only the right identity may actuate, and only so often.",
-   "say": "This is the heart of course three-oh-one. The execution agent does not hold the credentials to the five-G core anymore. Instead, actuation runs through a single M C P gateway, governed by [Kuadrant](/kwˈɑdɹᵊnt/) — and here are the policies, all three Accepted and Enforced on our reference cluster, Venice: one guarding the playbook gateway that actuation flows through, and two guarding the scoring route the co-decision depends on. The auth policy proves who is calling: only the execution agent's own identity may actuate; a compromised or wrong-identity request is rejected at the gateway before it ever reaches the network. A companion rate-limit policy caps how often actuation can happen, so a looping agent cannot hammer the core. Moving this check to the gateway means compromising the agent grants the ability to ask — through the gate — not the ability to act. That is the whole game.",
-   "cuts": [
-    {"at": "one guarding the playbook", "image": "301-closed-loop-netops/images/rhoai/plan-scorer-authpolicies-highlight-playbook-gateway.png"},
-    {"at": "two guarding the scoring", "image": "301-closed-loop-netops/images/rhoai/plan-scorer-authpolicies-highlight-scoring-route.png"},
-    {"at": "A companion rate-limit", "image": "301-closed-loop-netops/images/rhoai/plan-scorer-authpolicies.png"}
+    {
+     "at": "the netops remediation risk scorer",
+     "image": "301-closed-loop-netops/images/rhoai36/model-deployments-hl-risk.jpg"
+    }
    ]
   },
   {
    "type": "title",
    "title": "301, solved: the loop is closed, and the act is governed",
-   "subtitle": "Diagnose, plan, gate, execute, validate · four agents, one governed actuation path. Kuadrant proves identity and caps rate at the boundary; the execution agent holds no direct access; every stage is audited; the safety arm can roll back. Autonomy that a network team could actually trust. Next: 302 complements a classic-ML model with a GenAI judge · quality co-decided and measured. Replay every step yourself in the self-service interactive lab — a time-snapshotted capture of this same cluster — linked from the course page.",
-   "say": "So that's three-oh-one, solved. The loop is genuinely closed — diagnose, plan, gate, execute, validate — with four cooperating agents and exactly one path to the network. [Kuadrant](/kwˈɑdɹᵊnt/) proves identity and caps the rate right at that boundary; the execution agent holds no direct access to the core; every stage is audited; and the validation arm can roll a bad change back. This is autonomy a network operations team could actually trust, because the dangerous capability lives behind a gate the agent must pass, not inside the agent. And the plan itself is now co-decided, by a calibrated risk model and a GenAI judge grounded on the same number, with one hard rail neither can override. From here, course three-oh-two takes that same quant-plus-qual idea back to the model, and adds one more thing: it measures the judge. Thanks for watching. And you do not have to take this video's word for any of it: the course page links a self-service interactive lab, a time-snapshotted replay of this very cluster, where you run every step and verify every value yourself."
+   "subtitle": "Diagnose, plan, co-decide, execute, validate · four agents, one governed actuation path. Kuadrant proves identity and caps rate at the boundary; every stage is audited; high-risk plans wait for a human. The same loop also runs with Red Hat's A2A agent template, unmodified (template-track/). Next: 302.",
+   "say": "So that's three-oh-one. Diagnose, plan, co-decide, execute, validate: four agents and one governed path to act. The gateway proves identity and caps the rate, every stage is audited, and a high-risk plan waits for a human. The course also runs the same loop with Red Hat's agent-to-agent template, unmodified, so the pattern is not tied to our code. Next, three-oh-two. The course page also links a self-service interactive lab, a recorded replay you can step through at your own pace. Thanks for watching."
   }
  ]
 }

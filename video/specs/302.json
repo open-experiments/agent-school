@@ -2,107 +2,120 @@
  "output": "302-energy-optimizer/images/302-energy-optimizer.mp4",
  "course": {
   "banner": "302 · Energy Optimizer · Quant + Qual Co-Decision",
-  "footer": "Agentic AI Stack · captured live on the Venice reference cluster · Red Hat OpenShift AI 3.5 EA"
+  "footer": "Agentic AI Stack · captured live on the Rome reference cluster · Red Hat OpenShift AI 3.6"
  },
  "scenes": [
   {
    "type": "title",
    "title": "The problem: RAN energy is an OPEX line, and sleeping wrong burns customers",
-   "subtitle": "RAN energy is one of a telco's largest OPEX lines, and idle cells burn it all night — but sleeping the wrong cells burns customers instead. A calibrated model scores the trade-off precisely yet is blind to context; a reasoning agent sees context yet hallucinates numbers. Trusting either alone is unsafe for the bill and the network alike.",
-   "say": "Radio access network energy is one of a telco's largest operating-expense lines, and idle cells burn it all night. But putting the wrong cells to sleep burns customers instead. A calibrated model scores the energy versus quality-of-service trade-off precisely, yet is blind to context. A reasoning agent sees context, yet hallucinates numbers. Trusting either one alone is unsafe — for the bill and for the network alike. This is course three-oh-two: they decide together, a simulation checks them before anything acts, and then we measure the judge itself."
+   "subtitle": "Idle cells burn energy all night, but sleeping the wrong cells burns customers instead. A calibrated model scores the trade-off precisely yet is blind to context; a reasoning agent sees context yet invents numbers. Trusting either alone is unsafe.",
+   "say": "Radio access network energy is one of a telco's largest operating costs, and idle cells burn it all night. But sleeping the wrong cells burns customers instead. A calibrated model scores that trade-off precisely, but it is blind to context. A reasoning agent sees context, but it can invent numbers. Trusting either one alone is unsafe. This is course three-oh-two."
   },
   {
    "type": "title",
    "title": "Inside the machine: scorer, episode, evaluation",
-   "subtitle": "Build: a sustainability scorer served behind a governed /score route. Run: propose → simulate → score → co-decide, with explicit env-config gates and a hard QoS rail. Measure: a GenAI evaluation suite grades the judge itself, next to the episodes it graded.",
-   "say": "Three loops one last time. First, the scorer: a sustainability regressor served behind a governed scoring route, two identities only. Second, the episode: the optimizer proposes cell-sleep windows, simulates them before anything acts, scores the outcome through the governed route, and a code arbiter co-decides with the judge under explicit numeric gates — minimum savings, maximum quality drop, a hard floor no one overrides, bounded rounds. Third, the evaluation: a gen A I eval suite replays the episodes and grades the judge itself — agents grading agents, with the grades stored as platform data."
+   "subtitle": "Build: a sustainability scorer served behind a governed /score route. Run: propose → simulate → score → co-decide → emit, with a hard QoS rail. Measure: a GenAI evaluation suite grades the judge itself.",
+   "say": "Three loops one last time. Build: a sustainability scorer, served behind a governed score route. Run: the optimizer proposes cell-sleep windows, simulates them, scores them, and co-decides with a judge before it emits a change plan, with one hard quality-of-service rail. Measure: an evaluation suite grades the judge itself."
   },
   {
    "type": "tab",
    "step": 1,
-   "tab": "Solution shape · quant + qual co-decision, governed and measured",
+   "tab": "Solution shape — simulate before act, never touch the RAN",
    "image": "302-energy-optimizer/images/architecture.png",
-   "caption": "An optimizer proposes; a Kueue-run simulation tests; the classic scorer gives the quant signal; a GenAI judge gives the qual verdict · grounded on the same governed scorer · and an arbiter co-decides with one hard safety rail.",
-   "say": "Here is the shape. A Llama-Stack optimizer proposes cell-sleep windows. A simulation, run as a queued job, tests them. Then two signals meet. The quantitative signal is the classic sustainability model, a calibrated regressor, reached only through a governed gateway. The qualitative signal is a GenAI judge agent that grounds itself on that very same scorer, then renders a verdict — accept, revise, or reject — with a cited rationale. An arbiter combines them: the judge is a full co-decider, its decision stands, except for one non-negotiable rail — a proposal that would breach a hard quality-of-service floor is rejected no matter what either signal says. Co-decide never means cause an outage.",
+   "caption": "A Llama Stack optimizer reasons with Qwen through MaaS; a Kueue Job simulates; the scorer and the judge both go through /score. The only output is a change plan.",
+   "say": "Here is the shape. A Llama Stack optimizer reasons with Kwen through models as a service. Each proposal is simulated in a batch job before anything else happens. The sustainability scorer gives the number, and the judge grounds on that same number through the same governed route. The only output is a change plan for the R A N team; the agent never touches the network.",
    "cuts": [
-    {"at": "A Llama-Stack optimizer", "image": "302-energy-optimizer/images/architecture-highlight-optimizer.png"},
-    {"at": "A simulation, run", "image": "302-energy-optimizer/images/architecture-highlight-simulation.png"},
-    {"at": "quantitative signal", "image": "302-energy-optimizer/images/architecture-highlight-quant-signal.png"},
-    {"at": "qualitative signal", "image": "302-energy-optimizer/images/architecture-highlight-qual-signal.png"},
-    {"at": "arbiter", "image": "302-energy-optimizer/images/architecture.png"}
+    {
+     "at": "simulated in a batch job",
+     "image": "302-energy-optimizer/images/architecture-highlight-simulation.png"
+    },
+    {
+     "at": "The sustainability scorer gives the number",
+     "image": "302-energy-optimizer/images/architecture-highlight-quant-signal.png"
+    },
+    {
+     "at": "the judge grounds on that same number",
+     "image": "302-energy-optimizer/images/architecture-highlight-qual-signal.png"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 2,
-   "tab": "Develop & train · Experiments · the optimizer episodes",
-   "image": "302-energy-optimizer/images/rhoai/optimizer-runs.png",
-   "caption": "One live episode, bottom-up: sim → judge (accept) → accept → applied change · 7.67% energy saved, 0% QoS dropped, ~3.58 kg CO₂/day. Above it, every judge verdict from the eval suite as its own tracked run — savings, QoS and decision columns included.",
-   "say": "Here is the optimizer at work, tracked on our reference cluster, Venice. Read the bottom of the list upward: one live episode, end to end — a simulation run, the judge's verdict, the acceptance, and the applied plan change — a clean co-decision saving seven-point-six-seven percent of energy with zero dropped traffic, about three and a half kilograms of C-O-two a day. And above it, something just as important: a wall of judge runs, one for every evaluation case, each logged with the case's savings and quality-of-service numbers and the verdict it rendered — accept here, revise there. The judge is not a hidden prompt; every decision it takes is a tracked, first-class run. That is the crucial discipline of giving an agent decision authority: everything the judge claims, and everything it decides, lands where a human can audit it."
+   "tab": "Experiments · 302-energy-optimizer — one accepted proposal",
+   "image": "302-energy-optimizer/images/rhoai36/accept-run.jpg",
+   "caption": "Episode f030d12206, round 1: 5.12% savings, 0% QoS dropped, efficiency 68.33; quant_ok True, judge accept (0.85), no override.",
+   "say": "Here is one episode from Rome, on three point six. The proposal saves five point one two percent energy and drops zero percent of quality of service. The scorer said the numbers are fine, the judge said accept with confidence zero point eight five, and nothing had to be overridden.",
+   "cuts": [
+    {
+     "at": "saves five point one two percent",
+     "image": "302-energy-optimizer/images/rhoai36/accept-run-hl-savings.jpg"
+    },
+    {
+     "at": "the judge said accept",
+     "image": "302-energy-optimizer/images/rhoai36/accept-run-hl-decision.jpg"
+    }
+   ]
   },
   {
    "type": "tab",
    "step": 3,
-   "tab": "Model serving · KServe · the classic scorer, served",
-   "image": "302-energy-optimizer/images/rhoai/scorer-deployment.png",
-   "caption": "The quant signal is a real regressor (r² ≈ 0.878) trained, registered, promoted, and served on KServe · the same develop-and-train lifecycle as 101 and 202.",
-   "say": "The quantitative half is not a toy. It is a genuine regressor, trained on real five-G network K P Is, with an r-squared of about nought-point-eight-eight, and it went through the exact same lifecycle you saw in the earlier courses: tracked in M L flow, registered, promoted, and served here on K-Serve — sharing the deployments page, fittingly, with the fraud and remediation-risk models you met in courses two-oh-two and three-oh-one. This is the classic-machine-learning outcome — precise, calibrated, trustworthy math — and it stays exactly that. The GenAI layer complements it; it does not replace it."
+   "tab": "AI hub · Models · Deployments — the sustainability scorer",
+   "image": "302-energy-optimizer/images/rhoai36/model-deployments.jpg",
+   "caption": "sustainability-scorer serves the energy-efficiency regressor on KServe, Ready, reached only through the governed /score route.",
+   "say": "The quantitative half is a real regressor trained on five-G network data, served here as the sustainability scorer. Both the optimizer and the judge reach it only through the governed score route, so they argue over the same number.",
+   "cuts": [
+    {
+     "at": "served here as the sustainability scorer",
+     "image": "302-energy-optimizer/images/rhoai36/model-deployments-hl-scorer.jpg"
+    }
+   ]
   },
   {
    "type": "tab",
    "step": 4,
-   "tab": "Governance for evaluation, too · the governed /score gateway",
-   "image": "302-energy-optimizer/images/architecture.png",
-   "caption": "The scorer is reached only through the Kuadrant /score gateway (AuthPolicy: energy-optimizer + judge, plus a rate cap) · the same East-West governance 301 puts on actuation, now applied to evaluation.",
-   "say": "And here is an elegant reuse of the pattern from course three-oh-one. The judge and the optimizer do not call the scoring model directly. As the architecture shows, they reach it only through a [Kuadrant](/kwˈɑdɹᵊnt/)-governed gateway, on a dedicated score route. Only the optimizer and the judge identities may score, and the rate is capped by a rate-limit policy. Governance is not only for actions that change the network; here it wraps evaluation itself, who is allowed to ask the model a question, and how often."
+   "tab": "Experiments — every judge verdict, recorded",
+   "image": "302-energy-optimizer/images/rhoai36/judge-runs.jpg",
+   "caption": "Each judge verdict is its own run; the GenAI evaluation run sits among them with its dataset.",
+   "say": "If a generative judge has a vote, it must be measured like any other model. Every judge verdict is recorded as a run, and in the middle of them sits the evaluation run, with its own dataset of cases whose right answers we already know.",
+   "cuts": [
+    {
+     "at": "Every judge verdict",
+     "image": "302-energy-optimizer/images/rhoai36/judge-runs-hl-judges.jpg"
+    },
+    {
+     "at": "the evaluation run",
+     "image": "302-energy-optimizer/images/rhoai36/judge-runs-hl-eval.jpg"
+    }
+   ]
   },
   {
    "type": "tab",
    "step": 5,
-   "tab": "GenAI · Datasets · measuring the judge, not just running it",
-   "image": "302-energy-optimizer/images/rhoai/genai-eval-datasets.jpg",
-   "caption": "A curated evaluation dataset of eight cases · consensus accepts, consensus rejects, an override replica, QoS breaches, outage territory · with the decisions a grounded judge could defensibly reach.",
-   "say": "Now, if a GenAI judge has real decision authority, it is itself a model that must be evaluated. So we built it an evaluation dataset, shown here on the datasets tab: eight carefully chosen cases spanning easy consensus accepts, clear rejects, an outage-territory proposal, and — importantly — a replica of that earlier override, where accepting the plan requires an ungrounded claim. Each case carries the set of decisions a competent, grounded judge could defensibly reach. This is how you turn a one-time anecdote about a hallucinating judge into a repeatable test.",
+   "tab": "The judge, evaluated",
+   "image": "302-energy-optimizer/images/rhoai36/genai-eval-run.jpg",
+   "caption": "On the labeled dataset: groundedness 1.0, decision correctness 0.875, QoS safety 1.0.",
+   "say": "And here is the judge, graded. Groundedness one point zero: every verdict cites the real numbers. Q o S safety one point zero: it never accepted an unsafe plan. Decision correctness zero point eight seven five: it got seven of eight cases right, and the one it missed is exactly why the code arbiter keeps a hard rail.",
    "cuts": [
-    {"at": "eight carefully chosen", "image": "302-energy-optimizer/images/rhoai/genai-eval-datasets-highlight-cases.jpg"},
-    {"at": "consensus accepts", "image": "302-energy-optimizer/images/rhoai/genai-eval-datasets-highlight-accept.jpg"},
-    {"at": "clear rejects", "image": "302-energy-optimizer/images/rhoai/genai-eval-datasets-highlight-reject.jpg"},
-    {"at": "Each case carries", "image": "302-energy-optimizer/images/rhoai/genai-eval-datasets.jpg"}
-   ]
-  },
-  {
-   "type": "tab",
-   "step": 6,
-   "tab": "GenAI · Judges · an LLM-as-judge on the cluster's own model",
-   "image": "302-energy-optimizer/images/rhoai/genai-judges.jpg",
-   "caption": "verdict-groundedness: an LLM-as-a-judge registered to the experiment, backed by the cluster's own Kimi endpoint · no external grading service.",
-   "say": "And here is the judge of the judge, registered right on the experiment: verdict-groundedness, an L-L-M-as-a-judge whose only job is to check whether the optimizer judge's numeric claims are actually consistent with the numbers it was given. It runs on the cluster's own Kimi model — the same endpoint that powers the agents themselves. No external grading A P I, no data leaving the platform. The system evaluates its own reasoning, on its own infrastructure.",
-   "cuts": [
-    {"at": "whose only job", "image": "302-energy-optimizer/images/rhoai/genai-judges-highlight-instructions.jpg"},
-    {"at": "runs on the cluster's", "image": "302-energy-optimizer/images/rhoai/genai-judges-highlight-model.jpg"}
-   ]
-  },
-  {
-   "type": "tab",
-   "step": 7,
-   "tab": "GenAI · Evaluation run · the judge, scored",
-   "image": "302-energy-optimizer/images/rhoai/genai-eval-run.jpg",
-   "caption": "decision-correctness 0.75, groundedness 0.875, qos-safety 0.875 · the two failures are exactly the defects worth catching: the ungrounded override and an unsafe QoS acceptance. Honest provenance on the run itself: mode manual-fallback (EA-13), and the stricter LLM auditor's dissent (llm_groundedness 0.125) kept as data.",
-   "say": "And here is the payoff — the evaluation run, with the judge scored. Decision-correctness nought-point-seven-five, groundedness nought-point-eight-seven-five, quality-of-service safety nought-point-eight-seven-five. But the numbers matter less than what the two failures were. The suite automatically caught the override case, where the judge accepted a proposal on a factually false claim, and it caught an outage-territory acceptance that the hard safety rail was there to stop. In other words, the evaluation found the exact two failure modes the design predicted — on its first real run. Two honest notes, straight off the run's own parameters. The mode reads manual-fallback: this early-access server does not yet accept the native trace-based harness, so the run executes the very same scorers by hand and logs them as a normal run — same measurements, honest provenance. And the strict L-L-M auditor agreed with the numeric groundedness check on only one case in eight — a disagreement that is itself preserved as data, not hidden. That is what it means to complement a classic model with GenAI responsibly: co-decide, audit every disagreement, keep a hard safety rail, and measure the judge continuously.",
-   "cuts": [
-    {"at": "Decision-correctness", "image": "302-energy-optimizer/images/rhoai/genai-eval-run-highlight-correctness.jpg"},
-    {"at": "groundedness", "image": "302-energy-optimizer/images/rhoai/genai-eval-run-highlight-groundedness.jpg"},
-    {"at": "In other words", "image": "302-energy-optimizer/images/rhoai/genai-eval-run.jpg"},
-    {"at": "quality-of-service safety", "image": "302-energy-optimizer/images/rhoai/genai-eval-run-highlight-qos-safety.jpg"},
-    {"at": "The mode reads", "image": "302-energy-optimizer/images/rhoai/genai-eval-run-highlight-mode.jpg"},
-    {"at": "And the strict L-L-M auditor", "image": "302-energy-optimizer/images/rhoai/genai-eval-run-highlight-llm-auditor.jpg"}
+    {
+     "at": "Groundedness one point zero",
+     "image": "302-energy-optimizer/images/rhoai36/genai-eval-run-hl-grounded.jpg"
+    },
+    {
+     "at": "Q o S safety one point zero",
+     "image": "302-energy-optimizer/images/rhoai36/genai-eval-run-hl-qos.jpg"
+    },
+    {
+     "at": "Decision correctness zero point eight seven five",
+     "image": "302-energy-optimizer/images/rhoai36/genai-eval-run-hl-correct.jpg"
+    }
    ]
   },
   {
    "type": "title",
-   "title": "302, solved: classic ML and GenAI, deciding together · and measured",
-   "subtitle": "The calibrated regressor gives the number; the GenAI judge gives the grounded reasoning; an arbiter co-decides with a hard safety rail and full override auditing; the scorer is governed like an action; and the judge itself is evaluated as platform data. Quant and qual, each doing what it's good at, neither trusted to do the other's job. Replay every step yourself in the self-service interactive lab — a time-snapshotted capture of this same cluster — linked from the course page.",
-   "say": "So that's three-oh-two, and the whole agent-school series, brought to a point. The calibrated regressor gives the number. The GenAI judge gives the grounded reasoning. An arbiter co-decides, with a hard safety rail no signal can override, and every disagreement audited. The scorer is governed like an action, and the judge itself is measured as platform data, continuously. Quantitative and qualitative, each doing exactly what it is good at, and neither one trusted to do the other's job. That is applied agentic A I — not a language model bolted onto a dashboard, but reasoning and classical machine learning, governed and observable, working together on a real platform. Thanks for watching. And you do not have to take this video's word for any of it: the course page links a self-service interactive lab, a time-snapshotted replay of this very cluster, where you run every step and verify every value yourself."
+   "title": "302, solved: classic ML and GenAI, deciding together, and measured",
+   "subtitle": "The regressor gives the number, the judge gives grounded reasoning, a code arbiter co-decides with a hard QoS rail, and the judge itself is evaluated as platform data. Six courses, one platform: Red Hat OpenShift AI 3.6.",
+   "say": "So that's three-oh-two, and the series brought to a point. The regressor gives the number, the judge gives the grounded reasoning, a code arbiter co-decides with a hard safety rail, and the judge itself is graded as platform data. Six courses, one platform: Red Hat OpenShift [A](/ˈA/) [I](/ˈI/) three point six. The course page also links a self-service interactive lab, a recorded replay you can step through at your own pace. Thanks for watching."
   }
  ]
 }

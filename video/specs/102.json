@@ -1,0 +1,75 @@
+{
+ "output": "102-noc-assistant-sandboxed/images/102-noc-assistant-sandboxed.mp4",
+ "course": {
+  "banner": "102 · NOC Assistant, Sandboxed — The Blast Radius, Declared",
+  "footer": "Agentic AI Stack · captured live on the Rome reference cluster · Red Hat OpenShift AI 3.6"
+ },
+ "scenes": [
+  {
+   "type": "title",
+   "title": "The problem: an agent that can do the work can also do damage",
+   "subtitle": "101 proves an agent can answer the NOC question. It does not prove what the agent cannot do: read a secret, call an unknown host, keep a key it was handed. A prompt that asks an agent to behave is a wish. Production needs a mechanism.",
+   "say": "Course one-oh-one proved an agent can do the work. It did not prove what that agent cannot do. Could it read a file it should not see? Could it call a host nobody approved? Could it leak the A P I key it was handed? A prompt that asks an agent to behave is a wish. In production, you need a mechanism, and you need evidence that it works. That is course one-oh-two."
+  },
+  {
+   "type": "title",
+   "title": "Inside the machine: sandbox, policy, a key the agent never holds",
+   "subtitle": "The same NOC assistant runs under the OpenClaw product harness inside an NVIDIA OpenShell sandbox. Landlock confines files, seccomp confines syscalls, a network namespace and a policy decide every outbound call, and the MaaS key is added at the boundary — never inside.",
+   "say": "Here is the idea. The same NOC assistant, with the same tools, runs under the OpenClaw product harness, inside an NVIDIA OpenShell sandbox. Landlock confines what it can read and write. Seccomp confines its system calls. A network namespace and a policy file decide every outbound connection. And the models-as-a-service key is added at the boundary, on the way out, so the agent never holds it."
+  },
+  {
+   "type": "tab",
+   "step": 1,
+   "tab": "Solution shape — every call leaves through the boundary",
+   "image": "102-noc-assistant-sandboxed/images/architecture.png",
+   "caption": "Allowed: the model, with the key added at egress, and the 101 MCP tools. Everything else is refused at the boundary.",
+   "say": "Every call the agent makes leaves through the OpenShell boundary. Two destinations are allowed: the model, through the models-as-a-service gateway, with the real key added right there, and the course one-oh-one M C P tools. Anything else is refused at the boundary, not politely declined by the model. Inside the sandbox, the agent holds a placeholder instead of the key.",
+   "cuts": [
+    {
+     "at": "Two destinations are allowed",
+     "image": "102-noc-assistant-sandboxed/images/architecture-highlight-allowed.png"
+    },
+    {
+     "at": "Anything else is refused",
+     "image": "102-noc-assistant-sandboxed/images/architecture-highlight-denied.png"
+    },
+    {
+     "at": "the agent holds a placeholder",
+     "image": "102-noc-assistant-sandboxed/images/architecture-highlight-agent.png"
+    }
+   ]
+  },
+  {
+   "type": "tab",
+   "step": 2,
+   "tab": "AI hub · Agents · Deployments — the sandbox, listed by the platform",
+   "image": "102-noc-assistant-sandboxed/images/rhoai36/agent-deployments.jpg",
+   "caption": "New in 3.6: the dashboard lists the sandbox default--noc as an agent deployment, marked Sandboxed. It is stopped between runs.",
+   "say": "New in three point six, the dashboard knows about sandboxes. Under A I hub, agents, deployments, our sandbox is listed like any other agent, and marked sandboxed. It is stopped here because it only runs when a lab or an agent turn needs it.",
+   "cuts": [
+    {
+     "at": "marked sandboxed",
+     "image": "102-noc-assistant-sandboxed/images/rhoai36/agent-deployments-hl-row.jpg"
+    }
+   ]
+  },
+  {
+   "type": "title",
+   "title": "Captured: four denials and a working agent",
+   "subtitle": "Files: /home and /root unreadable, writes outside /sandbox refused. Network: model HTTP 200, api.github.com refused. Hot reload: a policy update on the running sandbox opens one more endpoint. Credentials: 0 real keys in env or on disk; the key is a placeholder. The agent answered the NOC question (rc=0) calling three MCP tools.",
+   "say": "Here is what the captured run on Rome shows. Files: the agent can read its data and runbooks, but home and root are unreadable, and writes outside the sandbox directory are refused. Network: the model answers with H T T P two hundred, and a call to an outside host is refused. Hot reload: a policy update on the running sandbox opens one more endpoint, and the next call gets through. Credentials: zero real keys in the environment or on disk, only a placeholder. And with all of that in force, the agent still answered the NOC question, calling three M C P tools."
+  },
+  {
+   "type": "title",
+   "title": "And stdio MCP works inside the sandbox",
+   "subtitle": "The open question: does MCP over stdio survive the boundary? Yes. A stdio MCP server ran inside the sandbox next to an HTTP one; OpenClaw called both. The stdio server needed no policy rule and left no network event.",
+   "say": "The course also answers an open question the whole curriculum depends on: does M C P over standard input and output survive the sandbox? It does. A local M C P server ran inside the sandbox next to the network one, and the agent called both. The local server needed no policy rule and left no network event, so tools that only need local files can stay local, and anything that needs the network goes through a rule."
+  },
+  {
+   "type": "title",
+   "title": "102, solved: the blast radius is declared, and proven",
+   "subtitle": "The sandbox is the fourth component of the blueprint, next to the harness, the model and the skills. Here it is demonstrated, not asserted: every limit has a captured denial, and the agent never holds its own key. Every result is in the course's QA folder.",
+   "say": "So that's one-oh-two. The sandbox is the fourth component of the blueprint, next to the harness, the model, and the tools, and here it is demonstrated rather than promised: every limit has a captured denial, and the agent never holds its own key. Every result is in the course's Q A folder, with the exact commands that produced it. Thanks for watching."
+  }
+ ]
+}

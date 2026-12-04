@@ -1,0 +1,73 @@
+# Route checker + Praxis AI gateway. Agents call
+#   http://praxis.ai-gateway.svc.cluster.local:8080/v1/chat/completions
+# with their usual MaaS key and model name.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: route-checker, labels: {app: route-checker}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: route-checker}}
+  template:
+    metadata: {labels: {app: route-checker}}
+    spec:
+      containers:
+        - name: route-checker
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          command: ["python", "/app/route_checker.py"]
+          env:
+            - {name: MAX_PROMPT_CHARS, value: "2000"}
+            - {name: MAX_MESSAGES, value: "4"}
+            - {name: MAX_ANSWER_TOKENS, value: "512"}
+            - {name: MAX_TOOLS, value: "8"}
+          ports: [{containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /healthz, port: 8080}}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          volumeMounts: [{name: app, mountPath: /app}]
+      volumes:
+        - name: app
+          configMap: {name: route-checker}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: route-checker}
+spec:
+  selector: {app: route-checker}
+  ports: [{name: http, port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: praxis, labels: {app: praxis}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: praxis}}
+  template:
+    metadata:
+      labels: {app: praxis}
+    spec:
+      containers:
+        - name: praxis
+          image: image-registry.openshift-image-registry.svc:5000/ai-gateway/praxis-ai:http-callout
+          args: ["-c", "/etc/praxis/praxis.yaml"]
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: admin, containerPort: 9901}
+          readinessProbe: {httpGet: {path: /ready, port: 9901}}
+          livenessProbe: {httpGet: {path: /healthy, port: 9901}}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "2", memory: 1Gi}
+          volumeMounts: [{name: config, mountPath: /etc/praxis}]
+      volumes:
+        - name: config
+          configMap: {name: praxis-config}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: praxis, labels: {app: praxis}}
+spec:
+  selector: {app: praxis}
+  ports:
+    - {name: http, port: 8080, targetPort: 8080}
+    - {name: admin, port: 9901, targetPort: 9901}

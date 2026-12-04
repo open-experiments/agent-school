@@ -1,0 +1,70 @@
+# Usage dashboard for MaaS (AI hub -> Observe & monitor -> Dashboard -> Usage):
+# tokens, requests and 429s per user, plan and model, from the gateway's
+# rate limiter. Cluster-admin. Two steps, because the second half needs the
+# operators' CRDs:
+#
+#   oc apply -f observability.yaml          # user-workload monitoring + 2 operators
+#   oc get csv -A | grep -E 'cluster-observability|opentelemetry'   # both Succeeded
+#
+#   # metrics stack (Prometheus, Thanos, Perses) owned by OpenShift AI
+#   oc patch dscinitialization default-dsci --type merge -p '{"spec":{"monitoring":{
+#     "managementState":"Managed","namespace":"redhat-ods-monitoring",
+#     "metrics":{"replicas":1,"storage":{"size":"5Gi","retention":"15d"}}}}}'
+#   # the Observe & monitor menu
+#   oc -n redhat-ods-applications patch odhdashboardconfig odh-dashboard-config \
+#     --type merge -p '{"spec":{"dashboardConfig":{"observabilityDashboard":true}}}'
+#   # scrape the rate limiter (Limitador)
+#   oc -n kuadrant-system patch kuadrant kuadrant --type merge \
+#     -p '{"spec":{"observability":{"enable":true}}}'
+#
+# And captureUser: true in maas-plans.yaml (the dashboard groups by user).
+# Single node: one of the two Alertmanager pods stays Pending (anti-affinity);
+# the dashboards do not need it. The stack adds about 15 pods (lessons P-6).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-monitoring-config
+  namespace: openshift-monitoring
+data:
+  config.yaml: |
+    enableUserWorkload: true
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshift-cluster-observability-operator
+  labels: {openshift.io/cluster-monitoring: "true"}
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata: {name: cluster-observability-operator, namespace: openshift-cluster-observability-operator}
+spec: {}
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata: {name: cluster-observability-operator, namespace: openshift-cluster-observability-operator}
+spec:
+  channel: stable
+  name: cluster-observability-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openshift-opentelemetry-operator
+  labels: {openshift.io/cluster-monitoring: "true"}
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata: {name: opentelemetry-product, namespace: openshift-opentelemetry-operator}
+spec: {upgradeStrategy: Default}
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata: {name: opentelemetry-product, namespace: openshift-opentelemetry-operator}
+spec:
+  channel: stable
+  name: opentelemetry-product
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace

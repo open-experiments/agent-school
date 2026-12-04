@@ -1,6 +1,7 @@
 # Rome-sandbox overlay for 101 (see shared/manifests/vllm-rhoai.md, Option E).
-# Points the agent at the in-cluster Qwen3.6 endpoint (RHOAI 3.6, one GPU;
-# shared/manifests/rome/rhoai-3.6/) through MaaS. The llm-credentials Secret
+# Points the agent at the AI gateway (shared/manifests/rome/rhoai-3.6/ai-gateway/),
+# which answers short turns from the CPU model and sends the rest through MaaS
+# to Qwen3.6 (RHOAI 3.6, GPU 1). The llm-credentials Secret
 # the base manifests expect comes from maas-keys.yaml (a MaaS API key).
 #
 #   oc apply -k deploy/ocp/rome        # ImageStream/BuildConfig + CronJob
@@ -34,6 +35,17 @@ resources:
 # content); the experiment name defaults per course in the agent code
 # (override with MLFLOW_EXPERIMENT if needed).
 configMapGenerator:
+  # Every model call goes through the AI gateway (Praxis AI): it serves short
+  # turns from the small CPU model and sends the rest on to MaaS, where the
+  # model named in llm-credentials (Qwen) answers. Same key, same plan.
+  # See shared/manifests/rome/rhoai-3.6/ai-gateway/; who answered each call
+  # is in  oc -n ai-gateway logs deploy/route-checker  and  deploy/praxis.
+  - name: llm-endpoint
+    literals:
+      - LLM_BASE_URL=http://praxis.ai-gateway.svc.cluster.local:8080/v1
+      # MaaS's shared /v1 path wants the full model id (the Secret's short
+      # name only works on Qwen's own per-model URL).
+      - LLM_MODEL=publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8
   - name: mlflow-tracking
     literals:
       - MLFLOW_TRACKING_URI=https://mlflow.redhat-ods-applications.svc:8443/mlflow

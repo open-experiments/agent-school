@@ -104,7 +104,10 @@ def _make_client():
     if not wire_path and not ca_bundle:
         return OpenAI(**base)
 
-    import httpx
+    try:  # openai 3.x ships httpx2 (same API); openai 1.x/2.x ship httpx
+        import httpx2 as httpx
+    except ImportError:
+        import httpx
 
     verify = ca_bundle if ca_bundle else True
     if not wire_path:
@@ -150,6 +153,15 @@ def _make_client():
     return OpenAI(http_client=http_client, **base)
 
 
+def _tool_args(raw):
+    """Tool arguments as a dict. Some small models send the JSON object
+    encoded twice (a JSON string that holds JSON); decode until it is one."""
+    args = json.loads(raw or "{}")
+    if isinstance(args, str):
+        args = json.loads(args)
+    return args if isinstance(args, dict) else {}
+
+
 def run_live(question: str) -> str:
     client = _make_client()
     model = os.environ["LLM_MODEL"]
@@ -166,11 +178,19 @@ def run_live(question: str) -> str:
         if not msg.tool_calls:
             trace("answer", f"turn {turn + 1}")
             return msg.content or ""
-        messages.append(msg.model_dump(exclude_none=True))
-        for call in msg.tool_calls:
-            result = run_tool(call.function.name, json.loads(call.function.arguments or "{}"))
+        turn_msg = msg.model_dump(exclude_none=True)
+        # Keep each call's arguments as we decoded them: behind the AI
+        # gateway the next turn may run on another model, and some chat
+        # templates reject a small model's double-encoded arguments.
+        for saved in turn_msg["tool_calls"]:
+            saved["function"]["arguments"] = json.dumps(
+                _tool_args(saved["function"]["arguments"]))
+        messages.append(turn_msg)
+        for saved in turn_msg["tool_calls"]:
+            result = run_tool(saved["function"]["name"],
+                              json.loads(saved["function"]["arguments"]))
             messages.append(
-                {"role": "tool", "tool_call_id": call.id, "content": result}
+                {"role": "tool", "tool_call_id": saved["id"], "content": result}
             )
     return "Stopped: reached max tool turns without a final answer."
 

@@ -2,106 +2,142 @@
  "output": "202-fraud-triage/images/202-fraud-triage.mp4",
  "course": {
   "banner": "202 · Fraud Triage — A Classic-ML Pipeline, Agentified",
-  "footer": "Agentic AI Stack · captured live on the Venice reference cluster · Red Hat OpenShift AI 3.5 EA"
+  "footer": "Agentic AI Stack · captured live on the Rome reference cluster · Red Hat OpenShift AI 3.6"
  },
  "scenes": [
   {
    "type": "title",
    "title": "The problem: a flag nobody acts on is unrecovered revenue",
-   "subtitle": "Revenue leakage hides in millions of billing events — at telco scale, even the 1.7% fraud rate in this course's real dataset quietly drains millions. A model can flag a transaction, but acting on the flag needs judgment, evidence-gathering, and for anything consequential a human in the loop.",
-   "say": "Revenue leakage hides in millions of billing events. At telco scale, even the one point seven percent fraud rate in this course's real dataset quietly drains millions — and a fraud flag nobody acts on is simply unrecovered revenue. A model can raise the flag, but acting on it needs judgment, evidence gathering, and, for anything consequential, a human in the loop. This is course two-oh-two: a classic machine-learning pipeline builds the model, the platform serves it, and a decision agent consumes it — with a human-approval gate that we prove works in both directions."
+   "subtitle": "Revenue leakage hides in millions of billing events — at telco scale, even the 1.7% fraud rate in this course's real dataset quietly drains millions. A model can flag a transaction, but acting on the flag needs judgment, evidence, and for anything consequential a human in the loop.",
+   "say": "Revenue leakage hides in millions of billing events. At telco scale, even the one point seven percent fraud rate in this course's real dataset quietly drains millions. A model can flag a transaction, but a flag nobody acts on is unrecovered revenue. Acting needs judgment, evidence, and for anything consequential, a human in the loop. This is course two-oh-two."
   },
   {
    "type": "title",
    "title": "Inside the machine: factory, tool, gate",
-   "subtitle": "Build: a five-step pipeline trains, evaluates and registers the model, then stages it to object storage. Use: KServe serves it; a LangGraph agent consumes it as one tool among several. Act: a human-approval gate, proven in both directions, audited in Experiments.",
-   "say": "The three loops here: build, use, act. The pipeline is the factory — load, preprocess, train, evaluate, register — and the staged artifact lands in object storage with full lineage. K serve then serves it over the V two protocol, and a Lang-graph agent consumes it as one tool among several: score the case, gather context, decide the route. And on anything consequential, the graph stops cold at a human-approval gate — a gate we prove both parked and approved, with the audit trail to show who did what."
+   "subtitle": "Build: a pipeline trains, evaluates and registers the model. Use: KServe serves it; a LangGraph agent consumes it as one tool among several. Act: a human-approval gate on the risky path, every case audited.",
+   "say": "The three loops here are build, use, act. The pipeline is the factory: it loads data, preprocesses, trains, evaluates, and registers a versioned model. KServe serves that model, and a LangGraph agent uses it as one tool among several. And on the risky path, the agent stops at a human approval gate, with every case audited."
   },
   {
    "type": "tab",
    "step": 1,
-   "tab": "Solution shape · a classic-ML model as a governed agent tool",
+   "tab": "Solution shape — the model is an input, not the decision",
    "image": "202-fraud-triage/images/architecture.png",
-   "caption": "A LangGraph agent (score → context → decide) consumes the fraud model as a KServe tool, grounds the case with Feast features, reasons with vLLM, stops at a human-approval gate, and audits every case to MLflow.",
-   "say": "Here is the shape of the solution. At the center is the fraud-triage agent, a small Lang-Graph state machine running as a disposable pod. It does not contain the fraud model; instead it consumes the classic model as a tool, served on K-Serve. Its loop is score, then context, then decide: it scores the transaction with the model, grounds the case with billing features from the feature store, and reasons over both with the cluster's own language model. For anything consequential it stops at a human-approval gate, and every case is audited to M-L-flow. The classic model gives the number, the agent gives the judgment, and a human signs off. Let's walk the platform pieces that make it real.",
+   "caption": "The fraud model is served behind REST and consumed as a tool. The agent reasons with Qwen through MaaS and parks risky cases for a human.",
+   "say": "Here is the shape. At the center is the fraud-triage agent, a small LangGraph state machine. The fraud model is served behind a REST endpoint and never embedded in the agent; its score is an input to the reasoning, not the decision. The agent reasons with Kwen through the models-as-a-service gateway, and anything risky is parked until a human approves.",
    "cuts": [
-    {"at": "At the center", "image": "202-fraud-triage/images/architecture-highlight-agent.png"},
-    {"at": "served on K-Serve", "image": "202-fraud-triage/images/architecture-highlight-kserve.png"},
-    {"at": "from the feature store", "image": "202-fraud-triage/images/architecture-highlight-feast.png"},
-    {"at": "with the cluster's own language model", "image": "202-fraud-triage/images/architecture-highlight-vllm.png"},
-    {"at": "human-approval gate", "image": "202-fraud-triage/images/architecture-highlight-human.png"},
-    {"at": "audited to M-L-flow", "image": "202-fraud-triage/images/architecture-highlight-mlflow.png"}
+    {
+     "at": "The fraud model is served",
+     "image": "202-fraud-triage/images/architecture-highlight-kserve.png"
+    },
+    {
+     "at": "parked until a human approves",
+     "image": "202-fraud-triage/images/architecture-highlight-human.png"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 2,
-   "tab": "Data Science Pipelines · Run graph · the model factory",
-   "image": "202-fraud-triage/images/rhoai/pipeline-run.png",
-   "caption": "load-data → preprocess → train → evaluate → register, every stage green. What the notebooks did cell by cell now runs as a Data Science Pipeline (KFP v2) on our reference cluster, Venice.",
-   "say": "Here is the model factory, [live](/lˈIv/) on our reference cluster, Venice. What the original revenue-assurance notebooks did cell by cell now runs as a proper Data Science Pipeline: load a million billing records, preprocess them, train a Balanced Random Forest, evaluate it on a held-out split, and register the result. Every stage is a discrete, observable step, and the whole graph completed green in about two minutes. This is the difference between a model someone once trained and a model your platform can rebuild on demand, the same way, every time.",
+   "tab": "Develop & train · Pipelines · Runs — the model factory on 3.6",
+   "image": "202-fraud-triage/images/rhoai36/pipeline-run.jpg",
+   "caption": "fraud-brf-rhoai36: load-data → preprocess → train → evaluate → register, Complete, re-run on RHOAI 3.6.",
+   "say": "Here is the factory, re-run on three point six. Load data, preprocess, train a balanced random forest, evaluate it, and register it. Every stage is its own step with its own logs and artifacts, and the whole run completed.",
    "cuts": [
-    {"at": "load a million", "image": "202-fraud-triage/images/rhoai/pipeline-run-highlight-load-data.png"},
-    {"at": "preprocess", "image": "202-fraud-triage/images/rhoai/pipeline-run-highlight-preprocess.png"},
-    {"at": "train", "image": "202-fraud-triage/images/rhoai/pipeline-run-highlight-train.png"},
-    {"at": "evaluate", "image": "202-fraud-triage/images/rhoai/pipeline-run-highlight-evaluate.png"},
-    {"at": "and register", "image": "202-fraud-triage/images/rhoai/pipeline-run-highlight-register.png"}
+    {
+     "at": "Load data",
+     "image": "202-fraud-triage/images/rhoai36/pipeline-run-hl-load.jpg"
+    },
+    {
+     "at": "train a balanced random forest",
+     "image": "202-fraud-triage/images/rhoai36/pipeline-run-hl-train.jpg"
+    },
+    {
+     "at": "evaluate it",
+     "image": "202-fraud-triage/images/rhoai36/pipeline-run-hl-evaluate.jpg"
+    },
+    {
+     "at": "and register it",
+     "image": "202-fraud-triage/images/rhoai36/pipeline-run-hl-register.jpg"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 3,
-   "tab": "Develop & train · Experiments · the registered training run",
-   "image": "202-fraud-triage/images/rhoai/pipeline-mlflow-run.png",
-   "caption": "The register stage lands in MLflow with full lineage · fraud-class F1 0.998, ROC-AUC ~1.0 on 300,000 held-out rows · and registers revassurance-fraud-brf v1, the version the agent will consume.",
-   "say": "And the pipeline's register stage lands the run in M L flow with complete lineage. Read the metrics: fraud-class F-one of nought-point-nine-nine-eight, and R O C-A-U-C essentially one, measured on three hundred thousand held-out rows. The parameters record exactly how it was made — a Balanced Random Forest, one hundred estimators, trained on the published revenue-assurance dataset, through data-science-pipelines on K F P version two. And on the right, it registers revassurance-fraud-b-r-f, version one — the exact version the agent's scoring node will consume. Lineage is not paperwork here; it is the contract between the factory and the agent.",
+   "tab": "Experiments · revassurance-fraud — the run the pipeline logged",
+   "image": "202-fraud-triage/images/rhoai36/training-run.jpg",
+   "caption": "On 300,000 held-out rows: fraud precision 0.996, recall 0.999, ROC-AUC ~1.0. Registered as revassurance-fraud-brf v2.",
+   "say": "The pipeline's register step lands the run in M L flow. On three hundred thousand held-out rows: fraud precision zero point nine nine six, recall zero point nine nine nine, and a near-perfect R O C A U C. And it registered a new version, revassurance-fraud-B R F, version two.",
    "cuts": [
-    {"at": "fraud-class", "image": "202-fraud-triage/images/rhoai/pipeline-mlflow-run-highlight-fraud-class.png"},
-    {"at": "R O C-A-U-C essentially", "image": "202-fraud-triage/images/rhoai/pipeline-mlflow-run-highlight-roc-auc.png"},
-    {"at": "three hundred thousand", "image": "202-fraud-triage/images/rhoai/pipeline-mlflow-run-highlight-test-rows.png"},
-    {"at": "Balanced Random Forest", "image": "202-fraud-triage/images/rhoai/pipeline-mlflow-run-highlight-algorithm.png"},
-    {"at": "one hundred estimators", "image": "202-fraud-triage/images/rhoai/pipeline-mlflow-run-highlight-estimators.png"},
-    {"at": "revenue-assurance dataset", "image": "202-fraud-triage/images/rhoai/pipeline-mlflow-run-highlight-dataset.png"},
-    {"at": "revassurance-fraud-b-r-f", "image": "202-fraud-triage/images/rhoai/pipeline-mlflow-run-highlight-model-name.png"}
+    {
+     "at": "three hundred thousand held-out rows",
+     "image": "202-fraud-triage/images/rhoai36/training-run-hl-rows.jpg"
+    },
+    {
+     "at": "fraud precision",
+     "image": "202-fraud-triage/images/rhoai36/training-run-hl-metrics.jpg"
+    },
+    {
+     "at": "version two",
+     "image": "202-fraud-triage/images/rhoai36/training-run-hl-registered.jpg"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 4,
-   "tab": "Model registry · Version promotion · the governed handoff",
-   "image": "202-fraud-triage/images/rhoai/registry-promotion.png",
-   "caption": "The registered fraud model is promoted through the registry · the explicit, governed step that decides which version the serving layer and the agent are allowed to use.",
-   "say": "Before the agent can use it, the registered model is promoted through the registry — the explicit, governed handoff you see here. This is the control point that decides which version the serving layer, and therefore the agent, is actually allowed to consume. In a fraud system this governance is not optional: you must be able to say precisely which model made which decision, and to roll forward or back deliberately. The registry makes that a first-class, auditable action rather than a file copied into a bucket."
+   "tab": "AI hub · Models · Deployments — served on KServe",
+   "image": "202-fraud-triage/images/rhoai36/model-deployments.jpg",
+   "caption": "fraud-detector serves revassurance-fraud-brf as an MLflow pyfunc on MLServer, Ready, behind an internal endpoint.",
+   "say": "The model is then served on K-Serve as the fraud detector, ready, behind an internal endpoint. This is what the agent calls. It never loads the model itself, so the model can be retrained and replaced without touching the agent.",
+   "cuts": [
+    {
+     "at": "as the fraud detector",
+     "image": "202-fraud-triage/images/rhoai36/model-deployments-hl-fraud.jpg"
+    }
+   ]
   },
   {
    "type": "tab",
    "step": 5,
-   "tab": "Model serving · KServe deployment · the model as a tool",
-   "image": "202-fraud-triage/images/rhoai/model-deployment.png",
-   "caption": "The promoted version is served on KServe. This is pattern 2: the fraud model is a network endpoint the agent calls as a tool · never embedded in the agent pod.",
-   "say": "The promoted version is then served on K-Serve, shown here as a live model deployment. This is the pattern-two lesson made concrete: the fraud model is a network endpoint, a tool the agent calls, never a library baked into the agent pod. The agent's LangGraph state machine has a scoring node that calls this endpoint, gathers billing context for non-trivial scores, and then decides — clear and hold cases complete autonomously, while the escalate path hits a human-approval gate that checkpoints and pauses until a person approves. The model scores; the agent reasons; the human approves. Each of those is a separate, swappable, observable piece of the platform."
+   "tab": "Experiments · revassurance-fraud — every case, audited",
+   "image": "202-fraud-triage/images/rhoai36/mlflow-runs.jpg",
+   "caption": "Next to the training run, each triage case is its own audited run: triage-case-… with decision, outcome and approver.",
+   "say": "And here is the agent at work. Next to the training run, every case the agent triaged is its own audited run. Nothing the agent decides happens off the record.",
+   "cuts": [
+    {
+     "at": "every case the agent triaged",
+     "image": "202-fraud-triage/images/rhoai36/mlflow-runs-hl-cases.jpg"
+    }
+   ]
   },
   {
    "type": "tab",
    "step": 6,
-   "tab": "The agent, live · the approval gate proven both ways",
-   "image": "202-fraud-triage/images/rhoai/triage-case-detail.png",
-   "caption": "A live triage case on Venice: the served model scored it 1.0, policy escalated it, the LangGraph gate checkpointed, and the audit run records decision, outcome, decided-by, approval-required, and the approver's identity · the whole decision reconstructable from platform data.",
-   "say": "And here is the agent itself, [live](/lˈIv/) on the cluster, with the proof that matters most. Each triage case is an audited run in the same experiment that trained the model. This one: the served model scored the case at probability one, the policy rail escalated it, and the Lang-Graph gate did something a prompt never could — it checkpointed the graph mid-case and stopped. We ran it both ways. Without a human approval, both escalations simply parked as awaiting-approval; nothing proceeded. With an approval, the graph resumed and the approver's identity landed in the audit record you see here: decision, outcome, who decided, and who approved — the entire decision reconstructable from platform data alone. The model scores, the agent reasons, and a human approves. That is the whole lesson of two-oh-two, running for real.",
+   "tab": "One case — escalated, approval required",
+   "image": "202-fraud-triage/images/rhoai36/triage-case.jpg",
+   "caption": "fraud_probability 1, decision escalate, decided_by policy-rail, approval_required True, approver revass-oncall, scorer kserve.",
+   "say": "Open one case. The fraud model said probability one. The decision was escalate, made by the policy rail, so approval is required, and the approver is named. The gate was proven both ways on three point six: without an approval token the case stays parked, and with one it resumes. In this run every decision came from the policy rail, so the language-model path was not exercised, and the course says so.",
    "cuts": [
-    {"at": "probability one", "image": "202-fraud-triage/images/rhoai/triage-case-detail-highlight-probability.png"},
-    {"at": "awaiting-approval", "image": "202-fraud-triage/images/rhoai/triage-case-detail-highlight-approval.png"},
-    {"at": "identity landed", "image": "202-fraud-triage/images/rhoai/triage-case-detail-highlight-identity.png"},
-    {"at": "decision, outcome", "image": "202-fraud-triage/images/rhoai/triage-case-detail-highlight-decision.png"},
-    {"at": "who decided", "image": "202-fraud-triage/images/rhoai/triage-case-detail-highlight-who-decided.png"},
-    {"at": "who approved", "image": "202-fraud-triage/images/rhoai/triage-case-detail-highlight-identity.png"}
+    {
+     "at": "probability one",
+     "image": "202-fraud-triage/images/rhoai36/triage-case-hl-prob.jpg"
+    },
+    {
+     "at": "The decision was escalate",
+     "image": "202-fraud-triage/images/rhoai36/triage-case-hl-decision.jpg"
+    },
+    {
+     "at": "the approver is named",
+     "image": "202-fraud-triage/images/rhoai36/triage-case-hl-approver.jpg"
+    }
    ]
   },
   {
    "type": "title",
-   "title": "202, solved: the pipeline is the model's factory, the agent is its consumer",
-   "subtitle": "A repeatable, per-stage-observable pipeline registers a versioned model; the registry governs the handoff; KServe serves it; and a LangGraph agent consumes it as a tool with human approval on the risky path. Classic ML as an agent tool, never the decision itself on high-risk cases. Next: 301 closes the loop · agents that don't just decide, but act, under governance. Replay every step yourself in the self-service interactive lab — a time-snapshotted capture of this same cluster — linked from the course page.",
-   "say": "So that's two-oh-two, solved. A repeatable, per-stage-observable pipeline is the model's factory; it registers a versioned model; the registry governs the handoff; K-Serve serves it; and a LangGraph agent consumes it as a tool, with a human approval gate on the high-risk path. The classic model is an input to reasoning, never the final decision on a case that matters. From here, course three-oh-one raises the stakes again: agents that do not just decide, but act on the network — under governance. Thanks for watching. And you do not have to take this video's word for any of it: the course page links a self-service interactive lab, a time-snapshotted replay of this very cluster, where you run every step and verify every value yourself."
+   "title": "202, solved: the pipeline is the factory, the agent is its consumer",
+   "subtitle": "A repeatable pipeline registers a versioned model, KServe serves it, and a LangGraph agent consumes it as a tool, with a human gate on the risky path and every case audited. Next: 301 closes the loop — agents that act, under governance.",
+   "say": "So that's two-oh-two. A repeatable pipeline registers a versioned model, K-Serve serves it, and an agent consumes it as a tool, with a human gate on the risky path and every case on the record. Next, course three-oh-one closes the loop: agents that do not just decide, but act, under governance. The course page also links a self-service interactive lab, a recorded replay you can step through at your own pace. Thanks for watching."
   }
  ]
 }

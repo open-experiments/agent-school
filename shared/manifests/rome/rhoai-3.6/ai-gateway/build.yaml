@@ -1,0 +1,25 @@
+# Builds Praxis AI with the experimental http_callout filter (not in the
+# published images). Pinned to a reviewed commit. ~15 min on Rome.
+#   oc new-project ai-gateway && oc apply -f build.yaml && oc start-build praxis-ai -n ai-gateway -F
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata: {name: praxis-ai, namespace: ai-gateway}
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata: {name: praxis-ai, namespace: ai-gateway}
+spec:
+  source:
+    git:
+      uri: https://github.com/praxis-proxy/ai.git
+      ref: 3ad08d715c51ae60816df558634872e8765bed39
+  strategy:
+    dockerStrategy:
+      dockerfilePath: Containerfile
+      buildArgs:
+        - {name: PRAXIS_AI_FEATURES, value: "full,http-callout-filter"}
+  output:
+    to: {kind: ImageStreamTag, name: "praxis-ai:http-callout"}
+  resources:
+    requests: {cpu: "4", memory: 8Gi}
+    limits: {cpu: "12", memory: 24Gi}

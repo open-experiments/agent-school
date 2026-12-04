@@ -19,8 +19,8 @@ planned (product harness over the same MCP skills).
 
 ## Walkthrough video
 
-A narrated walkthrough (4:36) — the problem, then the step-by-step agentic
-solution over the live RHOAI portal on our reference cluster called Venice.
+A narrated walkthrough (3:15) — the problem, then the step-by-step agentic
+solution over the live RHOAI portal on our reference cluster Rome, on Red Hat OpenShift AI 3.6.
 Click the poster to play or download:
 
 [![201 · RCA Investigator — narrated walkthrough](./images/walkthrough-poster.png)](./images/201-rca-investigator.mp4)
@@ -47,8 +47,9 @@ path, and the offline laptop mode.
 3. The retrieval MCP tool queries the RAG service backend, a separately
    deployed FAISS vector-store service (pattern 2); the index never lives
    inside the agent pod.
-4. Inference is Tier-2 routed: a small model summarizes retrieved chunks
-   cheaply, the large model writes the causal analysis.
+4. Inference is routed at two levels: an AI gateway keeps short turns on a
+   small CPU model, and in MaaS the agent names its model per phase
+   (Gemma 4 investigates, Qwen3.6 writes the causal analysis).
 5. The agent emits the RCA report to external storage, with citations back
    to the retrieved records, and the session ends clean.
 6. After the run, an LLM judge scores the report's evidence-grounding and
@@ -71,8 +72,8 @@ investigate calls, one large cited write-up:
 ![Traces](./images/rhoai/traces-list.png)
 
 And the write-up trace carries its judge verdict as an assessment. The
-`evidence-grounding` judge runs on the cluster's own Kimi-Linear via
-`hosted_vllm` (`eval/judge_evidence_grounding.py`) — verified both ways:
+`evidence-grounding` judge (`eval/judge_evidence_grounding.py`) ran on the
+cluster's own Kimi-Linear on 3.5, and runs on Qwen3.6 through MaaS on 3.6. On 3.5 it was verified both ways:
 the cited report scores **yes**, a tool-loop trace with no report scores
 **no**. RHOAI 3.5 EA2 findings on the dashboard's server-side judge
 runner are documented in [deploy/](./deploy/):
@@ -90,7 +91,7 @@ courses instead of each one growing its own stack.
 |---------------------|------|
 | Harness | `agent/rca_agent.py` two-phase loop in the pod (investigate → write) |
 | Skill backend (pattern 2) | FAISS RAG service from llm-rca |
-| Inference routing | small model for summaries, large for write-up |
+| Inference routing | AI gateway: short turns on CPU, the rest via MaaS; Gemma 4 investigates, Qwen3.6 writes (`deploy/ocp/rome/job-rca-routed.yaml`) |
 | Ephemeral sessions | report externalized, no state in the loop |
 | Observability | stdout trace + MLflow autolog (tokens, latency, per-call traces) |
 | Evaluation | LLM-as-a-Judge `evidence-grounding` on the platform's own served model (`eval/`) |

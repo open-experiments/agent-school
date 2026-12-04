@@ -20,9 +20,9 @@ Figure-1.
 
 ## Walkthrough video
 
-A narrated walkthrough (8:55) — the problem, then the step-by-step agentic
-solution over the live RHOAI portal and OpenShift console on our reference
-cluster called Venice, including the Kuadrant-governed actuation boundary.
+A narrated walkthrough (2:51) — the problem, then the step-by-step agentic
+solution over the live RHOAI portal on our reference cluster Rome, on Red Hat OpenShift AI 3.6: the loop's runs and traces, the
+planning co-decision, and the governed risk scorer.
 Click the poster to play or download:
 
 [![301 · Closed-Loop NetOps — narrated walkthrough](./images/walkthrough-poster.png)](./images/301-closed-loop-netops.mp4)

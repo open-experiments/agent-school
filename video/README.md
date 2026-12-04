@@ -132,4 +132,4 @@ python3 video/sync-durations.py          # rewrite those durations from the five
 python3 video/sync-durations.py --check  # exit 1 if any of them drifted
 ```
 
-`sync-durations.py` reads all five course MP4s, so every course file has to be present before `--check` or a full sync.
+`sync-durations.py` reads all six course MP4s, so every course file has to be present before `--check` or a full sync.

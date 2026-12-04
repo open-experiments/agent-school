@@ -1,0 +1,96 @@
+# Praxis AI gateway config (Agent School, RHOAI 3.6). Mounted as
+# /etc/praxis/praxis.yaml by gateway.yaml.
+#
+#   agent --> Praxis --(route checker: key valid? simple?)--+--> small CPU model   (cpu)
+#                                                            +--> MaaS --> Qwen | Gemma (maas)
+#                                                            +--> 401              (deny)
+#
+# Every response carries x-aigw-route (cpu | maas | deny); token counts per
+# upstream are on :9901/metrics.
+listeners:
+  - name: gateway
+    address: "0.0.0.0:8080"
+    filter_chains: [main]
+
+admin:
+  metrics_address: "0.0.0.0:9901"     # /healthy /ready /metrics
+
+filter_chains:
+  - name: main
+    filters:
+      - filter: access_log
+      - filter: token_usage_headers
+      - filter: token_count                # per-cluster token metrics
+        provider: openai
+
+      # Ask the route checker. It sees the caller's key and a slim copy of the body.
+      - filter: http_callout
+        target:
+          url: "http://route-checker.ai-gateway.svc.cluster.local:8080/route"
+          allow_private_addresses: true
+          timeout: "8s"
+          forward_headers: [authorization]
+          headers:
+            - {name: Content-Type, value: application/json}
+          body:
+            model: "$.model"
+            messages: "$.messages"
+            tools: "$.tools"
+            max_tokens: "$.max_tokens"
+        request:
+          phase: request_body
+          max_body_bytes: 4194304
+        response:
+          extract:
+            - {json_path: "$.route", result_key: route}
+        on_failure: closed
+        status_on_error: 503
+        conditions:
+          - when: {methods: [POST]}
+        branch_chains:
+          - name: deny
+            on_result: {filter: http_callout, key: route, result: deny}
+            rejoin: terminal
+            chains:
+              - name: reject
+                filters:
+                  - filter: static_response
+                    status: 401
+                    headers: [{name: x-aigw-route, value: deny}]
+                    body: '{"error": "a valid MaaS API key is required"}'
+          - name: cpu
+            on_result: {filter: http_callout, key: route, result: cpu}
+            rejoin: shared-lb
+            chains:
+              - name: cpu-route
+                filters:
+                  - filter: headers
+                    response_set: [{name: x-aigw-route, value: cpu}]
+                  - filter: router
+                    routes: [{path_prefix: "/", cluster: cpu}]
+
+      # Not denied, not simple: MaaS serves the model the agent named.
+      - filter: headers
+        response_set: [{name: x-aigw-route, value: maas}]
+      - filter: router
+        routes: [{path_prefix: "/", cluster: maas}]
+
+      - name: shared-lb
+        filter: load_balancer
+        clusters:
+          - name: maas
+            endpoints: ["maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local:80"]
+            trusted_private_endpoints: ["maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local"]
+            http:
+              authority: "maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local"
+            read_timeout_ms: 600000
+          - name: cpu
+            endpoints: ["small-cpu-kserve-workload-svc.telco-aix.svc.cluster.local:8000"]
+            trusted_private_endpoints: ["small-cpu-kserve-workload-svc.telco-aix.svc.cluster.local"]
+            tls:
+              sni: small-cpu-kserve-workload-svc.telco-aix.svc.cluster.local
+              verify: false       # KServe's self-signed, auto-rotated serving cert
+            read_timeout_ms: 600000
+
+insecure_options:
+  allow_tls_no_verify: true      # the cpu cluster only; see the cluster comment

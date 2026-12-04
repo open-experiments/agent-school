@@ -2,81 +2,134 @@
  "output": "201-rca-investigator/images/201-rca-investigator.mp4",
  "course": {
   "banner": "201 · RCA Investigator — Evidence-Grounded Root-Cause Analysis",
-  "footer": "Agentic AI Stack · captured live on the Venice reference cluster · Red Hat OpenShift AI 3.5 EA"
+  "footer": "Agentic AI Stack · captured live on the Rome reference cluster · Red Hat OpenShift AI 3.6"
  },
  "scenes": [
   {
    "type": "title",
    "title": "The problem: the war-room is the expensive half",
-   "subtitle": "Detecting an anomaly is the easy half. The expensive half is the war-room: hours of senior-engineer time arguing about root cause while MTTR runs and SLA credits accrue. Closing it takes a defensible root-cause explanation grounded in actual evidence — not a plausible-sounding guess.",
-   "say": "Detecting an anomaly is the easy half. The expensive half is the war-room: hours of senior-engineer time arguing about root cause while the mean time to repair keeps running and S L A credits accrue. Closing that war-room takes a defensible root-cause explanation, grounded in the actual evidence — not a plausible-sounding guess. This is course two-oh-one: an investigator agent that gathers correlated evidence, writes a cited root-cause report, and then gets graded on whether its reasoning actually holds."
+   "subtitle": "Detecting an anomaly is the easy half. The expensive half is the war-room: hours of senior-engineer time arguing about root cause while MTTR runs and SLA credits accrue. Closing it takes a root-cause explanation grounded in the actual evidence — not a plausible-sounding guess.",
+   "say": "Detecting an anomaly is the easy half. The expensive half is the war-room: hours of senior engineers arguing about root cause while mean time to repair runs and S L A credits pile up. Closing it takes a root-cause explanation grounded in the actual evidence, not a plausible-sounding guess. This is course two-oh-one."
   },
   {
    "type": "title",
    "title": "Inside the machine: evidence, investigation, judgment",
-   "subtitle": "Build the searchable truth: a real retrieval service, not an in-process shim. Use it: a two-phase agent — bounded investigation, then a report where every claim cites evidence ids. Grade it: a judge writes verdicts back onto the traces.",
-   "say": "Three loops again. First, the evidence backend: a real retrieval service builds its index at startup and serves it over H T T P — a skill the agent consumes, scaled and swapped independently. Second, the investigation: a two-phase agent runs a bounded tool-calling investigation, then writes the report, and every finding must cite evidence IDs. Third, judgment: a judge job pulls the traces and writes pass-or-flag verdicts back onto them, turning reasoning quality into queryable platform data."
+   "subtitle": "Build the searchable truth: a real retrieval service, not an in-process shim. Use it: a two-phase agent — bounded investigation, then a report where every claim cites an evidence id. Grade it: scorers write verdicts back onto the traces.",
+   "say": "Three loops again. First, the evidence: a real retrieval service builds its index over more than four thousand log, metric and alert records. Second, the investigation: a two-phase agent gathers evidence within a fixed budget, then writes a report where every claim cites an evidence id. Third, the judgment: scorers grade each run and write their verdicts back onto the trace."
   },
   {
    "type": "tab",
    "step": 1,
-   "tab": "Solution shape · a two-phase agent over a retrieval service",
+   "tab": "Solution shape — two phases, two levels of model routing",
    "image": "201-rca-investigator/images/architecture.png",
-   "caption": "An ephemeral two-phase agent (investigate → write) over a separately-deployed RAG service. The same vLLM serves the agent and its judge; MLflow receives both the traces and the verdicts.",
-   "say": "Here is the shape of the solution. The agent is an ephemeral job with two phases. In the investigate phase it retrieves correlated logs and metrics; in the write phase it composes the analysis. Crucially, the search index it depends on does not live inside the agent — it is a separately deployed retrieval service, the R A G backend, so re-indexing or swapping retrievers never touches the agent. That is the pattern-two lesson. One more elegant detail: the very same v L L M endpoint that powers the agent's reasoning also powers the judge that grades it afterward, and M L flow receives both the agent's traces and the judge's verdicts. Quality is measured on the same platform, with the same model, no external grading service. Now let's watch it work.",
+   "caption": "Phase 1 investigates with Gemma 4, phase 2 writes with Qwen3.6, both through MaaS. In front of it, the AI gateway serves short turns from a small CPU model.",
+   "say": "Here is the shape. The agent is an ephemeral job with two phases. In the investigate phase it pulls the incident and retrieves evidence from the retrieval service. In the write phase it produces the report. Every model call goes to one address, the AI gateway, and the routing happens at two levels. The gateway judges each request: a short turn, like the first tool call, runs on a small C P U model. Everything else goes on through models as a service, where the agent's own choice holds: Gemma four on the second G P U for the investigation, Kwen three point six for the report.",
    "cuts": [
-    {"at": "the R A G backend", "image": "201-rca-investigator/images/architecture-highlight-rag.png"},
-    {"at": "the very same", "image": "201-rca-investigator/images/architecture-highlight-vllm.png"},
-    {"at": "M L flow", "image": "201-rca-investigator/images/architecture-highlight-mlflow.png"}
+    {
+     "at": "retrieves evidence from the retrieval service",
+     "image": "201-rca-investigator/images/architecture-highlight-rag.png"
+    },
+    {
+     "at": "Every model call goes to one address, the AI gateway",
+     "image": "201-rca-investigator/images/architecture-highlight-maas.png"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 2,
-   "tab": "GenAI · Observability overview · traces, latency, tokens",
-   "image": "201-rca-investigator/images/rhoai/genai-overview.png",
-   "caption": "No bespoke telemetry code: mlflow.openai.autolog() plus the workspace shim turns every LLM call into a trace · 17 traces, 2.32s latency, zero errors, full token accounting.",
-   "say": "The agent needs almost no observability code of its own. One line — m l flow's OpenAI autolog — plus the workspace shim, and every single language-model call becomes a trace. This is the GenAI overview for the investigator on our reference cluster, Venice: four traces from the reference run, an average latency of two point three seconds, a zero-percent error rate, and full token accounting — nearly forty-seven thousand tokens across the run. This is what it means to treat an agent as a first-class, observable workload: you get the operational picture for free.",
+   "tab": "Gen AI studio · AI asset endpoints — two GPU models in MaaS",
+   "image": "201-rca-investigator/images/rhoai36/maas-models.jpg",
+   "caption": "Both GPU models are MaaS assets, Ready: Gemma 4 26B on GPU 2 and Qwen3.6-35B-A3B on GPU 1. The CPU model is not listed: only the AI gateway reaches it.",
+   "say": "And here they are on the platform: two models published through models as a service, both ready. Gemma four for the investigation, and Kwen three point six for the report and the judge. The small C P U model is not listed here on purpose: only the AI gateway can reach it. Every caller, the agent and the judge alike, has its own key and its own plan.",
    "cuts": [
-    {"at": "four traces from", "image": "201-rca-investigator/images/rhoai/genai-overview-highlight-traces.png"},
-    {"at": "average latency of two", "image": "201-rca-investigator/images/rhoai/genai-overview-highlight-latency.png"},
-    {"at": "zero-percent error", "image": "201-rca-investigator/images/rhoai/genai-overview-highlight-error.png"},
-    {"at": "nearly forty-seven thousand", "image": "201-rca-investigator/images/rhoai/genai-overview.png"}
+    {
+     "at": "both ready",
+     "image": "201-rca-investigator/images/rhoai36/maas-models-hl-rows.jpg"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 3,
-   "tab": "GenAI · Traces · the two-phase economics, visible",
-   "image": "201-rca-investigator/images/rhoai/traces-list.png",
-   "caption": "The trace list shows the cost-aware routing directly: many small investigate calls (297, 1144, 2224 tokens) and one large, cited write-up (3760 tokens).",
-   "say": "And the trace list shows the economics of the design directly. Read the token counts down the right side. There are many small investigate calls — two hundred, a thousand, six thousand tokens — as the agent gathers evidence cheaply. And then there is one large call, seventy-one hundred tokens, that produces the finished, cited root-cause analysis. That is cost-aware model routing inside a single agent task: spend little to investigate, spend more only to write the one thing that matters. You are seeing the agent's strategy, not just its output.",
+   "tab": "Experiments · 201-rca-investigator · one trace, two phases",
+   "image": "201-rca-investigator/images/rhoai36/agent-trace.jpg",
+   "caption": "One trace per run: rca_agent → investigate (get_incident, retrieve_evidence) → write_report. The report cites [alert-0]; the scores sit beside it.",
+   "say": "Open one investigation and the design is visible as a tree. One trace per run. Under it, the investigate phase, with the incident lookup and the evidence retrieval as tool calls, and then the write-report phase. The report on the right cites its evidence by id, and the assessments panel shows how the review job scored this run.",
    "cuts": [
-    {"at": "token counts down", "image": "201-rca-investigator/images/rhoai/traces-list-highlight-count.png"},
-    {"at": "two hundred", "image": "201-rca-investigator/images/rhoai/traces-list-highlight-count-200.png"},
-    {"at": "a thousand", "image": "201-rca-investigator/images/rhoai/traces-list-highlight-count-1000.png"},
-    {"at": "six thousand", "image": "201-rca-investigator/images/rhoai/traces-list-highlight-count-6000.png"},
-    {"at": "seventy-one hundred", "image": "201-rca-investigator/images/rhoai/traces-list-highlight-count-7100.png"}
+    {
+     "at": "the investigate phase",
+     "image": "201-rca-investigator/images/rhoai36/agent-trace-hl-investigate.jpg"
+    },
+    {
+     "at": "the write-report phase",
+     "image": "201-rca-investigator/images/rhoai36/agent-trace-hl-write.jpg"
+    },
+    {
+     "at": "cites its evidence by id",
+     "image": "201-rca-investigator/images/rhoai36/agent-trace-hl-report.jpg"
+    },
+    {
+     "at": "the assessments panel",
+     "image": "201-rca-investigator/images/rhoai36/agent-trace-hl-assess.jpg"
+    }
    ]
   },
   {
    "type": "tab",
    "step": 4,
-   "tab": "GenAI · Trace detail · the evidence-grounding judge verdict",
-   "image": "201-rca-investigator/images/rhoai/trace-assessments.png",
-   "caption": "The write-up trace carries its judge verdict as an assessment. The system prompt forces citations; the 'evidence-grounding' judge (on the cluster's own Kimi) scores whether it obeyed.",
-   "say": "Now open that write-up trace, and here is the heart of course two-oh-one. On the left, the system prompt is uncompromising: use only the evidence records provided, and every factual claim must cite a record id in brackets. On the right, in the Assessments panel, is the verdict — the evidence-grounding judge, running on the cluster's own Kimi model, has scored this report. A cited report scores yes; a tool-loop trace with no report scores no. Evidence discipline is not a hope pinned to a prompt; it is measured, on the trace, by the platform. Ungrounded sentences become visible bugs — exactly what a network operations team needs before it trusts a machine's root-cause.",
+   "tab": "GenAI overview · Tool calls — the tools, measured",
+   "image": "201-rca-investigator/images/rhoai36/tool-calls.jpg",
+   "caption": "Across runs: 10 tool calls, 100% success, 20 ms average. retrieve_evidence 6 calls, get_incident 4.",
+   "say": "The tool-calls view adds it up across runs. Ten tool calls, all successful, twenty milliseconds on average. The evidence retrieval was called six times and the incident lookup four. If a tool starts failing or slowing down, you see it here before anyone opens a single trace.",
    "cuts": [
-    {"at": "On the left", "image": "201-rca-investigator/images/rhoai/trace-assessments-highlight-prompt.png"},
-    {"at": "On the right", "image": "201-rca-investigator/images/rhoai/trace-assessments-highlight-evidence-grounding.png"},
-    {"at": "is not a hope", "image": "201-rca-investigator/images/rhoai/trace-assessments.png"}
+    {
+     "at": "Ten tool calls, all successful",
+     "image": "201-rca-investigator/images/rhoai36/tool-calls-hl-kpis.jpg"
+    },
+    {
+     "at": "The evidence retrieval was called six times",
+     "image": "201-rca-investigator/images/rhoai36/tool-calls-hl-tools.jpg"
+    }
+   ]
+  },
+  {
+   "type": "tab",
+   "step": 5,
+   "tab": "GenAI overview · Quality — the scorers",
+   "image": "201-rca-investigator/images/rhoai36/quality.jpg",
+   "caption": "The trace-review job wrote five scorers onto the traces: grounded, latency_budget, tool_errors, used_tools, facts_found.",
+   "say": "And the quality view lists the scorers the review job writes onto every trace: grounded, latency budget, tool errors, used tools, and facts found. Four of them are plain code and never guess. Grounded is a language-model judge, and the course treats it as advisory: it flags runs for a human, it does not overrule the code checks.",
+   "cuts": [
+    {
+     "at": "the scorers the review job writes",
+     "image": "201-rca-investigator/images/rhoai36/quality-hl-scorers.jpg"
+    }
+   ]
+  },
+  {
+   "type": "tab",
+   "step": 6,
+   "tab": "GenAI overview · Usage — traces, latency, errors",
+   "image": "201-rca-investigator/images/rhoai36/genai-usage.jpg",
+   "caption": "22 traces in the last 7 days, zero errors. Latency is high because every run makes several model calls.",
+   "say": "Finally, the operational picture, with no telemetry code of our own: twenty-two traces this week and zero errors. The latency is long, because each investigation makes several model calls. Spreading them over a C P U model and two G P Us is what the AI gateway and the second model are for.",
+   "cuts": [
+    {
+     "at": "twenty-two traces this week",
+     "image": "201-rca-investigator/images/rhoai36/genai-usage-hl-traces.jpg"
+    },
+    {
+     "at": "zero errors",
+     "image": "201-rca-investigator/images/rhoai36/genai-usage-hl-errors.jpg"
+    }
    ]
   },
   {
    "type": "title",
-   "title": "201, solved: the agent investigates, and proves it",
-   "subtitle": "RAG as a skill backend, cost-aware routing inside one task, and evidence-grounding measured as platform data · the judge verdict lives on the very trace it scores, produced by the same model the agent uses. Next: 202 moves from investigation to a full train-and-serve classic-ML pipeline for fraud triage. Replay every step yourself in the self-service interactive lab — a time-snapshotted capture of this same cluster — linked from the course page.",
-   "say": "So that's two-oh-one, solved. The agent investigates an incident using retrieval as a proper skill backend, routes its spending intelligently within a single task, and — most importantly — proves its work, with an evidence-grounding judge whose verdict lives on the very trace it scores, produced by the same model the agent itself uses. No external grader, no unverified claims. From here, course two-oh-two moves from investigation to production: a full train-and-serve classic machine-learning pipeline for fraud triage. Thanks for watching. And you do not have to take this video's word for any of it: the course page links a self-service interactive lab, a time-snapshotted replay of this very cluster, where you run every step and verify every value yourself."
+   "title": "201, solved: the agent investigates, and the platform grades it",
+   "subtitle": "Retrieval as a skill backend, two levels of model routing (the AI gateway, then MaaS), and evidence-grounding measured as platform data: one trace per run, five scores per trace. Next: 202 moves from investigation to a classic-ML pipeline and a human-approval gate.",
+   "say": "So that's two-oh-one. The agent investigates with retrieval as its evidence backend, names a model per phase while the AI gateway keeps short turns on C P U, and every run lands as one trace with five scores attached. Next, course two-oh-two moves from investigation to a full train-and-serve pipeline, and a human approval gate. The course page also links a self-service interactive lab, a recorded replay you can step through at your own pace. Thanks for watching."
   }
  ]
 }

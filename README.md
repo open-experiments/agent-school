@@ -23,17 +23,18 @@ That replays a scripted agent episode over the real 5G core dataset, printing ev
 
 | Course | Example | Status | Source experiment | Teaching harness (code) | What it teaches |
 |--------|---------|--------|-------------------|-------------------------|-----------------|
-| [101](./101-noc-assistant/) | NOC Assistant | **working, QA-passed** | 5gprod, telco-sme | custom loop (OpenAI-compatible) | Agent loop, MCP tools, vLLM serving, tracing |
-| [201](./201-rca-investigator/) | RCA Investigator | **working, QA-passed** | llm-rca | custom two-phase loop (OpenAI-compatible) | RAG as a skill backend, small-vs-large model routing, evidence-grounding judge |
-| [202](./202-fraud-triage/) | Fraud Triage | **working, live on Rome + Venice** | revenueassurance | LangGraph | Train-serve pipeline, classic ML model as a governed tool, human-approval gate |
-| [301](./301-closed-loop-netops/) | Closed-Loop NetOps | **working, live-proven on Rome + Venice** | autonet, agentic | LangGraph + A2A | Multi-agent closed loop, governed actuation (Kuadrant), quant + qual co-decision on the plan |
-| [302](./302-energy-optimizer/) | Energy Optimizer | **working, live on Rome + Venice** | airan-energy, sustainability | OGX (Llama Stack) | Simulate-before-act, quant + qual co-decision, LLM-as-a-judge measured |
+| [101](./101-noc-assistant/) | NOC Assistant | **working, QA-passed** | 5gprod, telco-sme | custom loop (OpenAI-compatible), plus a no-code Gen AI studio track | Agent loop, MCP tools through one MCP gateway, model access through MaaS, tracing |
+| [102](./102-noc-assistant-sandboxed/) | NOC Assistant, Sandboxed | **working, evidence captured** | 5gprod (101's tools) | OpenClaw (product harness) in an OpenShell sandbox | Files, network and syscalls limited by policy; the agent never holds its API key; stdio MCP inside a sandbox |
+| [201](./201-rca-investigator/) | RCA Investigator | **working, QA-passed** | llm-rca | custom two-phase loop (OpenAI-compatible) | RAG as a skill backend, small-vs-large model routing behind one MaaS URL, traces scored by a review job |
+| [202](./202-fraud-triage/) | Fraud Triage | **working, live on Rome** | revenueassurance | LangGraph | Train-serve pipeline, classic ML model as a governed tool, human-approval gate |
+| [301](./301-closed-loop-netops/) | Closed-Loop NetOps | **working, live-proven on Rome** | autonet, agentic | LangGraph + A2A (also runs on Red Hat's A2A agent template) | Multi-agent closed loop, governed actuation (Kuadrant), quant + qual co-decision on the plan |
+| [302](./302-energy-optimizer/) | Energy Optimizer | **working, live on Rome** | airan-energy, sustainability | Llama Stack | Simulate-before-act, quant + qual co-decision, LLM-as-a-judge measured |
 
-All five courses run live on the two reference clusters, **Rome** (SNO) and **Venice**; the site's interactive labs replay time-snapshotted Venice captures ([shared/tapes/](./shared/tapes/)).
+All six courses run live on our reference cluster **Rome** (single-node OpenShift) on **Red Hat OpenShift AI 3.6**, and the walkthrough videos were captured there. The five courses before 3.6 were also proven on a second cluster, **Venice**, on RHOAI 3.5; the site's interactive labs replay those time-snapshotted Venice captures ([shared/tapes/](./shared/tapes/)).
 
 Courses are graded: 1xx runs in minutes on a laptop against any OpenAI-compatible endpoint; 2xx adds skill backends, routing, and a train-serve pipeline; 3xx closes the loop on a cluster, where agents act under governance and a calibrated model co-decides with a GenAI judge.
 
-Table-1 of the article distinguishes two kinds of harness, and the curriculum covers both. Teaching harnesses (the custom loops, LangGraph, and OGX) are libraries: you write the agent and the loop is visible, which is what every course above ships. A product harness is an always-on system you configure instead of code; 101 additionally ships an [OpenClaw track](./101-noc-assistant/harness-tracks/openclaw.md) that runs the same MCP skills under such a harness, with no agent code written. Every example's skills are MCP servers precisely so both kinds can drive identical tools; that is the harness-agnosticism of the blueprint, made testable.
+Table-1 of the article distinguishes two kinds of harness, and the curriculum covers both. Teaching harnesses (the custom loops, LangGraph, and Llama Stack) are libraries: you write the agent and the loop is visible, which is what every course above ships. A product harness is an always-on system you configure instead of code; 101 additionally ships an [OpenClaw track](./101-noc-assistant/harness-tracks/openclaw.md) that runs the same MCP skills under such a harness, with no agent code written, and 102 runs that harness inside a sandbox. Every example's skills are MCP servers precisely so both kinds can drive identical tools; that is the harness-agnosticism of the blueprint, made testable.
 
 ## Conventions
 
@@ -44,7 +45,7 @@ These rules hold across every example, and they come straight from the blueprint
 3. **One agent, one process, one identity.** Examples are written so each agent can later run as one sandboxed pod with its own ServiceAccount or SPIFFE identity.
 4. **Sessions are ephemeral.** Workflow state lives in files or stores outside the loop; any session can be restarted with a clean context (see our 12-Factor Agent article).
 5. **Everything is traceable.** Agent loops print structured traces, and hook into MLflow/OpenTelemetry when configured.
-6. **Claims carry evidence.** QA-passed courses (101, 201) ship a full `QA/` pack: deterministic offline runs, tool smoke tests, and live runs with wire-level request/response captures (auth redacted). The newer courses ship offline-runnable code and are being brought to the same bar. If a course says QA-passed, the logs are in the repo.
+6. **Claims carry evidence.** QA-passed courses (101, 201) ship a full `QA/` pack: deterministic offline runs, tool smoke tests, and live runs with wire-level request/response captures (auth redacted). 102's `QA/` pack holds the captured denials and the agent run inside the sandbox. The newer courses ship offline-runnable code and are being brought to the same bar. If a course says QA-passed, the logs are in the repo.
 
 ## Prerequisites
 
@@ -68,24 +69,28 @@ agent-school/
 │   ├── deploy/               #   Containerfile + OpenShift manifests (Job/CronJob)
 │   ├── QA/                   #   evidence pack: logs + wire traces
 │   └── images/               #   architecture drawing + walkthrough video
+├── 102-noc-assistant-sandboxed/ # working, evidence captured: 101's assistant inside an OpenShell sandbox
+│   ├── openshell/            #   sandbox image + policy.yaml (files, network, syscalls)
+│   ├── deploy/ocp/openshell/ #   operator, gateway, image, labs, agent run, stdio MCP (in order)
+│   └── QA/  images/          #   captured denials and the agent run
 ├── 201-rca-investigator/     # working, QA-passed: two-phase RCA agent + RAG service backend
 │   ├── agent/  tools/        #   as above
 │   ├── backend/              #   pattern-2 skill backend (FastAPI RAG service)
 │   ├── eval/                 #   evidence-grounding judge (LLM-as-a-judge)
 │   ├── deploy/  QA/  images/ #   as above (Deployment + Service for the backend)
 │   └── reports/              #   cited RCA artifacts from QA runs
-├── 202-fraud-triage/         # working, live on Rome + Venice: pipeline + serving + triage agent
+├── 202-fraud-triage/         # working, live on Rome: pipeline + serving + triage agent
 │   ├── agent/                #   LangGraph triage: score → context → decide → gate → audit
 │   ├── pipeline/             #   DS Pipelines: train → register → promote
 │   ├── serving/              #   KServe deployment (model as a tool)
 │   └── deploy/  QA/  images/ #   as above
-├── 301-closed-loop-netops/   # live-proven on Rome + Venice: loop + governed actuation + co-decision
+├── 301-closed-loop-netops/   # live-proven on Rome: loop + governed actuation + co-decision
 │   ├── agents/               #   diagnose / plan / execute / validate + judge (over A2A)
 │   ├── training/             #   remediation-risk scorer (the quant signal)
 │   ├── serving/              #   KServe scorer + Kuadrant gateway policies
 │   └── deploy/  QA/  images/ #   as above
-├── 302-energy-optimizer/     # live on Rome + Venice: quant + qual co-decision, judge measured
-│   ├── agent/  sim/          #   OGX optimizer + simulate-before-act
+├── 302-energy-optimizer/     # live on Rome: quant + qual co-decision, judge measured
+│   ├── agent/  sim/          #   Llama Stack optimizer + simulate-before-act
 │   ├── training/  serving/   #   sustainability scorer on KServe, governed /score
 │   ├── eval/                 #   the judge, scored (datasets + LLM-as-a-judge)
 │   └── deploy/  QA/  images/ #   as above
@@ -96,7 +101,7 @@ agent-school/
 
 **New cluster on OpenShift AI 3.6?** Start with [docs/RHOAI-3.6-Quickstart.md](./docs/RHOAI-3.6-Quickstart.md): platform pack, one model on one GPU, a `verify.sh` health check, then course 101 as a Job and in Gen AI studio.
 
-All five courses ship `deploy/` folders: UBI9 Containerfiles, ImageStream + BuildConfig for in-cluster builds, and restricted-PSS manifests with the right workload shapes (agents as Jobs/CronJobs, backends and scorers as Deployment/KServe + Service, and Kuadrant gateway policies for the governed courses). One `llm-credentials` Secret serves all courses ([shared/manifests/ocp/secret-llm.example.yaml](./shared/manifests/ocp/secret-llm.example.yaml)). Start at [101-noc-assistant/deploy/](./101-noc-assistant/deploy/).
+All six courses ship `deploy/` folders: UBI9 Containerfiles, ImageStream + BuildConfig for in-cluster builds, and restricted-PSS manifests with the right workload shapes (agents as Jobs/CronJobs, backends and scorers as Deployment/KServe + Service, and Kuadrant gateway policies for the governed courses). One `llm-credentials` Secret serves all courses ([shared/manifests/ocp/secret-llm.example.yaml](./shared/manifests/ocp/secret-llm.example.yaml)). Start at [101-noc-assistant/deploy/](./101-noc-assistant/deploy/).
 
 ## License
 

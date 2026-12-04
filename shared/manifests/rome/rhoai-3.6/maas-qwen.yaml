@@ -1,5 +1,7 @@
 # Publish the models through Models-as-a-Service on RHOAI 3.6:
-# Qwen (GPU, vllm-qwen36.yaml) and the small CPU model (vllm-small-cpu.yaml).
+# Qwen (GPU 1, vllm-qwen36.yaml) and Gemma 4 (GPU 2, vllm-gemma4.yaml).
+# The small CPU model is not in MaaS: only the AI gateway reaches it
+# (ai-gateway/), for the short turns it decides to keep off the GPUs.
 # Prereqs: gateways.yaml (maas-default-gateway Programmed), authorino-tls.yaml,
 # networkpolicies.yaml, and the LLMInferenceService routed to
 # maas-default-gateway (vllm-qwen36.yaml).
@@ -20,12 +22,12 @@ spec:
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSModelRef
 metadata:
-  name: small-cpu
+  name: gemma4-26b-a4b-it-fp8
   namespace: telco-aix
 spec:
   modelRef:
     kind: LLMInferenceService
-    name: small-cpu
+    name: gemma4-26b-a4b-it-fp8
 ---
 apiVersion: maas.opendatahub.io/v1alpha1
 kind: MaaSAuthPolicy
@@ -35,7 +37,7 @@ metadata:
 spec:
   modelRefs:
     - {name: redhataiqwen36-35b-a3b-fp8, namespace: telco-aix}
-    - {name: small-cpu, namespace: telco-aix}
+    - {name: gemma4-26b-a4b-it-fp8, namespace: telco-aix}
   subjects:
     groups:
       - name: system:authenticated
@@ -54,7 +56,7 @@ spec:
       namespace: telco-aix
       tokenRateLimits:
         - {limit: 500000, window: 1m}
-    - name: small-cpu
+    - name: gemma4-26b-a4b-it-fp8
       namespace: telco-aix
       tokenRateLimits:
         - {limit: 500000, window: 1m}

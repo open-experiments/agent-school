@@ -1,11 +1,19 @@
-# 201 with model routing through the gateway (RHOAI 3.6, Rome).
-# Same RCA Job as ../job-rca.yaml, but the two phases use two models behind
-# ONE MaaS URL: the small CPU model for the tool-calling investigation and
-# Qwen on the GPU for the report. Same API key, same plan; the gateway picks
-# the backend from the "model" field and meters each model separately.
+# 201 with model routing through the AI gateway (RHOAI 3.6, Rome).
+# Same RCA Job as ../job-rca.yaml, but every model call goes to ONE URL, the
+# AI gateway (Praxis AI), and routing happens at two levels:
 #
-# Prereqs: shared/manifests/rome/rhoai-3.6/vllm-small-cpu.yaml, maas-qwen.yaml,
-# maas-plans.yaml, maas-keys.yaml.
+#   1. the gateway judges each request: short turns (the first tool calls)
+#      run on the small CPU model; long ones go on to MaaS;
+#   2. in MaaS the agent's own choice holds: Gemma 4 for the tool loop,
+#      Qwen 3.6 for the report. Same API key, same plan, metered per model.
+#
+# A response's "model" field says who answered ("small-cpu" when the gateway
+# downgraded it); the route checker logs every decision with its reason:
+#   oc -n ai-gateway logs deploy/route-checker
+#
+# Prereqs: shared/manifests/rome/rhoai-3.6/ai-gateway/ (gateway), plus
+# vllm-small-cpu.yaml, vllm-gemma4.yaml, maas-qwen.yaml, maas-plans.yaml,
+# maas-keys.yaml.
 #
 #   oc create -f deploy/ocp/rome/job-rca-routed.yaml
 apiVersion: batch/v1
@@ -38,12 +46,14 @@ spec:
           command: ["python", "agent/rca_agent.py"]
           args: ["Produce an RCA for the most severe current incident in the 5G core."]
           env:
-            # One gateway URL for both models; the gateway routes on the
-            # "model" field. Small CPU model gathers evidence with tools,
-            # the large GPU model writes the report.
-            - {name: LLM_BASE_URL, value: "http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/v1"}
-            - {name: LLM_MODEL_SMALL, value: publishers/telco-aix/models/small-cpu}
+            # One URL for every call: the AI gateway. The agent still names
+            # its models (Gemma for the tool loop, Qwen for the report); the
+            # gateway may serve a short turn from the CPU model instead.
+            - {name: LLM_BASE_URL, value: "http://praxis.ai-gateway.svc.cluster.local:8080/v1"}
+            - {name: LLM_MODEL_SMALL, value: publishers/telco-aix/models/gemma4-26b-a4b-it-fp8}
             - {name: LLM_MODEL_LARGE, value: publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8}
+            # Wire log to stdout, so the Job log shows who answered each call.
+            - {name: LLM_WIRE_LOG, value: /dev/stdout}
             - name: RAG_URL
               value: "http://rca-rag:8201"
             - name: REPORT_DIR

@@ -20,6 +20,16 @@ flowchart LR
   DASH[RHOAI dashboard<br/>Agents - Deployments] -. lists .-> SB
 ```
 
+## Walkthrough video
+
+A narrated walkthrough (2:52) — the problem, the sandbox design, and the
+captured results, on our reference cluster Rome, on Red Hat OpenShift AI 3.6.
+Click the poster to play or download:
+
+[![102 · NOC Assistant, Sandboxed — narrated walkthrough](./images/walkthrough-poster.png)](./images/102-noc-assistant-sandboxed.mp4)
+
+![102 architecture](./images/architecture.png)
+
 The same NOC assistant as [101](../101-noc-assistant/), with the same skills,
 answering the same question — inside a sandbox that decides what it may touch.
 101 proves an agent can do the work. 102 proves the blast radius when it
@@ -105,14 +115,8 @@ Details in `QA/README.md`, Lab 5.
 
 ## Why this status line exists
 
-Convention 6 of this repository says claims carry evidence, and the tape
-format's first design rule says everything a student sees was captured, never
-generated. A course whose entire subject is *demonstrated* constraint would
-fail its own premise if it shipped as documentation of a run nobody made.
-
-What is blocking, honestly: on the Venice reference cluster both GPUs are
-currently held by an unrelated benchmark, which leaves the shared
-`kimi-linear-48b-a3b` endpoint `READY=False`, so a live agent run has no model
-to reason with. The labs are written; the capture is scheduled. When it lands,
-this section is replaced by a test matrix like [101's](../101-noc-assistant/QA/README.md),
-the roadmap's row 3 moves off *Skipped*, and the course joins the site.
+Convention 6 of this repository says claims carry evidence. A course whose
+entire subject is *demonstrated* constraint would fail its own premise if it
+shipped as documentation of a run nobody made. The run was made on Rome on
+2026-12-02 and 2026-12-03; every result is in [QA/](./QA/README.md), and the
+roadmap's row 3 moved off *Skipped* on that evidence.

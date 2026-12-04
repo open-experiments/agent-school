@@ -10,12 +10,17 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
 
   // F1: card durations
   const lens = await page.$$eval('#cardgrid .card .len', els => els.map(e => e.textContent.trim()));
-  const expect = { '101': '▶ 6:29', '201': '▶ 4:36', '202': '▶ 5:52', '301': '▶ 8:55', '302': '▶ 7:09' };
+  const expect = { '101': '▶ 5:24', '102': '▶ 2:52', '201': '▶ 3:15', '202': '▶ 3:03', '301': '▶ 2:51', '302': '▶ 2:48' };
   const ids = await page.$$eval('#cardgrid .card .badge', els => els.map(e => e.textContent.trim().split(' ')[0]));
   ids.forEach((id, i) => check(`F1 duration ${id}`, lens[i] === expect[id], `got "${lens[i]}"`));
+  check('six course cards', ids.join(',') === '101,102,201,202,301,302', ids.join(','));
+  const tiles = await page.$$eval('#newgrid .ntile', els => els.length);
+  check('RHOAI 3.6 section has six tiles', tiles === 6, `count=${tiles}`);
+  const kicker = await page.$eval('.hero .kicker', e => e.textContent);
+  check('hero names RHOAI 3.6', kicker.includes('OpenShift AI 3.6'), kicker);
 
   // Open 301 detail
-  await page.click('#cardgrid .card:nth-child(4)');
+  await page.click('#cardgrid .card:nth-child(5)');
   await page.waitForTimeout(900);
 
   // F7: flagship badge on detail
@@ -28,7 +33,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
 
   // walkthrough button duration matches F1
   const walk = await page.$eval('#detailbody a:has-text("Open walkthrough")', e => e.textContent.trim());
-  check('F1 walkthrough button 301', walk.includes('8:55'), walk);
+  check('F1 walkthrough button 301', walk.includes('2:51'), walk);
 
   // F9: page scrolled to detail (not top)
   const scrollY = await page.evaluate(() => window.scrollY);
@@ -50,6 +55,10 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
     check(`regression ${id} lab link`, lab.endsWith(`portal/index.html?tape=${id}-venice`), lab);
     await page.evaluate(() => window.closeCourse());
   }
+  await page.evaluate(() => { window.openCourse('102'); });
+  const l102 = await page.$$eval('#detailbody .detail-links a', els => els.map(e => e.getAttribute('href') || ''));
+  check('102 detail has 3 links, manual is README', l102.length === 3 && l102[2].endsWith('102-noc-assistant-sandboxed/README.md'), l102.join(' ~ '));
+  await page.evaluate(() => window.closeCourse());
   await page.evaluate(() => window.show('pubs'));
   const pubs = await page.$$eval('#publist .pub', els => els.length);
   check('regression publications render', pubs === 8, `count=${pubs}`);
@@ -82,7 +91,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
   });
   check('R5 deck PDF, PPTX and 9 slide images served', assets.every(a => a.endsWith(':200')), assets.filter(a => !a.endsWith(':200')).join(' ') || `${assets.length} ok`);
   const later = await page.$$eval('#later li', els => els.length);
-  check('R6 unscheduled candidates listed', later === 6, `count=${later}`);
+  check('R6 unscheduled candidates listed', later === 5, `count=${later}`);
   const strip = await page.evaluate(() => { window.show('courses'); return document.getElementById('nextitems').textContent.includes('401') && document.getElementById('courselist').style.display !== 'none'; });
   check('R6 courses view restored with next-strip', strip);
 

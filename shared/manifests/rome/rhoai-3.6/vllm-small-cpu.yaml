@@ -1,8 +1,8 @@
 # A second, small model on CPU only (no GPU): IBM Granite 4.0 H Tiny from
 # the Red Hat AI catalog. It is called "small-cpu" so the plans and agents
-# do not change when you swap the model behind it. It gives the gateway two models to
-# broker, so agents can send routine steps to the cheap one (course 201:
-# LLM_MODEL_SMALL) and keep the large model for the hard step.
+# do not change when you swap the model behind it. It is not published in
+# MaaS: the AI gateway (ai-gateway/) sends it the short turns it judges
+# simple, and everything else goes through MaaS to the GPU models.
 #
 #   IMG=$(oc -n redhat-ods-applications get llminferenceserviceconfig -o name | grep 'llm-template-cpu$' | tail -1 \
 #         | xargs oc -n redhat-ods-applications get -o jsonpath='{.spec.template.containers[0].image}')
@@ -14,6 +14,12 @@
 #
 # The LLMInferenceServiceConfig is the CPU runtime (image copied from the
 # platform template *-kserve-config-llm-template-cpu, as above).
+# The extra --served-model-name entries let the AI gateway (ai-gateway/)
+# send a simple request here unchanged, whichever big model the agent
+# named; the answer's x-aigw-route: cpu header shows it was downgraded.
+# (vLLM keeps only the last --served-model-name, so the list repeats
+# the two names KServe sets.)
+#
 # On Rome: ready about 8 minutes after apply, 16 GiB RAM in use, about
 # 6 tokens a second on 16 cores.
 apiVersion: serving.kserve.io/v1alpha2
@@ -55,7 +61,6 @@ spec:
     gateway:
       refs:
         - {name: openshift-ai-inference, namespace: openshift-ingress}
-        - {name: maas-default-gateway, namespace: openshift-ingress}
   template:
     containers:
       - name: main
@@ -64,6 +69,9 @@ spec:
             value: >-
               --max-model-len=16384
               --enable-auto-tool-choice --tool-call-parser=hermes
+              --served-model-name small-cpu publishers/telco-aix/models/small-cpu
+              redhataiqwen36-35b-a3b-fp8 publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8
+              gemma4-26b-a4b-it-fp8 publishers/telco-aix/models/gemma4-26b-a4b-it-fp8
           - {name: OMP_NUM_THREADS, value: "16"}
           - {name: VLLM_CPU_KVCACHE_SPACE, value: "8"}
         resources:

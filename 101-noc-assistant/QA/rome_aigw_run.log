@@ -1,0 +1,38 @@
+# 101 through the AI gateway (Praxis AI) on Rome, RHOAI 3.6 -- 2026-12-04
+# Job noc-ask-dnh5z (deploy/ocp/job-ask.yaml + the Rome overlay's llm-endpoint
+# ConfigMap: LLM_BASE_URL = the gateway, LLM_MODEL = Qwen's full MaaS id).
+# Status Succeeded, 18 s, 5 model calls, final answer on turn 5.
+#
+# Pre-push validation: the cluster image builds from GitHub main, so this run
+# applied the agent change in this commit (tool-call arguments stored as
+# decoded, agent/noc_agent.py run_live) inside the container first.
+#
+# Agent trace:
+[trace] 17:46:56 mlflow       autolog enabled (workspace agent-school)
+[trace] 17:47:02 tool-call    get_active_alerts({"component": "all"})
+[trace] 17:47:03 tool-call    search_runbooks({"query": "REGISTRATION_STORM", "top_k": 2})
+[trace] 17:47:04 tool-call    search_runbooks({"query": "RESOURCE_EXHAUSTION", "top_k": 2})
+[trace] 17:47:04 tool-call    search_runbooks({"query": "SESSION_MANAGEMENT_FAILURE", "top_k": 2})
+[trace] 17:47:14 answer       turn 5
+#
+# Route checker log (oc -n ai-gateway logs deploy/route-checker), same run:
+{"route": "cpu", "reason": "simple: tool turn (4 tools), 2 messages, 320 chars", "model": "publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8"}
+{"route": "maas", "reason": "prompt 2473 chars > 2000", "model": "publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8"}
+{"route": "maas", "reason": "6 messages > 4", "model": "publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8"}
+{"route": "maas", "reason": "8 messages > 4", "model": "publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8"}
+{"route": "maas", "reason": "10 messages > 4", "model": "publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8"}
+#
+# Answer (head):
+## Findings
+The 5G core is experiencing **three distinct but related incidents** based on the active alert feed:
+1.  **Registration Storms (CRITICAL)**
+2.  **Resource Exhaustion (MAJOR)**
+#
+# Two problems found on the way, both fixed in this commit:
+#  - with the Secret's short model name, the MaaS turn got 404: MaaS's shared
+#    /v1 path wants publishers/telco-aix/models/<name> (the Rome overlay now
+#    sets it);
+#  - LLM_WIRE_LOG crashed the current image: openai 3.x depends on httpx2,
+#    not httpx, so `import httpx` in _make_client failed (this run left the
+#    wire log off). _make_client now imports httpx2 when present, else httpx;
+#    checked locally against openai 3.63 and 1.109.

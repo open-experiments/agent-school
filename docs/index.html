@@ -4,19 +4,19 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Agent School · Applied Agentic AI for Telco</title>
-<meta name="description" content="Open-source, governed agentic AI examples for telco, built to run cloud-native on Kubernetes. Five courses, each a proven Telco-AIX experiment rebuilt as a governed agent workload."/>
+<meta name="description" content="Open-source, governed agentic AI examples for telco, built to run cloud-native on Kubernetes. Six courses on Red Hat OpenShift AI 3.6, each a proven Telco-AIX experiment rebuilt as a governed agent workload."/>
 <link rel="icon" type="image/png" href="favicon.png"/>
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Agent School"/>
 <meta property="og:title" content="Agent School · Applied Agentic AI for Telco"/>
-<meta property="og:description" content="Five hands-on courses. Each takes a proven Telco-AIX experiment and rebuilds it as a governed, cloud-native agent workload — with narrated walkthroughs and self-service interactive labs."/>
+<meta property="og:description" content="Six hands-on courses on Red Hat OpenShift AI 3.6. Each takes a proven Telco-AIX experiment and rebuilds it as a governed, cloud-native agent workload — with narrated walkthroughs and self-service interactive labs."/>
 <meta property="og:url" content="https://open-experiments.github.io/agent-school/"/>
 <meta property="og:image" content="https://open-experiments.github.io/agent-school/og-card.png"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:title" content="Agent School · Applied Agentic AI for Telco"/>
-<meta name="twitter:description" content="Five hands-on courses. Each takes a proven Telco-AIX experiment and rebuilds it as a governed, cloud-native agent workload — with narrated walkthroughs and self-service interactive labs."/>
+<meta name="twitter:description" content="Six hands-on courses on Red Hat OpenShift AI 3.6. Each takes a proven Telco-AIX experiment and rebuilds it as a governed, cloud-native agent workload — with narrated walkthroughs and self-service interactive labs."/>
 <meta name="twitter:image" content="https://open-experiments.github.io/agent-school/og-card.png"/>
 <style>
   :root{
@@ -70,7 +70,7 @@
   .metric span{color:var(--muted);font-size:14px}
 
   section.pad{padding:52px 0}
-  #coursedetail{scroll-margin-top:86px}
+  #coursedetail,#rhoai36{scroll-margin-top:86px}
   .view{display:none;scroll-margin-top:80px}
   .view.active{display:block}
   .sec-head{margin:0 0 6px;font-size:13px;font-family:var(--mono);letter-spacing:.08em;
@@ -114,6 +114,18 @@
   .arch{margin-top:26px}
   .arch img{width:100%;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
   .arch figcaption{color:var(--muted);font-size:14px;margin-top:8px;text-align:center}
+
+  .plat{margin:0 0 26px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .plat svg{width:100%;height:auto;display:block}
+  .plat .pt{font:700 17px var(--sans);fill:#222}
+  .plat .ps{font:13px var(--sans);fill:#555}
+  .plat .pl{font:700 13px var(--mono);fill:#c0392b}
+  .ngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+  .ntile{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow);display:flex;flex-direction:column}
+  .ntile h3{margin:0 0 6px;font-size:17px;letter-spacing:-.01em}
+  .ntile p{margin:0 0 12px;color:var(--muted);font-size:14.5px;flex:1}
+  .ntile .who{font-family:var(--mono);font-size:12px;color:var(--chip);font-weight:700;margin-bottom:8px}
+  .ntile a{font-weight:700;font-size:14px}
 
   /* publications */
   .pub{display:flex;gap:20px;padding:22px;border:1px solid var(--line);border-radius:var(--radius);
@@ -194,24 +206,72 @@
 <main id="courses" class="view active">
   <div class="hero">
     <div class="wrap">
-      <p class="kicker">For the Enterprise · Open Source</p>
+      <p class="kicker">For the Enterprise · Open Source · Red Hat OpenShift AI 3.6</p>
       <h1>The hands-on way into<br/>enterprise agentic AI.</h1>
-      <p class="lede">Five hands-on courses. Each takes a real Telco-AIX experiment and rebuilds it as a
+      <p class="lede">Six hands-on courses. Each takes a real Telco-AIX experiment and rebuilds it as a
         governed, cloud-native agent workload, following the blueprint from our article <a href="https://developers.redhat.com/articles/2026/07/20/architect-open-blueprint-cloud-native-ai-agents" target="_blank" rel="noopener"><em>Architect an open blueprint for cloud-native AI agents</em></a>:
         the model is a stateless inference service, the harness owns the loop, and the runtime governs
-        what the agent may touch. Every course is developed and tested on a real enterprise AI platform, captured with narrated walkthroughs, and snapshotted into a self-service interactive lab.</p>
+        what the agent may touch. Every course runs on Red Hat OpenShift AI 3.6 on our reference cluster, with narrated walkthroughs captured there and self-service interactive labs.</p>
       <div class="cta">
         <a class="btn primary" href="#courselist" onclick="show('courses')">Explore courses ↓</a>
-        <a class="btn ghost" href="https://github.com/open-experiments/agent-school" target="_blank" rel="noopener">View on GitHub</a>
+        <a class="btn ghost" href="#rhoai36">What RHOAI 3.6 adds</a>
+        <a class="btn ghost" href="https://github.com/open-experiments/agent-school/blob/main/docs/RHOAI-3.6-Quickstart.md" target="_blank" rel="noopener">Quickstart on 3.6 ↗</a>
       </div>
       <div class="metrics">
-        <div class="metric"><b>5</b><span>Courses</span></div>
-        <div class="metric"><b>5</b><span>Narrated walkthroughs</span></div>
+        <div class="metric"><b>6</b><span>Courses</span></div>
+        <div class="metric"><b>6</b><span>Narrated walkthroughs</span></div>
+        <div class="metric"><b>3.6</b><span>Red Hat OpenShift AI</span></div>
         <div class="metric"><b>Cloud-native</b><span>safe, dynamic scale, best price/performance</span></div>
         <div class="metric"><b>MIT</b><span>Open source</span></div>
       </div>
     </div>
   </div>
+
+  <section class="pad" id="rhoai36" style="border-bottom:1px solid var(--line);background:var(--bg-alt)">
+    <div class="wrap">
+      <p class="sec-head">New on Red Hat OpenShift AI 3.6</p>
+      <h2 class="big">The platform now does the agent plumbing</h2>
+      <p class="sub">Every course was re-run on 3.6. The agents got smaller, because keys, tools, sandboxes and
+        traces moved into the platform. Each tile links to the files that prove it.</p>
+      <figure class="plat">
+        <svg viewBox="0 0 1040 330" role="img" aria-label="How an agent uses RHOAI 3.6: model access through MaaS, tools through the MCP gateway, runs in a sandbox, traced to MLflow">
+          <defs><marker id="pa" markerWidth="10" markerHeight="8" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#c0392b"/></marker></defs>
+          <rect x="20" y="105" width="240" height="120" rx="12" fill="#fdf1f1" stroke="#c0392b" stroke-width="2"/>
+          <text x="140" y="148" text-anchor="middle" class="pt">Your agent</text>
+          <text x="140" y="172" text-anchor="middle" class="ps">a small CPU pod · just the loop</text>
+          <text x="140" y="192" text-anchor="middle" class="ps">optionally inside a sandbox</text>
+          <rect x="10" y="92" width="260" height="146" rx="16" fill="none" stroke="#c0392b" stroke-dasharray="6 4"/>
+          <text x="140" y="256" text-anchor="middle" class="pl">OpenShell sandbox (102)</text>
+          <g><rect x="420" y="20" width="270" height="80" rx="10" fill="#e5f4e5" stroke="#1f7a33"/>
+            <text x="555" y="52" text-anchor="middle" class="pt">Models-as-a-Service</text>
+            <text x="555" y="74" text-anchor="middle" class="ps">own key · plan · token budget</text></g>
+          <g><rect x="760" y="20" width="260" height="80" rx="10" fill="#e5f4e5" stroke="#1f7a33"/>
+            <text x="890" y="52" text-anchor="middle" class="pt">Qwen3.6 · Gemma 4</text>
+            <text x="890" y="74" text-anchor="middle" class="ps">vLLM · one GPU each</text></g>
+          <g><rect x="420" y="125" width="270" height="80" rx="10" fill="#e6f1fb" stroke="#185fa5"/>
+            <text x="555" y="157" text-anchor="middle" class="pt">MCP gateway</text>
+            <text x="555" y="179" text-anchor="middle" class="ps">one URL for every tool</text></g>
+          <g><rect x="760" y="125" width="260" height="80" rx="10" fill="#e6f1fb" stroke="#185fa5"/>
+            <text x="890" y="157" text-anchor="middle" class="pt">MCP servers</text>
+            <text x="890" y="179" text-anchor="middle" class="ps">platform-run · in the registry</text></g>
+          <g><rect x="420" y="230" width="270" height="80" rx="10" fill="#e6f1fb" stroke="#185fa5"/>
+            <text x="555" y="262" text-anchor="middle" class="pt">MLflow traces</text>
+            <text x="555" y="284" text-anchor="middle" class="ps">one trace per run · sessions</text></g>
+          <g><rect x="760" y="230" width="260" height="80" rx="10" fill="#fcf2df" stroke="#9a6700"/>
+            <text x="890" y="262" text-anchor="middle" class="pt">Review Job</text>
+            <text x="890" y="284" text-anchor="middle" class="ps">scores every trace</text></g>
+          <path d="M260,140 C340,140 340,60 416,60" fill="none" stroke="#c0392b" stroke-width="2" marker-end="url(#pa)"/>
+          <path d="M260,165 L416,165" fill="none" stroke="#c0392b" stroke-width="2" marker-end="url(#pa)"/>
+          <path d="M260,190 C340,190 340,270 416,270" fill="none" stroke="#c0392b" stroke-width="2" marker-end="url(#pa)"/>
+          <path d="M690,60 L756,60" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#pa)"/>
+          <path d="M690,165 L756,165" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#pa)"/>
+          <path d="M756,270 L694,270" fill="none" stroke="#8a8a8a" stroke-width="2" marker-end="url(#pa)"/>
+          <text x="338" y="88" class="pl">reason</text><text x="318" y="157" class="pl">act</text><text x="330" y="252" class="pl">trace</text>
+        </svg>
+      </figure>
+      <div class="ngrid" id="newgrid"></div>
+    </div>
+  </section>
 
   <section class="pad" id="courselist">
     <div class="wrap">
@@ -256,7 +316,7 @@
     <div class="wrap">
       <p class="kicker">Roadmap · November 2026</p>
       <h1>What comes next, and why.</h1>
-      <p class="lede">The five shipped courses each build one agent workload. The next grade, 4xx, builds the
+      <p class="lede">The six shipped courses each build one agent workload. The next grade, 4xx, builds the
         platform layer they share: the skill and capability catalogs with their governance, the knowledge
         service, and the telecom model track. Each 4xx course proves its component on the shipped courses
         without modifying them.</p>
@@ -266,9 +326,9 @@
         <a class="btn ghost" href="https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md" target="_blank" rel="noopener">RoadMap.md, the ledger ↗</a>
       </div>
       <div class="metrics" id="scoreline">
-        <div class="metric"><b>6</b><span>of 13 blueprint rows covered</span></div>
-        <div class="metric"><b>1</b><span>covered, strong</span></div>
-        <div class="metric"><b>3</b><span>partial</span></div>
+        <div class="metric"><b>8</b><span>of 13 blueprint rows covered</span></div>
+        <div class="metric"><b>1</b><span>of them strong</span></div>
+        <div class="metric"><b>2</b><span>partial</span></div>
         <div class="metric"><b>3</b><span>skipped</span></div>
       </div>
     </div>
@@ -277,7 +337,7 @@
   <section class="pad">
     <div class="wrap">
       <p class="sec-head">Proposed courses · 4xx</p>
-      <h2 class="big">One platform component per course, proven on the shipped five</h2>
+      <h2 class="big">One platform component per course, proven on the shipped six</h2>
       <p class="sub">A skill is procedural knowledge bound to a role. A capability is what an agent reaches
         outside its own process through MCP. The 4xx courses build the layer that catalogs, governs and feeds
         both, and each course is reviewed before the next starts.</p>
@@ -356,34 +416,54 @@
 const RAW="https://raw.githubusercontent.com/open-experiments/agent-school/main";
 const REPO="https://github.com/open-experiments/agent-school/tree/main";
 const BLOB="https://github.com/open-experiments/agent-school/blob/main";
-const LABS=["101","201","202","301","302"]; // courses with a portal tape (interactive lab)
+const LABS=["101","201","202","301","302"]; // courses with a portal tape (interactive lab); 102 has none yet
 
 const COURSES=[
- {id:"101",dir:"101-noc-assistant",title:"NOC Assistant",len:"6:29",flag:false,
-  desc:"A single agent that inspects 5G-core telemetry, detects anomalies, and consults runbooks before answering. The hello-world of agentic telco AI that already does real work.",
-  tags:["Custom loop","MCP tools","Feast","vLLM","MLflow","IsolationForest"],
+ {id:"101",dir:"101-noc-assistant",title:"NOC Assistant",len:"5:24",flag:false,
+  desc:"A single agent that inspects 5G-core telemetry, detects anomalies, and consults runbooks before answering. Two tracks: the loop as code, and the same assistant built with no code in the Gen AI studio Playground.",
+  tags:["Custom loop","MCP gateway","MaaS","Gen AI studio","MLflow traces","IsolationForest"],
   problem:"The Network Operations Center (NOC) team drowns in thousands of KPIs across PNFs, VNFs and CNFs — AMF, SMF, UPF and others. When a registration storm or resource exhaustion hits, the signal is buried, the runbook lives in another system, and every second of confusion makes the Net Promoter Score (NPS) plummet and drives customer churn.",
-  solution:"A disposable, CPU-only agent pod carries only the reasoning loop, two MCP skill servers, and the runbooks. Everything stateful lives behind platform services it consumes: live network state from a Feast online store, reasoning from vLLM, traces in MLflow. The classic pipeline that keeps those services truthful (feature engineering in Feast, training as an Experiment, a versioned IsolationForest in the registry, traced inference) is the platform's job rather than a notebook cell."},
- {id:"201",dir:"201-rca-investigator",title:"RCA Investigator",len:"4:36",flag:false,
-  desc:"A research agent that turns an anomaly into an evidenced root-cause report. It retrieves correlated logs and metrics from a RAG backend, then reasons, while an LLM judge scores its evidence grounding.",
-  tags:["Two-phase loop","RAG backend","Model routing","MLflow judge","vLLM"],
+  solution:"A disposable, CPU-only agent pod carries only the reasoning loop. Its two tools run as platform MCP servers, listed in the MCP registry and reached through one MCP gateway URL. It reasons with Qwen3.6 through Models-as-a-Service, using its own API key on its own plan; on Rome an AI gateway in front keeps short turns on a CPU model. Every run is one MLflow trace that a review job scores. The classic pipeline behind it (features, an IsolationForest per network function, a versioned model in the registry) is the platform's job rather than a notebook cell."},
+ {id:"102",dir:"102-noc-assistant-sandboxed",title:"NOC Assistant, Sandboxed",len:"2:52",flag:false,manual:"README.md",
+  desc:"The same NOC assistant, inside an NVIDIA OpenShell sandbox. Files, network and syscalls are limited by policy, and the agent never holds its API key. Every limit has a captured denial.",
+  tags:["OpenShell sandbox","OpenClaw","Landlock + seccomp","Key at egress","stdio MCP"],
+  problem:"101 proves an agent can do the work. It does not prove what the agent cannot do: read a secret, call a host nobody approved, leak the API key it was handed. A prompt that asks an agent to behave is a wish; production needs a mechanism, and evidence that it works.",
+  solution:"OpenClaw runs 101's tools unchanged inside an OpenShell sandbox. A policy file decides every outbound connection; Landlock and seccomp limit files and syscalls; the MaaS key is added at the boundary, so the sandbox only holds a placeholder. The dashboard lists the sandbox under AI hub → Agents. Four labs end in captured denials, the agent still answers the NOC question, and a stdio MCP server works inside the sandbox with no policy rule."},
+ {id:"201",dir:"201-rca-investigator",title:"RCA Investigator",len:"3:15",flag:false,
+  desc:"A research agent that turns an anomaly into an evidenced root-cause report. It retrieves correlated logs and metrics from a RAG backend, routes cheap steps to a small model, and every run is scored on its trace.",
+  tags:["Two-phase loop","RAG backend","Model routing","MaaS","AgentOps scorers"],
   problem:"Detecting an anomaly is the easy half. The expensive half is the war-room: hours of senior-engineer time arguing about root cause while Mean-Time-To-Repair (MTTR) runs and SLA credits accrue. Closing it takes a defensible root-cause explanation grounded in the actual evidence, not a plausible-sounding guess.",
-  solution:"A two-phase agent retrieves correlated evidence from a <a href='https://developers.redhat.com/articles/2026/07/20/architect-open-blueprint-cloud-native-ai-agents' target='_blank' rel='noopener'>pattern-2</a> RAG skill backend (a skill served as its own service, not an in-process shim), reasons over it, and emits a cited RCA report. An LLM-as-judge then scores how well the conclusion is grounded in the retrieved evidence. This is the first appearance of the evaluate-the-reasoning discipline that 302 turns into a full suite, and it adds no new data infrastructure, amortizing 101's platform investment."},
- {id:"202",dir:"202-fraud-triage",title:"Fraud Triage",len:"5:52",flag:false,
+  solution:"A two-phase agent retrieves correlated evidence from a <a href='https://developers.redhat.com/articles/2026/07/20/architect-open-blueprint-cloud-native-ai-agents' target='_blank' rel='noopener'>pattern-2</a> RAG skill backend (a skill served as its own service, not an in-process shim), then writes a report where every claim cites an evidence id. It investigates with Gemma 4 and writes with Qwen3.6, one GPU each, behind the same MaaS URL; on Rome an AI gateway in front serves its short turns from a CPU model. One trace per run, with five scores from a review job (four plain code checks and one advisory LLM judge) in MLflow's Quality view."},
+ {id:"202",dir:"202-fraud-triage",title:"Fraud Triage",len:"3:03",flag:false,
   desc:"A decision agent that consumes a trained fraud model as a tool, gathers evidence, and routes to a human-approval gate. Classic ML and an agent, each doing what it does best.",
   tags:["LangGraph","ML Pipelines","KServe","Human-in-the-loop","Model Registry"],
   problem:"Revenue leakage hides in millions of billing events — at telco scale, even the 1.7% fraud rate in this course's real dataset quietly drains millions. A model can flag a transaction, but a flag nobody acts on is unrecovered revenue: acting needs judgment, evidence-gathering, and for anything consequential a human in the loop.",
-  solution:"A Balanced Random Forest is trained through a cloud-native ML pipeline, registered in the shared model registry, and served on KServe as a V2 inference service. A LangGraph agent consumes that served model as one tool among several, assembles the case, and stops at a human-approval gate before any consequential action, keeping the classic model and the agent each in their lane."},
- {id:"301",dir:"301-closed-loop-netops",title:"Closed-Loop NetOps",len:"8:55",flag:true,
-  desc:"The flagship: Diagnostic, Planning, Execution and Validation agents run an autonomous remediation loop over A2A, with Kuadrant-governed actuation. The plan is now grounded in a quant + qual co-decision.",
-  tags:["LangGraph","A2A","Kuadrant gateway","MCP","quant+qual","MLflow"],
+  solution:"A Balanced Random Forest is trained by a data-science pipeline (re-run green on 3.6: precision 0.996, recall 0.999), registered in the model registry, and served on KServe. A LangGraph agent consumes that served model as one tool among several, reasons with Qwen3.6 through MaaS, and stops at a human-approval gate before any consequential action. Every case is its own audited MLflow run."},
+ {id:"301",dir:"301-closed-loop-netops",title:"Closed-Loop NetOps",len:"2:51",flag:true,
+  desc:"The flagship: Diagnostic, Planning, Execution and Validation agents run an autonomous remediation loop over A2A, with Kuadrant-governed actuation. The plan is grounded in a quant + qual co-decision.",
+  tags:["LangGraph","A2A","A2A template","Kuadrant gateway","quant+qual","MLflow"],
   problem:"Every minute of a degraded 5G core burns money — SLA penalties, escalations, churn — so the ROI of closing the remediation loop is measured in MTTR. It is also where agentic AI gets dangerous: an agent that can run playbooks against a live core is the highest-scrutiny component in the system, and a plan approved on a language model's fluent-but-uncalibrated say-so is not enough.",
-  solution:"Four ephemeral workers run in a strict hierarchy. Everything they know lives in an external state store, and everything they say crosses A2A. Execution can touch the core only through the Kuadrant MCP gateway and audited playbooks, and both safety-critical ends of the loop are deterministic code. The Planning decision is now a quant + qual co-decision: a calibrated remediation-risk model (301's own train, serve and govern track, reached through the governed /plan-score tool) and a GenAI judge co-decide the plan, with one hard rail no signal can override and every disagreement audited."},
- {id:"302",dir:"302-energy-optimizer",title:"Energy Optimizer",len:"7:09",flag:true,
+  solution:"Four ephemeral workers run in a strict hierarchy, each with its own MaaS key. Everything they know lives in an external state store, and everything they say crosses A2A. Execution can touch the core only through the Kuadrant MCP gateway and audited playbooks. The plan is co-decided by a calibrated remediation-risk model (reached only through the governed /plan-score route) and a GenAI judge, with one hard rail and every disagreement audited. A template track runs the same loop with Red Hat's A2A agent template, unmodified."},
+ {id:"302",dir:"302-energy-optimizer",title:"Energy Optimizer",len:"2:48",flag:true,
   desc:"An agent that proposes RAN cell-sleep windows, simulates them before acting, and emits a change plan only when a quant + qual co-decision clears the gate. Then it measures the GenAI judge itself.",
-  tags:["OGX","JAX + Kueue","KServe","Kuadrant","MLflow GenAI eval"],
+  tags:["Llama Stack","JAX + Kueue","KServe","Kuadrant","MLflow GenAI eval"],
   problem:"RAN energy is one of a telco's largest OPEX lines, and idle cells burn it all night — but sleeping the wrong cells burns customers instead. A calibrated model scores the energy/QoS trade-off precisely yet is blind to context; a reasoning agent sees context yet hallucinates numbers. Trusting either alone is unsafe for the bill and the network alike.",
-  solution:"An optimizer proposes sleep windows, a Kueue-admitted JAX simulation tests them, a calibrated sustainability regressor (governed behind the Kuadrant gateway) gives the quantitative signal, and a GenAI judge grounds on that same number for the qualitative verdict. A code arbiter co-decides with one non-negotiable QoS rail and audits every override. The judge itself is measured continuously by an MLflow GenAI evaluation suite that caught real defects on its first run."},
+  solution:"An optimizer proposes sleep windows, a Kueue-admitted JAX simulation tests them, a calibrated sustainability regressor (governed behind the Kuadrant gateway) gives the quantitative signal, and a GenAI judge grounds on that same number for the qualitative verdict. A code arbiter co-decides with one non-negotiable QoS rail and audits every override. An MLflow GenAI evaluation grades the judge itself: groundedness 1.0, QoS safety 1.0, decision correctness 0.875."},
+];
+
+const NEW36=[
+ {t:"Models-as-a-Service",who:"all courses",u:"shared/manifests/rome/rhoai-3.6/README.md",
+  s:"Every agent and judge reaches the models through Models-as-a-Service with its own API key, minted by a Job into a Secret. Plans set token budgets and rate limits; a usage dashboard shows tokens per user and model."},
+ {t:"Two GPU models behind one URL",who:"101 · 201",u:"201-rca-investigator/deploy/ocp/rome/job-rca-routed.yaml",
+  s:"Qwen3.6 and Gemma 4 each get a GPU and share one MaaS URL; an agent picks one by name. On Rome a Praxis AI gateway sits in front and serves short turns from a CPU model."},
+ {t:"Gen AI studio",who:"101",u:"101-noc-assistant/deploy/ocp/rome/genai-studio/README.md",
+  s:"The NOC assistant built with no agent code: Playground, a managed system prompt, MCP tools and guardrails, saved as an agent the team can reload."},
+ {t:"MCP on the platform",who:"101 · 102 · 201",u:"101-noc-assistant/deploy/ocp/rome/genai-studio/mcp-gateway.yaml",
+  s:"Tools run as platform MCPServer resources, are listed in the MCP registry, and sit behind one MCP gateway URL. Agents stop carrying a list of tool endpoints."},
+ {t:"Agents, templates and sandboxes",who:"102 · 301",u:"102-noc-assistant-sandboxed/README.md",
+  s:"AI hub → Agents lists sandboxed agents. 102 runs OpenClaw in an OpenShell sandbox that never holds the key; 301 runs its loop with Red Hat's A2A agent template, unmodified."},
+ {t:"AgentOps: traces and scores",who:"101 · 201 · 302",u:"shared/agentops/README.md",
+  s:"One MLflow trace per agent run, grouped into sessions. A review Job scores every trace (tools used, tool errors, latency, facts found, grounded) into the Quality view."},
 ];
 
 const PUBS=[
@@ -438,7 +518,6 @@ const ROADMAP={
   {n:"Step 5",t:"Syllabus and modify labs",s:"matrix, guides, glossary, exercises with a checker"},
  ],
  later:[
-  {id:"102",t:"NOC Assistant, Sandboxed",s:"in build, unproven; row 3",anchor:"102--noc-assistant-sandboxed-in-build-1xx"},
   {id:"103",t:"Telco-SME Assistant",s:"proposed; widens the domain surface",anchor:"103--telco-sme-assistant-proposed-1xx"},
   {id:"104",t:"NOC Assistant, Served",s:"proposed; row 5",anchor:"104--noc-assistant-served-proposed-1xx"},
   {id:"203",t:"Routing Done Right",s:"proposed; rows 7, 8, 9",anchor:"203--routing-done-right-proposed-2xx"},
@@ -507,7 +586,7 @@ function openCourse(id){
       <div class="detail-links">
         <a class="btn primary" href="${REPO}/${c.dir}" target="_blank" rel="noopener">Code &amp; docs on GitHub ↗</a>
         <a class="btn ghost" href="${vid}" target="_blank" rel="noopener">Open walkthrough (${c.len})</a>
-        <a class="btn ghost" href="${BLOB}/${c.dir}/MANUAL.md" target="_blank" rel="noopener">Course Manual</a>
+        <a class="btn ghost" href="${BLOB}/${c.dir}/${c.manual||'MANUAL.md'}" target="_blank" rel="noopener">Course Manual</a>
         ${LABS.includes(c.id)?`<a class="btn ghost" href="portal/index.html?tape=${c.id}-venice" target="_blank" rel="noopener">Open interactive lab <span style="font-size:11px;color:var(--muted)">beta</span></a>`:''}
       </div>
       <figure class="arch">
@@ -534,6 +613,7 @@ function show(view){
   window.scrollTo({top:0,behavior:'smooth'});
 }
 document.getElementById('cardgrid').innerHTML=COURSES.map(courseCard).join('');
+document.getElementById('newgrid').innerHTML=NEW36.map(n=>`<div class="ntile"><div class="who">${n.who}</div><h3>${n.t}</h3><p>${n.s}</p><a href="${BLOB}/${n.u}" target="_blank" rel="noopener">See the proof ↗</a></div>`).join('');
 document.getElementById('nextitems').innerHTML=ROADMAP.courses.map(c=>`<span>${c.id} ${c.title}</span>`).join('<span class="sep">·</span>');
 document.getElementById('rgrid').innerHTML=ROADMAP.courses.map(roadmapCard).join('');
 document.getElementById('steps').innerHTML=ROADMAP.steps.map(s=>`<div class="step"><span class="n">${s.n.toUpperCase()}</span><b>${s.t}</b><span class="s">${s.s}</span></div>`).join('');

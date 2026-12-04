@@ -44,7 +44,7 @@ NET:OPEN [MED] DENIED /usr/local/bin/node(0) -> 198.18.0.7:80 [reason:transparen
 
 The course's open question, "does MCP survive the sandbox boundary", is
 answered for MCP over HTTP: yes, once the policy names the binary and the
-server. MCP over stdio inside the sandbox was not tried.
+server. MCP over stdio is answered in Lab 5 below: also yes.
 
 Also observed:
 
@@ -84,14 +84,13 @@ rc=0
 
 ## What is NOT proven yet
 
-- **No agent has answered a question inside the sandbox.** OpenClaw is
-  installed in the image but was not configured or run; every check above
-  used `curl` and shell commands.
-- **Inference with an injected key is only half shown.** The placeholder
-  is swapped for the real key on the MaaS API (`/v1/models`: 401 without,
-  200 with). A chat completion also succeeded, but on Rome the model route
-  currently accepts any caller (lessons-learned M-1), so that call proves
-  nothing about the key.
+- ~~No agent has answered a question inside the sandbox.~~ Closed by the
+  agent run above (2026-12-03): OpenClaw answered with rc=0 using three MCP
+  tools. The four labs themselves use `curl` and shell commands.
+- ~~Inference with an injected key is only half shown.~~ On 2026-12-02 the
+  model route still accepted any caller (lessons-learned M-1). The agent run
+  of 2026-12-03 was made with token auth on (a call with no key gets 401),
+  and its chat completions succeeded with the key injected at the boundary.
 - The provider reaches MaaS over the in-cluster HTTP listener. HTTPS to
   `maas.apps.<domain>` failed inside the sandbox (`NET:FAIL`): the proxy
   does not trust the router's self-signed certificate, and no setting for
@@ -100,8 +99,8 @@ rc=0
   points at Landlock; `/etc/shadow` and writes under `/usr` would also fail
   on plain Unix permissions for a non-root UID. The Landlock enforcement
   level on this kernel was not queried.
-- **MCP over stdio inside the sandbox**: answered by
-  `deploy/ocp/openshell/05-stdio-mcp-job.yaml` (2026-12-03). See below.
+- ~~MCP over stdio inside the sandbox~~: answered by
+  `deploy/ocp/openshell/05-stdio-mcp-job.yaml` (2026-12-03). See Lab 5.
 - The deny log (`openshell logs --source sandbox`) returned no "denied"
   lines for the blocked calls; not investigated.
 - The gateway was installed with three legacy `--set` flags from an older

@@ -118,7 +118,10 @@ def _make_client():
     if not wire_path:
         return OpenAI(**base)
 
-    import httpx
+    try:  # openai 3.x ships httpx2 (same API); openai 1.x/2.x ship httpx
+        import httpx2 as httpx
+    except ImportError:
+        import httpx
     wire = open(wire_path, "a", encoding="utf-8")
 
     def dump(direction: str, **fields) -> None:
@@ -196,12 +199,19 @@ def _investigate(client, small, messages, evidence_blobs) -> None:
         if not msg.tool_calls:
             messages.append({"role": "assistant", "content": msg.content or ""})
             break
-        messages.append(msg.model_dump(exclude_none=True))
-        for call in msg.tool_calls:
-            result = run_tool(call.function.name,
-                              _tool_args(call.function.arguments))
+        turn = msg.model_dump(exclude_none=True)
+        # Keep each call's arguments as we decoded them: behind the AI
+        # gateway the next turn may run on another model, and some chat
+        # templates reject a small model's double-encoded arguments.
+        for saved in turn["tool_calls"]:
+            saved["function"]["arguments"] = json.dumps(
+                _tool_args(saved["function"]["arguments"]))
+        messages.append(turn)
+        for saved in turn["tool_calls"]:
+            result = run_tool(saved["function"]["name"],
+                              json.loads(saved["function"]["arguments"]))
             evidence_blobs.append(result)
-            messages.append({"role": "tool", "tool_call_id": call.id,
+            messages.append({"role": "tool", "tool_call_id": saved["id"],
                              "content": result})
 
 

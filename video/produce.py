@@ -70,7 +70,10 @@ DEFAULT_FOOTER = (
 
 
 def font(path, size):
-    return ImageFont.truetype(path, size)
+    p = os.path.expanduser(path)
+    if not os.path.exists(p):  # Linux: fonts-dejavu-core location
+        p = os.path.join("/usr/share/fonts/truetype/dejavu", os.path.basename(p))
+    return ImageFont.truetype(p, size)
 
 
 def wrap(draw, text, fnt, max_w):

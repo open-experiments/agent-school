@@ -19,8 +19,8 @@ A single agent that answers NOC questions about a 5G core: it inspects telemetry
 
 ## Walkthrough video
 
-A narrated walkthrough (6:29) — the problem, then the step-by-step agentic
-solution over the live RHOAI portal on our reference cluster called Venice.
+A narrated walkthrough (5:24) — the problem, then the step-by-step agentic
+solution over the live RHOAI portal on our reference cluster Rome, on Red Hat OpenShift AI 3.6.
 Click the poster to play or download:
 
 [![101 · NOC Assistant — narrated walkthrough](./images/walkthrough-poster.png)](./images/101-noc-assistant.mp4)
