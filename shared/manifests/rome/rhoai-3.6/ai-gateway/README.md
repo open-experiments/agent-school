@@ -55,7 +55,10 @@ history (HTTP 400). The 101 and 201 agents store arguments as they decoded
 them, so the next turn works whichever model takes it.
 
 The caller's key is checked against MaaS first (cached 60 s), so the CPU
-path needs the same key as MaaS. A bad key gets 401.
+path needs the same key as MaaS. A key MaaS rejects gets 401. If MaaS can't
+answer the check (it returns the odd 5xx; one retry first), the request goes
+to MaaS, which checks the key itself: a hiccup costs a turn its CPU route,
+never a valid caller's access.
 
 Every answer carries `x-aigw-route: cpu | maas | deny`. A downgraded answer
 also says `"model": "small-cpu"`. Tokens are counted per upstream in the
@@ -110,10 +113,11 @@ Single requests (`aigw-route-check` Job):
 | bad key | deny | 401 from the gateway | 0.1 s |
 | small-cpu straight through MaaS | — | 403: MaaS no longer serves it | |
 
-Courses: 201 (`201-rca-investigator/QA/rome_aigw_routed_run.log`): turn 1 on
-CPU, three tool turns on Gemma, report on Qwen, 24 s. 101
+Courses, on images built from commit 163628a: 201
+(`201-rca-investigator/QA/rome_aigw_routed_run.log`): turn 1 on CPU, three
+tool turns on Gemma, report on Qwen, 23 s. 101
 (`101-noc-assistant/QA/rome_aigw_run.log`): turn 1 on CPU, four turns on
-Qwen, 18 s.
+Qwen, 21 s.
 
 A CPU turn takes 6 to 9 s against well under a second on a GPU, but costs no
 GPU time; that is the trade the thresholds tune.

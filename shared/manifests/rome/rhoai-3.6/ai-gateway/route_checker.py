@@ -4,7 +4,7 @@ Praxis calls POST /route for every inference request, forwarding the caller's
 Authorization header and a reshaped body (model, messages, tools, max_tokens).
 The answer is {"route": "cpu" | "maas" | "deny", "reason": "..."}:
 
-  deny  the key is not a valid MaaS key (checked against MaaS, cached 60 s)
+  deny  MaaS rejected the key (401/403 on /v1/models; a good key is cached 60 s)
   cpu   a simple request: short history, short prompt, and a short answer
         (a tool turn answers with a tool call, so it counts as short; a plain
         chat turn must ask for at most MAX_ANSWER_TOKENS)
@@ -15,7 +15,7 @@ results pile up the same loop moves to MaaS. Each request is judged alone.
 
 Standard library only, so it runs on the plain UBI Python image.
 """
-import hashlib, json, os, time, urllib.request
+import hashlib, json, os, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAAS = os.environ.get("MAAS_URL", "http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local")
@@ -26,20 +26,27 @@ MAX_TOOLS = int(os.environ.get("MAX_TOOLS", "8"))
 _keys = {}  # sha256(key) -> expiry
 
 
-def key_ok(auth):
+def key_state(auth):
+    """'ok', 'bad' (MaaS said no) or 'unknown' (MaaS could not be asked)."""
     if not auth.lower().startswith("bearer "):
-        return False
+        return "bad"
     h = hashlib.sha256(auth.encode()).hexdigest()
     if _keys.get(h, 0) > time.time():
-        return True
+        return "ok"
     req = urllib.request.Request(MAAS + "/v1/models", headers={"Authorization": auth})
-    try:
-        ok = urllib.request.urlopen(req, timeout=5).status == 200
-    except Exception:
-        ok = False
-    if ok:
-        _keys[h] = time.time() + 60
-    return ok
+    for attempt in (1, 2):  # one retry: MaaS's key lookup has the odd transient 5xx
+        try:
+            urllib.request.urlopen(req, timeout=15)
+            _keys[h] = time.time() + 60
+            return "ok"
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                return "bad"
+            print(json.dumps({"key_check": f"HTTP {e.code}", "attempt": attempt}), flush=True)
+        except Exception as e:
+            print(json.dumps({"key_check": repr(e)[:200], "attempt": attempt}), flush=True)
+        time.sleep(0.5)
+    return "unknown"
 
 
 def text_of(content):
@@ -51,8 +58,11 @@ def text_of(content):
 
 
 def decide(auth, body):
-    if not key_ok(auth):
+    key = key_state(auth)
+    if key == "bad":
         return "deny", "no valid MaaS key"
+    if key == "unknown":  # MaaS checks the key itself; only the CPU path needs it confirmed
+        return "maas", "key not checked (MaaS unreachable); MaaS will check it"
     msgs = body.get("messages") or []
     tools = body.get("tools") or []
     if len(tools) > MAX_TOOLS:

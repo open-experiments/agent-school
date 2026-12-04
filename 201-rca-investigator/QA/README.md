@@ -13,7 +13,7 @@ Hat OpenShift AI Model-as-a-Service (LiteLLM gateway, `Qwen3.6-35B-A3B`).
 | 3 | Live two-phase run vs MaaS | `live_run_trace.log` + `live_run_maas_wire.jsonl` + `../reports/rca_20260612_160342.md` | PASS |
 | 4 | Live two-phase run vs Rome sandbox (self-hosted vLLM) | `rome_rca_trace.log` + `rome_rca_wire.jsonl` + `../reports/rome_rca_report.md` | PASS |
 | 5 | Rome in-cluster run with MLflow Experiments tracking (workspace-scoped, SA-token auth) | `rome_mlflow_tracked_run.log` | PASS |
-| 6 | Rome, RHOAI 3.6: routed run through the AI gateway (turn 1 on CPU, tool turns on Gemma 4, report on Qwen3.6) | `rome_aigw_routed_run.log` | PASS (agent change applied in the container before push; see the log header) |
+| 6 | Rome, RHOAI 3.6: routed run through the AI gateway (turn 1 on CPU, tool turns on Gemma 4, report on Qwen3.6) | `rome_aigw_routed_run.log` | PASS (image from commit 163628a) |
 
 ## Rome sandbox live run (test 4)
 

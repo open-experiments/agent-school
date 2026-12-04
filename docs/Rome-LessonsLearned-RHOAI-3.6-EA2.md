@@ -472,11 +472,11 @@ Also seen: after the KubeletConfig reboot the CPU model crash-looped
 (`HFValidationError ... '/mnt/models'`): its model-car sidecar restarted
 before the main container. Deleting the pod fixed it.
 
-## G-8 — AI gateway in front of MaaS: three surprises
+## G-8 — AI gateway in front of MaaS: four surprises
 
 Praxis AI (`shared/manifests/rome/rhoai-3.6/ai-gateway/`) now sits in front
 of MaaS and keeps short turns on the CPU model. Wiring 101 and 201 to it
-turned up three things, all fixed on 2026-12-04:
+turned up these, all fixed on 2026-12-04:
 
 - **Mixed models in one loop.** Granite sent a tool call's arguments encoded
   twice; the agent copied that into the history, and Gemma's chat template
@@ -489,6 +489,13 @@ turned up three things, all fixed on 2026-12-04:
 - **openai 3.x.** It depends on `httpx2`, not `httpx`, so `LLM_WIRE_LOG`
   crashed in the 101 image built on 2026-12-03 (`import httpx`). The agents
   now import `httpx2` when present.
+
+A fourth one showed up on the first runs after the push: MaaS's own key
+lookup fails now and then (one `/internal/v1/api-keys/validate` 500 with a
+cancelled DNS lookup of `maas-db`, one 500 from the MaaS gateway). The route
+checker first read any failure as a bad key, so 101's first pod got a 401.
+It now denies only on MaaS's 401/403, retries once, and otherwise sends the
+request to MaaS, which checks the key itself.
 
 The Praxis build needs the experimental `http_callout` filter, which the
 published images leave out: `ai-gateway/build.yaml` builds it in the cluster
