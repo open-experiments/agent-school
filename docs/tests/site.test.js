@@ -10,7 +10,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
 
   // F1: card durations
   const lens = await page.$$eval('#cardgrid .card .len', els => els.map(e => e.textContent.trim()));
-  const expect = { '101': '▶ 5:24', '102': '▶ 2:52', '201': '▶ 3:15', '202': '▶ 3:03', '301': '▶ 2:51', '302': '▶ 2:48' };
+  const expect = { '101': '▶ 5:28', '102': '▶ 2:52', '201': '▶ 3:33', '202': '▶ 3:03', '301': '▶ 2:51', '302': '▶ 2:48' };
   const ids = await page.$$eval('#cardgrid .card .badge', els => els.map(e => e.textContent.trim().split(' ')[0]));
   ids.forEach((id, i) => check(`F1 duration ${id}`, lens[i] === expect[id], `got "${lens[i]}"`));
   check('six course cards', ids.join(',') === '101,102,201,202,301,302', ids.join(','));

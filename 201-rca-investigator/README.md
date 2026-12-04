@@ -19,7 +19,7 @@ planned (product harness over the same MCP skills).
 
 ## Walkthrough video
 
-A narrated walkthrough (3:15) — the problem, then the step-by-step agentic
+A narrated walkthrough (3:33) — the problem, then the step-by-step agentic
 solution over the live RHOAI portal on our reference cluster Rome, on Red Hat OpenShift AI 3.6.
 Click the poster to play or download:
 
