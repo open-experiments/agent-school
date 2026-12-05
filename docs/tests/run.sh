@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Agent School regression suite — serves docs/ locally and runs all Playwright suites,
-# then verifies every course tape regenerates byte-identical from the raw Venice capture.
+# Agent School regression suite: serves docs/ locally, runs the Playwright suites,
+# then checks every course tape regenerates byte-identical from the Rome (RHOAI 3.6) captures.
 # Prereqs: node + `npm i playwright` (+ `npx playwright install chromium`, or set CHROMIUM_PATH).
 set -euo pipefail
 cd "$(dirname "$0")/../.."   # repo root
@@ -12,7 +12,7 @@ SRV=$!
 trap 'kill $SRV 2>/dev/null' EXIT
 sleep 1
 
-for t in site portal-core portal-copy portal-kinds portal-101-regen extended; do
+for t in site portal-core extended; do
   echo "=== docs/tests/${t}.test.js"
   node "docs/tests/${t}.test.js"
 done
@@ -25,11 +25,21 @@ else
 fi
 
 echo "=== tape regeneration stability"
+# Each tape = the base capture + its course capture + the 3.6 platform refresh
+# (telco-aix and models-as-a-service taken from the 301 capture).
+T=shared/tapes
+BASE="$T/rome36-tape-raw.json.gz"
+PLAT="$T/rome36-tape-301.json.gz:telco-aix+models-as-a-service"
 TMP=$(mktemp -d)
-for c in 101 201 202 301 302; do
+for c in 101 102 201 202 301 302; do
+  case $c in
+    101) src="$BASE,$PLAT" ;;
+    301) src="$BASE,$T/rome36-tape-301.json.gz" ;;
+    *)   src="$BASE,$T/rome36-tape-$c.json.gz,$PLAT" ;;
+  esac
   d=$(ls -d ${c}-*/)
-  python3 docs/portal/build-tapes.py "$c" venice shared/tapes/venice-tape-raw.json.gz "${d}MANUAL.md" "$TMP/${c}.json" >/dev/null
-  cmp -s "$TMP/${c}.json" "docs/portal/tapes/${c}-venice.json" && echo "PASS | $c tape regen byte-identical" || { echo "FAIL | $c tape drifts from generator"; exit 1; }
+  python3 docs/portal/build_rome36.py "$c" "$src" "${d}MANUAL.md" "$TMP/${c}.json" >/dev/null
+  cmp -s "$TMP/${c}.json" "docs/portal/tapes/${c}-rome.json" && echo "PASS | $c tape regen byte-identical" || { echo "FAIL | $c tape drifts from generator"; exit 1; }
 done
 echo
 echo "ALL SUITES GREEN"

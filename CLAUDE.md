@@ -42,12 +42,13 @@ docs/tests/run.sh                                     # PORT=8777 by default
 node docs/tests/portal-core.test.js                   # a single suite (needs BASE_URL + a server on it)
 ```
 
-`run.sh` serves `docs/`, runs all six Playwright suites, checks video-duration sync, and asserts **all five tapes regenerate byte-identical** from `shared/tapes/venice-tape-raw.json.gz`. Run it before pushing anything under `docs/` or `shared/tapes/`.
+`run.sh` serves `docs/`, runs the Playwright suites (site, portal-core, extended), checks video-duration sync, and asserts **all six tapes regenerate byte-identical** from the Rome 3.6 captures `shared/tapes/rome36-tape-*.json.gz`. Run it before pushing anything under `docs/` or `shared/tapes/`.
 
 ```bash
 python3 video/sync-durations.py --check               # site/tests/READMEs vs mp4 durations
-python3 docs/portal/build-tapes.py 101 venice shared/tapes/venice-tape-raw.json.gz \
-    101-noc-assistant/MANUAL.md docs/portal/tapes/101-venice.json
+T=shared/tapes; PLAT="$T/rome36-tape-301.json.gz:telco-aix+models-as-a-service"
+python3 docs/portal/build_rome36.py 202 $T/rome36-tape-raw.json.gz,$T/rome36-tape-202.json.gz,$PLAT \
+    202-fraud-triage/MANUAL.md docs/portal/tapes/202-rome.json   # per-course inputs: see run.sh
 ```
 
 ## Architecture
@@ -66,9 +67,9 @@ The higher courses share one shape: **the model gives a number, the agent reason
 
 ### Docs site and tapes (`docs/`, `shared/tapes/`)
 
-`shared/tapes/*-tape-raw.json.gz` are sanitized live snapshots of the Rome and Venice clusters (K8s resources, pod logs, MLflow runs, registry). `docs/portal/build-tapes.py` slices a raw tape into per-course player tapes in `docs/portal/tapes/`, **parsing the steps directly out of each course's `MANUAL.md`** (`## Step N:` with `**Why**/**Do**/**Expect**`).
+`shared/tapes/rome36-tape-*.json.gz` are sanitized live snapshots of the Rome cluster on RHOAI 3.6 (K8s resources, pod logs, MLflow runs and traces, registry): one base capture plus one per course. `docs/portal/build_rome36.py` combines them into per-course player tapes `docs/portal/tapes/<course>-rome.json`, **parsing the steps directly out of each course's `MANUAL.md`** (`## Step N:` with `**Why**/**Do**/**Expect**`).
 
-That coupling is the thing to remember: **editing a course `MANUAL.md` step changes its tape.** After such an edit, regenerate the tape with `build-tapes.py` and commit it, or `run.sh`'s final stage fails on drift. Never hand-edit a file in `docs/portal/tapes/`. Everything a student sees in the portal is captured, never synthesized — see `shared/tapes/TAPE-SCHEMA.md`.
+That coupling is the thing to remember: **editing a course `MANUAL.md` step changes its tape.** After such an edit, regenerate the tape with `build_rome36.py` and commit it, or `run.sh`'s final stage fails on drift. Never hand-edit a file in `docs/portal/tapes/`. Everything a student sees in the portal is captured, never synthesized — see `shared/tapes/TAPE-SCHEMA.md`.
 
 ## Conventions
 

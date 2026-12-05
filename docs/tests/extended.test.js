@@ -8,8 +8,8 @@
 // Run via docs/tests/run.sh, or standalone with BASE_URL / CHROMIUM_PATH.
 const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:8777';
-const TAPES = ['101-venice','201-venice','202-venice','301-venice','302-venice'];
-const IDS = ['101','201','202','301','302'];
+const TAPES = ['101-rome','102-rome','201-rome','202-rome','301-rome','302-rome'];
+const IDS = ['101','102','201','202','301','302'];
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {});
@@ -61,7 +61,7 @@ const IDS = ['101','201','202','301','302'];
       }
       check(`X1 ${tape} all nav pages render (${navIds.length})`, navOk, navBad);
       // models tabs both render
-      const tabs = await page.evaluate(() => { go('models'); setTab('registry'); const a = document.getElementById('content').innerHTML.length; setTab('deployments'); const b = document.getElementById('content').innerHTML.length; return [a, b]; });
+      const tabs = await page.evaluate(() => { tabs.models = 'registry'; go('models'); const a = document.getElementById('content').innerHTML.length; tabs.models = 'deployments'; go('models'); const b = document.getElementById('content').innerHTML.length; return [a, b]; });
       check(`X1 ${tape} registry+deployments tabs`, tabs[0] > 40 && tabs[1] > 40, JSON.stringify(tabs));
       check(`X1 ${tape} zero JS/console errors`, page._errs.length === 0, page._errs.slice(0, 3).join('; '));
     } catch (e) { check(`X1 ${tape} full E2E`, false, String(e).slice(0, 160)); }
@@ -95,12 +95,12 @@ const IDS = ['101','201','202','301','302'];
           archSrc: img && img.getAttribute('src'),
         };
       }, id);
-      const dir = { '101': '101-noc-assistant', '201': '201-rca-investigator', '202': '202-fraud-triage', '301': '301-closed-loop-netops', '302': '302-energy-optimizer' }[id];
+      const dir = { '101': '101-noc-assistant', '102': '102-noc-assistant-sandboxed', '201': '201-rca-investigator', '202': '202-fraud-triage', '301': '301-closed-loop-netops', '302': '302-energy-optimizer' }[id];
       const okLinks = st.links.length === 4
         && st.links[0].endsWith(`/tree/main/${dir}`)
         && st.links[1].includes(`${dir}.mp4`)
         && st.links[2].endsWith(`/blob/main/${dir}/MANUAL.md`)
-        && st.links[3] === `portal/index.html?tape=${id}-venice`;
+        && st.links[3] === `portal/index.html?tape=${id}-rome`;
       const badgeOk = st.badge.includes(id) && (st.flag ? st.badge.includes('flagship') : !st.badge.includes('flagship'));
       check(`X2 ${id} detail: badge/video/poster/links`, st.visible && badgeOk && st.poster === `posters/${id}.png` && st.src.includes(`${dir}.mp4`) && okLinks, JSON.stringify(st.links));
       // architecture image actually loads
@@ -122,7 +122,7 @@ const IDS = ['101','201','202','301','302'];
       }, id);
       if (!opened) { kOk = false; kBad += id + ' '; }
     }
-    check('X2 keyboard Enter opens all 5 cards', kOk, kBad);
+    check('X2 keyboard Enter opens all 6 cards', kOk, kBad);
     // noopener discipline on all target=_blank links
     const blank = await page.evaluate(() => [...document.querySelectorAll('a[target="_blank"]')].filter(a => !(a.getAttribute('rel') || '').includes('noopener')).length);
     check('X2 all target=_blank carry noopener', blank === 0, `missing=${blank}`);
@@ -140,7 +140,7 @@ const IDS = ['101','201','202','301','302'];
   // ============ X3: portal edge cases (101) ============
   {
     const page = await newPage();
-    await loadTape(page, '101-venice');
+    await loadTape(page, '101-rome');
     // run step 1 twice — no crash, terminal has output
     await runCur(page);
     await page.evaluate(() => { runStep(); });
@@ -153,18 +153,18 @@ const IDS = ['101','201','202','301','302'];
     // guide minimize toggle
     const min = await page.evaluate(() => { const g = document.getElementById('guide'); g.querySelector('.head').click(); const a = g.classList.contains('min'); g.querySelector('.head').click(); return a && !g.classList.contains('min'); });
     check('X3 guide minimize/expand', min);
-    // feature-store nav gating: hidden before step 4 runs, visible after
-    const fsBefore = await page.evaluate(() => fsOpen);
+    // feature store gating: the FeatureStore object is revealed by step 4, not before
+    const fsBefore = await page.evaluate(() => revealed.has('featurestore'));
     await page.evaluate(() => setStep(3));
     await runCur(page);
-    const fsAfter = await page.evaluate(() => ({ fsOpen, navVisible: document.getElementById('nav-fs-views') && document.getElementById('nav-fs-views').classList.contains('visible') }));
-    check('X3 101 feature store unlocks at step 4', fsBefore === false && fsAfter.fsOpen === true, JSON.stringify({ fsBefore, fsAfter }));
+    const fsAfter = await page.evaluate(() => revealed.has('featurestore'));
+    check('X3 101 feature store unlocks at step 4', fsBefore === false && fsAfter === true, JSON.stringify({ fsBefore, fsAfter }));
     // out-of-order: jump to last step directly and complete it
-    await page.evaluate(() => setStep(6));
+    await page.evaluate(() => setStep(7));
     await runCur(page);
     await page.evaluate(() => { const g = document.getElementById('gnav'); if (g && g.style.display !== 'none') g.click(); });
-    const jump = await page.evaluate(() => ({ found: found.has(6), chip: document.getElementById('gchip').textContent }));
-    check('X3 out-of-order step jump works', jump.found && jump.chip.includes('7/7'), JSON.stringify(jump));
+    const jump = await page.evaluate(() => ({ found: found.has(7), chip: document.getElementById('gchip').textContent }));
+    check('X3 out-of-order step jump works', jump.found && jump.chip.includes('8/8'), JSON.stringify(jump));
     check('X3 zero JS/console errors in edge cases', page._errs.length === 0, page._errs.slice(0, 3).join('; '));
     await page.close();
   }
@@ -177,7 +177,7 @@ const IDS = ['101','201','202','301','302'];
     const x = await page.evaluate(() => ({ pwned: window.__pwned === 1, imgs: document.querySelectorAll('#loading img').length, txt: document.getElementById('loading').textContent.slice(0, 60) }));
     check('X3b tape param XSS-safe', !x.pwned && x.imgs === 0 && x.txt.includes('not found'), JSON.stringify(x));
     // lab links on error page navigate correctly
-    await page.evaluate(() => { document.querySelector('#loading a[href="?tape=201-venice"]').click(); });
+    await page.evaluate(() => { document.querySelector('#loading a[href="?tape=201-rome"]').click(); });
     await page.waitForFunction(() => typeof TAPE !== 'undefined' && TAPE !== null, null, { timeout: 20000 }).catch(() => {});
     const nav = await page.evaluate(() => TAPE && TAPE.course);
     check('X3b error-page lab link loads 201', nav === '201', String(nav));
@@ -187,7 +187,7 @@ const IDS = ['101','201','202','301','302'];
   // ============ X4: mobile portal sanity (390x844) ============
   {
     const page = await newPage({ width: 390, height: 844 });
-    await loadTape(page, '101-venice');
+    await loadTape(page, '101-rome');
     const m = await page.evaluate(() => {
       const note = document.querySelector('.mobilenote');
       const vis = note && getComputedStyle(note).display !== 'none';

@@ -47,23 +47,23 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
   check('back button restores course list', listVisible);
 
   // regression: publications view + all 5 details render, lab links intact
-  for (const id of ['101', '201', '202', '301', '302']) {
+  for (const id of ['101', '102', '201', '202', '301', '302']) {
     await page.evaluate(i => { window.openCourse(i); }, id);
     const links = await page.$$eval('#detailbody .detail-links a', els => els.map(e => e.textContent.trim()));
     check(`regression ${id} detail has 4 links`, links.length === 4, links.join(' ~ '));
     const lab = await page.$eval('#detailbody a:has-text("interactive lab")', e => e.href);
-    check(`regression ${id} lab link`, lab.endsWith(`portal/index.html?tape=${id}-venice`), lab);
+    check(`regression ${id} lab link`, lab.endsWith(`portal/index.html?tape=${id}-rome`), lab);
     await page.evaluate(() => window.closeCourse());
   }
   await page.evaluate(() => { window.openCourse('102'); });
   const l102 = await page.$$eval('#detailbody .detail-links a', els => els.map(e => e.getAttribute('href') || ''));
-  check('102 detail has 3 links, manual is README', l102.length === 3 && l102[2].endsWith('102-noc-assistant-sandboxed/README.md'), l102.join(' ~ '));
+  check('102 manual is MANUAL.md', l102[2].endsWith('102-noc-assistant-sandboxed/MANUAL.md'), l102.join(' ~ '));
   await page.evaluate(() => window.closeCourse());
   await page.evaluate(() => window.show('pubs'));
   const pubs = await page.$$eval('#publist .pub', els => els.length);
   check('regression publications render', pubs === 8, `count=${pubs}`);
 
-  // R1-R6: roadmap view (November 2026)
+  // R1-R7: roadmap view (December 2026)
   await page.evaluate(() => window.show('roadmap'));
   await page.waitForTimeout(300);
   const rmActive = await page.evaluate(() => document.getElementById('roadmap').classList.contains('active') && document.getElementById('nav-roadmap').classList.contains('active') && !document.getElementById('courses').classList.contains('active'));
@@ -90,6 +90,17 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
     return out;
   });
   check('R5 deck PDF, PPTX and 9 slide images served', assets.every(a => a.endsWith(':200')), assets.filter(a => !a.endsWith(':200')).join(' ') || `${assets.length} ok`);
+  // R7: the scoreline is recomputed from RoadMap.md's Table 1 ledger, so the two cannot drift
+  const tally = await page.evaluate(async () => {
+    const md = await (await fetch('RoadMap.md')).text();
+    const rows = md.split('\n').filter(l => /^\| \d+ \|/.test(l)).map(l => l.split('|')[3].trim().toLowerCase());
+    const shown = [...document.querySelectorAll('#scoreline .metric b')].map(b => +b.textContent);
+    return { rows: rows.length, covered: rows.filter(r => r.startsWith('covered')).length,
+             strong: rows.filter(r => r.includes('strong')).length, partial: rows.filter(r => r.startsWith('partial')).length,
+             skipped: rows.filter(r => r.startsWith('skipped')).length, shown };
+  });
+  check('R7 scoreline matches RoadMap.md ledger', tally.rows === 13
+    && JSON.stringify(tally.shown) === JSON.stringify([tally.covered, tally.strong, tally.partial, tally.skipped]), JSON.stringify(tally));
   const later = await page.$$eval('#later li', els => els.length);
   check('R6 unscheduled candidates listed', later === 5, `count=${later}`);
   const strip = await page.evaluate(() => { window.show('courses'); return document.getElementById('nextitems').textContent.includes('401') && document.getElementById('courselist').style.display !== 'none'; });

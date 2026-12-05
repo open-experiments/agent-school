@@ -30,7 +30,7 @@ That replays a scripted agent episode over the real 5G core dataset, printing ev
 | [301](./301-closed-loop-netops/) | Closed-Loop NetOps | **working, live-proven on Rome** | autonet, agentic | LangGraph + A2A (also runs on Red Hat's A2A agent template) | Multi-agent closed loop, governed actuation (Kuadrant), quant + qual co-decision on the plan |
 | [302](./302-energy-optimizer/) | Energy Optimizer | **working, live on Rome** | airan-energy, sustainability | Llama Stack | Simulate-before-act, quant + qual co-decision, LLM-as-a-judge measured |
 
-All six courses run live on our reference cluster **Rome** (single-node OpenShift) on **Red Hat OpenShift AI 3.6**, and the walkthrough videos were captured there. The five courses before 3.6 were also proven on a second cluster, **Venice**, on RHOAI 3.5; the site's interactive labs replay those time-snapshotted Venice captures ([shared/tapes/](./shared/tapes/)).
+All six courses run live on our reference cluster **Rome** (single-node OpenShift) on **Red Hat OpenShift AI 3.6**, and the walkthrough videos were captured there. The five courses before 3.6 were also proven on a second cluster, **Venice**, on RHOAI 3.5. The site's [interactive labs](https://open-experiments.github.io/agent-school/) replay all six courses from Rome 3.6 captures taken in December 2026 ([shared/tapes/](./shared/tapes/)).
 
 Courses are graded: 1xx runs in minutes on a laptop against any OpenAI-compatible endpoint; 2xx adds skill backends, routing, and a train-serve pipeline; 3xx closes the loop on a cluster, where agents act under governance and a calibrated model co-decides with a GenAI judge.
 
