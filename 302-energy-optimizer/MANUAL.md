@@ -10,7 +10,8 @@ The course reuses 301's llama-stack, gateway, and serving patterns. Run 301 (or 
 
 | What | Where |
 |---|---|
-| The scorer model, served | RHOAI dashboard (`rome` or `venice`), AI hub, Models, Deployments, `sustainability-scorer` (project `agent-school`) |
+| The whole course, replayed | Course site, 302 card, **Open interactive lab** (recorded on Rome, RHOAI 3.6) |
+| The scorer model, served | RHOAI dashboard, AI hub, Models, Deployments, `sustainability-scorer` (project `agent-school`) |
 | Registry entry | AI hub, Models, Registry, `sustainability-energy-efficiency` |
 | Optimizer episodes (change plans, rounds, sim runs) | Experiments, `302-energy-optimizer` |
 | GenAI eval scores | Same experiment, runs `genai-eval-*` (metrics: decision_correctness, groundedness, qos_safety, llm_groundedness) |
@@ -54,7 +55,7 @@ flowchart LR
 
 ### Loop 3 · Measure the judge — agents grading agents
 
-The optimizer's own gates say a plan passed; the eval asks whether the agent **decided well**. [`eval/genai_eval.py`](./eval/genai_eval.py) replays recent episodes and scores them on independent axes: decision correctness (did accept/reject match what the sim numbers justified), numeric groundedness (are claimed figures actually in the sim outputs), QoS safety, and an LLM-judged groundedness pass using the cluster's own model. The scores land as an eval run **next to the episodes they grade** (reference from the Venice run: decision_correctness 0.75, groundedness 0.875, qos_safety 0.875). The suite caught real defects on its first run — which is the series' closing statement: judges are workloads too, and they get measured. ROI: kWh and CO₂ saved with QoS protected by a rail, not a promise.
+The optimizer's own gates say a plan passed; the eval asks whether the agent **decided well**. [`eval/genai_eval.py`](./eval/genai_eval.py) replays recent episodes and scores them on independent axes: decision correctness (did accept/reject match what the sim numbers justified), numeric groundedness (are claimed figures actually in the sim outputs), QoS safety, and an LLM-judged groundedness pass using the cluster's own model. The scores land as an eval run **next to the episodes they grade** (Rome, RHOAI 3.6: decision correctness 0.875, numeric groundedness 1.0, QoS safety 1.0). The suite caught real defects on its first run — which is the series' closing statement: judges are workloads too, and they get measured. ROI: kWh and CO₂ saved with QoS protected by a rail, not a promise.
 
 ### Stage-to-code map
 
@@ -90,7 +91,9 @@ oc create configmap judge-agent-src   -n agent-school --from-file=agent.py=agent
 oc create configmap scorer-mcp-src    -n agent-school --from-file=server.py=agent/scorer-mcp/server.py
 ```
 
-**Console:** Import YAML, paste `302-energy-optimizer/deploy/ocp/rome/sim-rbac.yaml`.
+```
+oc apply -f deploy/ocp/rome/sim-rbac.yaml
+```
 
 **Expect:** seven ConfigMaps plus ServiceAccount `energy-optimizer` with its Role and RoleBinding.
 
@@ -98,15 +101,27 @@ oc create configmap scorer-mcp-src    -n agent-school --from-file=server.py=agen
 
 **Why:** the scorer is the course's ground truth for "did this plan help": energy efficiency as a learned function of 11 network KPIs from the published 100K-row dataset (efficiency defined as 100 minus predicted fault rate, following the source notebook). A deliberately simple model (StandardScaler + LinearRegression, r2 ~0.878) makes a teaching point: the value is not model sophistication, it is that the number the agent optimizes against is versioned, registered, and served instead of hard-coded in the prompt. Train registers it in MLflow; stage bridges it to `s3://models/...` for KServe, the same registry-to-object-store pattern as 202 and 301.
 
-**Do (Console):** Import YAML, paste the two Jobs from `job-train-scorer.yaml` one at a time: first `train-sustainability`, and after it completes, `stage-sustainability`.
+**Do:** the file holds two Jobs; the stage Job waits for nothing, so apply it only after training completes:
 
-**Expect:** the train log reports r2 ~0.878 and registers `sustainability-energy-efficiency` v1; the stage log confirms the upload. Record it in AI hub, Models, Registry as on Rome/Venice.
+```
+oc apply -f deploy/ocp/rome/job-train-scorer.yaml      # creates train-sustainability and stage-sustainability
+oc logs -f job/train-sustainability -n agent-school
+oc logs -f job/stage-sustainability -n agent-school
+```
+
+If `stage-sustainability` ran before training finished, delete it and apply the file again.
+
+**Expect:** the train log reports `[eval] mae=3.778 rmse=4.900 r2=0.8784` and ends `Created version 'N' of model 'sustainability-energy-efficiency'` (N grows on re-runs). The stage log lists seven `up sustainability-energy-efficiency/1/...` uploads and ends `UPLOADED 7`: like 202 and 301, the stage script serves **version 1**, so re-training adds registry versions without changing what is served. The model is in AI hub, Models, Registry.
 
 ## Step 3: Serve the scorer and govern the route
 
 **Why:** the served scorer becomes a governed tool, exactly like 301's risk scorer: `sustainability-scorer` serves the model over the V2 protocol, `scorer-mcp` wraps it as an MCP tool, and the gateway policies publish it at `/score` with authentication by ServiceAccount token and authorization for exactly `energy-optimizer` and `judge-agent`. The agent never talks to the predictor directly; every efficiency score in every episode passed a policy enforcement point with an identity attached. Governance of tools, not trust in agents, is the series' through-line, and here you build it a second time in twenty minutes, which is the proof it is a pattern.
 
-**Do (Console):** Import YAML, paste `serving.yaml`, then `scorer-mcp.yaml`, then `scorer-gateway-policies.yaml`.
+**Do:**
+
+```
+for f in serving scorer-mcp scorer-gateway-policies; do oc apply -f deploy/ocp/rome/$f.yaml; done
+```
 
 **Expect:** InferenceService `sustainability-scorer` **Ready** (pip-at-startup, ~2 minutes); `scorer-mcp` Ready; AuthPolicy `scorer-authn` Accepted and Enforced. All the 202 MLServer findings apply (`MLSERVER_PARALLEL_WORKERS=0`, headless predictor Service so call `:8080`).
 
@@ -114,34 +129,61 @@ oc create configmap scorer-mcp-src    -n agent-school --from-file=server.py=agen
 
 **Why:** the judge is the qualitative check on the optimizer's plans, and it runs through Llama Stack rather than raw chat completions: the harness gives it a structured Responses-style interface over the same in-cluster model. Architecturally it is one more A2A agent (agent card at `/.well-known/agent.json`, own SA, own Deployment) that consumes the same governed `/score` route as the optimizer, so both the doer and the checker measure with the same governed instrument. `enableServiceLinks: false` matters here for the same port-injection reason as llama-stack itself.
 
-**Do (Console):** Import YAML, paste `judge.yaml`.
+**Do:**
+
+```
+oc apply -f deploy/ocp/rome/judge.yaml
+```
 
 **Expect:** Deployment `judge-agent` Ready.
 
 ## Step 5: Run an optimization episode
 
-**Why:** this is the course's autonomy loop in action, and every part of it is bounded. The agent proposes cell-sleep windows, then **simulates before acting**: it submits `cell-sleep-sim-*` Jobs under its scoped SA (watch them appear; an agent is creating workloads, using exactly the permission you granted in Step 1), reads their logs, scores the outcome through `/score`, and iterates. The gates are explicit env-config numbers, not prompt language: `MIN_SAVINGS_PCT=3.0` (the plan must be worth it), `MAX_QOS_DROP_PCT=0.5` (the plan must not hurt users), `HARD_QOS_FLOOR_PCT=2.0` (the rail nothing overrides), `MAX_ROUNDS=3` (bounded iteration, bounded spend). The accepted CHANGE_PLAN with its round number and windows is the episode's auditable output, and the whole episode is one MLflow record.
+**Why:** this is the course's autonomy loop in action, and every part of it is bounded. The agent proposes cell-sleep windows, then **simulates before acting**: it submits `sim-<episode>-r<round>` Jobs under its scoped SA, admitted through the Kueue queue (watch them appear; an agent is creating workloads, using exactly the permission you granted in Step 1), reads their logs, scores the outcome through `/score`, and iterates. The gates are explicit env-config numbers, not prompt language: `MIN_SAVINGS_PCT=3.0` (the plan must be worth it), `MAX_QOS_DROP_PCT=0.5` (the plan must not hurt users), `HARD_QOS_FLOOR_PCT=2.0` (the rail nothing overrides), `MAX_ROUNDS=3` (bounded iteration, bounded spend: the loop allows one extra round of headroom for the judge's revisions, so at most four). The accepted CHANGE_PLAN with its round number and windows is the episode's auditable output, and the whole episode is one MLflow record.
 
-**Do (Console):** Import YAML, paste `job-optimize.yaml`.
+**Do:**
 
-**Expect:** the episode takes 5 to 10 minutes and its log ends with `CHANGE_PLAN {"episode": ..., "accepted_round": N, "windows": [...]}`; the episode is in Experiments `302-energy-optimizer`. On the reference runs the plan was accepted in round 1.
+```
+oc apply -f deploy/ocp/rome/job-optimize.yaml
+oc logs -f job/optimize-episode -n agent-school
+oc get jobs -n agent-school -l app=cell-sleep-sim -w     # the agent's own simulation Jobs, admitted through Kueue
+```
 
-To mirror 301's negative-then-positive discipline, re-run once with a tightened gate (for example `MIN_SAVINGS_PCT=15`) and watch the episode end unaccepted, audited, before restoring the defaults. A gate you have only ever seen open is not a gate.
+**Expect:** each round logs `[propose] round N [...]`, `[dispatch] job sim-<episode>-rN submitted through Kueue` and an `[arbiter]` verdict; the episode ends with `CHANGE_PLAN {"episode": ..., "accepted_round": N, "windows": [...]}`. On Rome it took about 3.5 minutes and was accepted in round 1: sleeping cells 0 to 2 from 01:00 to 05:00 cut 93.38 kWh to 88.60 kWh (5.12% saved, 2.39 kg CO2) with 0% QoS dropped; the arbiter recorded `quant_ok: true`, judge `accept`, `override: false`. The episode, each round and each simulation are runs in Experiments `302-energy-optimizer`.
+
+**Then prove the gate closes.** Re-run once with a tightened gate and watch the episode end unaccepted, audited:
+
+```
+oc delete job optimize-episode -n agent-school
+sed 's/MIN_SAVINGS_PCT, value: "3.0"/MIN_SAVINGS_PCT, value: "15"/' \
+  deploy/ocp/rome/job-optimize.yaml | oc apply -f -        # MIN_SAVINGS_PCT=15 for this run only
+oc logs -f job/optimize-episode -n agent-school
+```
+
+**Expect:** every round is rejected with both signals agreeing (`quant_ok: false`, judge `revise`). On Rome the agent widened the windows to 00:00 to 06:00 and lifted savings to 7.67%, still short of 15%, then proposed the same windows again; after four rounds the log ends `NO_PLAN after 4 rounds (MAX_ROUNDS=3 + 1 for revisions)` and nothing changes on the network. A gate you have only ever seen open is not a gate. The next `oc apply -f deploy/ocp/rome/job-optimize.yaml` runs with the default 3.0 again.
 
 ## Step 6: GenAI evaluation
 
 **Why:** the optimizer's own gates say a plan passed; the eval asks the harder question of whether the agent **decided well**. It replays recent episodes and scores them on independent axes: decision correctness (did accept/reject match what the sim numbers justified), numeric groundedness (are the claimed figures actually in the sim outputs), QoS safety, and an LLM-judged groundedness pass using the cluster's own model. The scores land as an eval run in the same experiment, next to the episodes they grade. Agents that grade agents, with the grades stored as platform data, is the series' closing statement, and the numbers below from the reference run give you a baseline to compare against.
 
-**Do (Console):** Import YAML, paste `job-genai-eval.yaml`.
+**Do:**
 
-**Expect:** log ends with `EVAL_METRICS {...}` and `GENAI_EVAL_OK`. Reference metrics from the Venice run: `{"decision_correctness": 0.75, "groundedness_numeric": 0.875, "qos_safety": 0.875, "llm_groundedness": 1, "llm_scored": 8}`. Inspect per-episode scores in the Experiments UI.
+```
+oc apply -f deploy/ocp/rome/job-genai-eval.yaml
+oc logs -f job/genai-eval -n agent-school
+```
+
+**Expect:** the log shows `DATASET_OK 302-judge-groundedness 8 records`, `JUDGE_REGISTERED verdict-groundedness`, `TRACE_PROBE OK` and an `EVAL_RUN_ID`, and ends with `EVAL_METRICS {...}` and `GENAI_EVAL_OK native` (MLflow's own `genai.evaluate()` harness ran; `GENAI_EVAL_OK manual` means it fell back to the plain-run path). On Rome: `{"qos_safety/mean": 1.0, "groundedness_numeric/mean": 1.0, "decision_correctness/mean": 0.875}`. EVAL_METRICS lists the three numeric scorers; the LLM judge's yes/no verdict (`verdict-groundedness`) is an assessment on each row's trace, next to the numeric ones (Experiments, `302-energy-optimizer`, Traces tab).
+
+Read those verdicts critically. On Rome the LLM judge said **no** on most rows while numeric groundedness passed all of them. Its rationale shows why: the judge agent cites a fault rate it got from its own `/score` call (efficiency is 100 minus the fault rate), but the eval row only carries the thresholds and the proposal, so the grader cannot see that number and calls it ungrounded. It is the same lesson as 201: a grader is only as good as the evidence you hand it. Closing the gap means passing the score output into the judge's response or the eval row.
 
 ## Troubleshooting
 
 - Optimizer cannot create sim Jobs: `sim-rbac.yaml` missing or the Job's `serviceAccountName` changed.
 - Judge/optimizer 401 at `/score`: expected for other identities; for these two, check the AuthPolicy pattern matches their SA names exactly.
 - llama-stack crash with a port parse error: `enableServiceLinks: false` was dropped from the Deployment.
-- Eval judge timeouts: the LLM judge calls the model through the in-cluster endpoint; confirm the 101-era `llm-credentials` URL still resolves and the model pod is Ready.
+- Eval judge timeouts: the LLM judge calls the model through MaaS with the `llm-credentials` key; confirm the key is valid and the model is Ready in `telco-aix`.
+- An episode prints more rounds than `MAX_ROUNDS`: expected; the loop keeps one extra round for the judge's revisions.
 
 ## Cleanup
 

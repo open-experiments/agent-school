@@ -5,17 +5,28 @@ Runs as deploy/ocp/rome/job-import-pipeline.yaml (ConfigMap-mounted at
 the pod's ServiceAccount token and the OpenShift service CA — the plain
 8888 port is NetworkPolicy-restricted (Rome, RHOAI 3.5 EA2 finding).
 
-Idempotent-ish: if the pipeline already exists, uploads a new version
-instead; runs are numbered by the RUN_NAME env (default fraud-brf-run-1).
+Re-runnable: if the pipeline already exists, uploads a new version
+instead, named by VERSION_NAME or, by default, by the upload time (version
+names must be unique, so a fixed default fails with 409 on the second run).
+Runs are named by the RUN_NAME env (default fraud-brf-run-1).
 """
 import os
 import subprocess
 import sys
+import time
 
 subprocess.run([sys.executable, "-m", "pip", "install", "-q",
                 "kfp==2.17.0"], check=True)
 
 import importlib.util
+
+# KFP reuses cached step outputs when a step's inputs are unchanged, so a
+# re-run goes green in a minute without training. ENABLE_CACHING=false
+# compiles the pipeline with caching off, so every step runs again. (The
+# client's run-time enable_caching flag does not apply to runs of an
+# uploaded pipeline version; the compile-time default does.)
+if os.environ.get("ENABLE_CACHING", "").lower() == "false":
+    os.environ["KFP_DISABLE_EXECUTION_CACHING_BY_DEFAULT"] = "true"
 
 import kfp
 from kfp import compiler
@@ -40,7 +51,7 @@ if existing:
     pid = existing[0].pipeline_id
     v = c.upload_pipeline_version(
         "/tmp/p.yaml", pipeline_id=pid,
-        pipeline_version_name=os.environ.get("VERSION_NAME", "v-update"))
+        pipeline_version_name=os.environ.get("VERSION_NAME") or time.strftime("v-%Y%m%d-%H%M%S"))
     vid = v.pipeline_version_id
 else:
     p = c.upload_pipeline(

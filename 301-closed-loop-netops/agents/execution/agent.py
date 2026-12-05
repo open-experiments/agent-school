@@ -287,19 +287,19 @@ class ExecutionExecutor(AgentExecutor):
 CARD = AgentCard(
     name="execution",
     description=("Closed-loop NetOps Execution worker: actuates the "
-                 "governed remediation plan with real Ansible playbooks "
-                 "against the fiveg-core NFs, under a namespace-scoped "
-                 "Role and a code-enforced approval gate. No LLM."),
+                 "governed remediation plan via the MCP playbook server "
+                 "through the Kuadrant gateway, under a code-enforced "
+                 "approval gate. Holds no fiveg-core RBAC. No LLM."),
     url=os.environ.get("A2A_PUBLIC_URL",
                        "http://execution-agent.agent-school.svc.cluster.local:8080/"),
-    version="0.1.0",
+    version="0.2.0",
     default_input_modes=["text"], default_output_modes=["text"],
     capabilities=AgentCapabilities(streaming=False),
     skills=[AgentSkill(
         id="execute", name="execute",
         description="Execute a planned loop iteration (loop_id=<id>; add "
                     "'approve' to pass the human gate).",
-        tags=["netops", "execution", "ansible", "governance"])])
+        tags=["netops", "execution", "mcp", "governance"])])
 
 app = A2AStarletteApplication(
     agent_card=CARD,

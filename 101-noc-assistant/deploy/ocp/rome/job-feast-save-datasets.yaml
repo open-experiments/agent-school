@@ -34,7 +34,7 @@ spec:
             - -c
             - >
               export HOME=/tmp PIP_NO_CACHE_DIR=1;
-              pip install -q feast pandas pyarrow "dask[dataframe]" &&
+              pip install -q "feast==0.66.0" pandas pyarrow "dask[dataframe]" &&
               python3 /src/save_datasets.py
           volumeMounts:
             - {name: src, mountPath: /src}

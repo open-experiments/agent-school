@@ -1,6 +1,6 @@
 # Course 301 Execution Manual: Closed-Loop NetOps
 
-A step-by-step guide for the largest course: an autonomous Diagnostic, Planning, Execution, Validation loop over a stand-in 5G core, with externalized state (Redis), a governed MCP tool boundary (Kuadrant AuthPolicies on a dedicated Gateway), an external reasoning service in its own trust domain, and a quant+qual co-decision (risk model + LLM judge) in front of every plan.
+A step-by-step guide for the largest course, on Red Hat OpenShift AI 3.6: an autonomous Diagnostic, Planning, Execution, Validation loop over a stand-in 5G core, with externalized state (Redis), a governed MCP tool boundary (Kuadrant AuthPolicies on a dedicated Gateway), an external reasoning service in its own trust domain, and a quant+qual co-decision (risk model + LLM judge) in front of every plan.
 
 Every step has three parts: **Why** explains what the step is for and what it means in the architecture, **Do** gives the exact action, and **Expect** gives the success signal. This is the course where the platform pieces meet. Budget a half day the first time.
 
@@ -8,7 +8,8 @@ Every step has three parts: **Why** explains what the step is for and what it me
 
 | What | Where |
 |---|---|
-| The five agents + MCP servers | Console (`rome` or `venice`), project `agent-school`: Deployments `diagnostic-agent`, `planning-agent`, `execution-agent`, `validation-agent`, `plan-judge-agent`, `mcp-playbook`, `risk-scorer-mcp`, `loop-state`, `llama-stack` |
+| The whole course, replayed | Course site, 301 card, **Open interactive lab** (recorded on Rome, RHOAI 3.6) |
+| The five agents + MCP servers | Console, project `agent-school`: Deployments `diagnostic-agent`, `planning-agent`, `execution-agent`, `validation-agent`, `plan-judge-agent`, `mcp-playbook`, `risk-scorer-mcp`, `loop-state`, `llama-stack` |
 | The actuation target | Project `fiveg-core`: Deployments `amf`, `smf`, `upf` |
 | The external reasoner | Project `think-tank`: Deployment `think-tank` |
 | Gateway governance | Project `agent-school`, resources AuthPolicy `mcp-playbook-authn` and `plan-scorer-authn` (both Accepted + Enforced), RateLimitPolicies, HTTPRoutes on Gateway `netops-gateway` |
@@ -80,7 +81,7 @@ With clean telemetry the correct plan is "no remediation needed," and the co-dec
 | The agents | D/P/E/V + judge over A2A | [`agents/diagnostic/`](./agents/diagnostic/), [`planning/`](./agents/planning/), [`execution/`](./agents/execution/), [`validation/`](./agents/validation/), [`judge/`](./agents/judge/) |
 | Actuation | gateway + audited playbooks only | [`agents/mcp-playbook/server.py`](./agents/mcp-playbook/server.py), [`agents/execution/playbooks/`](./agents/execution/playbooks/), [`deploy/ocp/rome/mcp-gateway-policies.yaml`](./deploy/ocp/rome/mcp-gateway-policies.yaml) |
 | Proof of loop | smoke chain, STATE_OK / CHAIN_OK | [`agents/planning/smoke_chain.py`](./agents/planning/smoke_chain.py), [`deploy/ocp/rome/job-smoke-chain.yaml`](./deploy/ocp/rome/job-smoke-chain.yaml) |
-| Audit | co-decision params in experiment | MLflow experiment `301-closed-loop`, [`RUNBOOK-quantqual.md`](./deploy/ocp/rome/RUNBOOK-quantqual.md) |
+| Audit | co-decision params in experiment | MLflow experiment `301-closed-loop`; the drill in Step 8 ([`agents/planning/drive_loop.py`](./agents/planning/drive_loop.py)) |
 
 ## Prerequisites (verify before you start)
 
@@ -93,15 +94,17 @@ With clean telemetry the correct plan is "no remediation needed," and the co-dec
 
 **Why:** the namespaces ARE the architecture diagram. `agent-school` holds the agents, `fiveg-core` is the actuation target (the "network" the loop is allowed to touch, and the only thing it can touch), and `think-tank` models an external reasoning provider: separate namespace, separate ServiceAccounts, separate secrets, no shared objects. The think-tank gets its own copy of the LLM credentials even though the values are identical, because trust domains that share Secret objects are not separate trust domains. `loop-state-auth` is generated fresh per cluster; state-store credentials are infrastructure, never repo content.
 
-**Do (Console):** Administration, Namespaces: create `fiveg-core` (label `app.kubernetes.io/part-of=agent-school-target`) and `think-tank` (label `app.kubernetes.io/part-of=agent-school-external`), if 101 did not already create them.
+**Do:** create the two namespaces if 101 did not already, then the secrets:
 
 ```
+oc create namespace fiveg-core && oc label namespace fiveg-core app.kubernetes.io/part-of=agent-school-target
+oc create namespace think-tank && oc label namespace think-tank app.kubernetes.io/part-of=agent-school-external
 oc create secret generic loop-state-auth -n agent-school \
   --from-literal=password="$(openssl rand -hex 16)"
 oc apply -f ../shared/manifests/rome/rhoai-3.6/maas-keys.yaml   # llm-credentials (MaaS key) in both namespaces
 ```
 
-**Expect:** both namespaces exist with their labels; both secrets exist.
+**Expect:** both namespaces exist with their labels; both secrets exist. Create `loop-state-auth` once: regenerating it under a running loop changes the Redis password the agents already hold.
 
 ## Step 2: Source ConfigMaps (all of them, once)
 
@@ -129,10 +132,11 @@ oc create configmap loop-smoke-src       -n agent-school --from-file=smoke_loop.
 oc create configmap validate-smoke-src   -n agent-school --from-file=smoke_validate.py=agents/validation/smoke_validate.py
 oc create configmap remediation-train-src -n agent-school --from-file=train.py=training/train_remediation_risk.py
 oc create configmap remediation-stage-src -n agent-school --from-file=stage_model.py=serving/stage_model.py
+oc create configmap quantqual-drill-src  -n agent-school --from-file=drive_loop.py=agents/planning/drive_loop.py
 oc create configmap llama-stack-config-302 -n agent-school --from-file=run.yaml=../302-energy-optimizer/agent/run.yaml
 ```
 
-**Expect:** sixteen ConfigMaps created without error.
+**Expect:** seventeen ConfigMaps created without error. To change a running agent later, update its ConfigMap and restart it (`oc rollout restart deploy/<agent>`): the code is read once at startup.
 
 ## Step 3: Infrastructure tier
 
@@ -142,23 +146,34 @@ oc create configmap llama-stack-config-302 -n agent-school --from-file=run.yaml=
 - `execution-rbac.yaml`: binds Execution's identity to what it may touch. Note what is missing: no cluster roles, no wildcard verbs.
 - `think-tank.yaml`: the external reasoner as an MCP server over streamable HTTP. Planning knows only its URL; the wire contract would be identical if this ran off-cluster, which is the point of the boundary.
 - `netops-gateway.yaml` + `mcp-playbook.yaml` + `mcp-gateway-policies.yaml`: the governed tool path. The playbook MCP server runs under the `playbook-actuator` SA (the only identity bound to `nf-actuator`), an HTTPRoute publishes it on the course's own Gateway, and the AuthPolicy authenticates callers by ServiceAccount token and authorizes exactly `execution-agent`, with a RateLimitPolicy capping actuation. Agents do not get network power; one route does, and policy decides who may call it.
-- `llama-stack.yaml`: the harness runtime the plan-judge uses (Responses-style API over the same model). It runs as a plain Deployment because the EA operator path is Removed; `enableServiceLinks: false` is load-bearing (the Service named `llama-stack` would otherwise inject `LLAMA_STACK_PORT=tcp://...` and crash the server's port parsing).
+- `llama-stack.yaml`: the harness runtime the plan-judge uses (Responses-style API over the same model). It runs as a plain Deployment; `enableServiceLinks: false` is load-bearing (the Service named `llama-stack` would otherwise inject `LLAMA_STACK_PORT=tcp://...` and crash the server's port parsing).
 
-**Do (Console):** Import YAML, paste from `301-closed-loop-netops/deploy/ocp/rome/`, in this order: `state-store.yaml`, `fiveg-core.yaml`, `execution-rbac.yaml`, `execution.yaml`, `think-tank.yaml`, `netops-gateway.yaml`, `mcp-playbook.yaml`, `mcp-gateway-policies.yaml`, then `../302-energy-optimizer/deploy/ocp/rome/llama-stack.yaml`.
+**Do:** in this order, from `301-closed-loop-netops/` (as in Step 2; every command below assumes it):
 
-**Expect:** `loop-state`, `execution-agent`, `think-tank`, `mcp-playbook`, and `llama-stack` pods Ready (pip-at-startup makes first boot a few minutes each; `llama-stack` can take up to 10). AuthPolicy `mcp-playbook-authn` shows Accepted and Enforced. AMF/SMF/UPF pods Running in `fiveg-core`.
+```
+for f in state-store fiveg-core execution-rbac execution think-tank netops-gateway mcp-playbook mcp-gateway-policies; do
+  oc apply -f deploy/ocp/rome/$f.yaml
+done
+oc apply -f ../302-energy-optimizer/deploy/ocp/rome/llama-stack.yaml
+```
+
+**Expect:** `loop-state`, `execution-agent`, `think-tank`, `mcp-playbook`, and `llama-stack` pods Ready (pip-at-startup makes first boot a few minutes each; `llama-stack` can take up to 10). AuthPolicy `mcp-playbook-authn` and RateLimitPolicy `mcp-playbook-ratelimit` show Accepted and Enforced. AMF/SMF/UPF pods Running in `fiveg-core`. Gateway `netops-gateway` shows `Accepted=True, Programmed=False` on bare-metal SNO: no external address, which is fine because every call is east-west through its ClusterIP Service.
 
 ## Step 4: The agents
 
 **Why:** the loop's four stages plus the judge, each an A2A server (they expose `/.well-known/agent.json`, the standard agent card) under its own ServiceAccount. Read the env blocks in the files; they ARE the wiring diagram: every agent gets the state store URL, Diagnostic additionally reads the Feast online store (101's anomaly verdicts are its input), Planning gets the think-tank MCP URL, the governed `/plan-score` gateway URL, the judge URL, and its two thresholds (`QUANT_RISK_CEILING`, the co-decision gate, and `HARD_RISK_FLOOR`, the rail no consensus can override), Validation gets Execution's URL to verify what actually happened. Separate Deployments per stage is deliberate: each stage scales, fails, and gets replaced independently, and each has exactly the permissions its stage needs.
 
-**Do (Console):** Import YAML, paste `diagnostic.yaml`, `planning.yaml`, `validation.yaml`, `judge.yaml`.
+**Do:**
+
+```
+for f in diagnostic planning validation judge; do oc apply -f deploy/ocp/rome/$f.yaml; done
+```
 
 **Expect:** all five agent Deployments (including `execution-agent` from Step 3) Ready within ~5 minutes.
 
 ## Step 5: Train, stage, and serve the risk model
 
-**Why:** this is the **quantitative half of the co-decision**. LLM judges are persuadable; a GradientBoostingRegressor trained on 101's real per-minute KPI series is not. The training Job registers `netops-remediation-risk` in MLflow (expect r2 near 0.97, both reference clusters landed at 0.9714), the registry step makes it a named versioned asset, the stage Job copies the artifacts to MinIO, and KServe serves it exactly like 202's fraud model. The data ships as one gzipped ConfigMap because the four raw files would blow the 1 MB ConfigMap ceiling once base64-inflated; gzip fits the whole real dataset in ~380 KB, a practical trick worth remembering.
+**Why:** this is the **quantitative half of the co-decision**. LLM judges are persuadable; a GradientBoostingRegressor trained on 101's real per-minute KPI series is not. The training Job registers `netops-remediation-risk` in MLflow (expect r2 near 0.97; Rome on RHOAI 3.6 landed at 0.9714 again, matching both earlier clusters), the registry step makes it a named versioned asset, the stage Job copies the artifacts to MinIO, and KServe serves it exactly like 202's fraud model. The data ships as one gzipped ConfigMap because the four raw files would blow the 1 MB ConfigMap ceiling once base64-inflated; gzip fits the whole real dataset in ~380 KB, a practical trick worth remembering.
 
 **Do:**
 
@@ -168,29 +183,74 @@ tar -czf /tmp/remdata.tgz -C ../101-noc-assistant/data \
 oc create configmap remediation-train-data -n agent-school --from-file=data.tgz=/tmp/remdata.tgz
 ```
 
-**Console:** Import YAML, paste `job-train-risk.yaml`. After it completes, verify the model in AI hub, Models, Registry (`netops-remediation-risk` v1) and promote it. Then paste `job-stage-risk.yaml` (log ends `UPLOADED n`), then `serving.yaml`.
+```
+oc apply -f deploy/ocp/rome/job-train-risk.yaml   && oc logs -f job/train-remediation-risk -n agent-school
+oc apply -f deploy/ocp/rome/job-stage-risk.yaml   && oc logs -f job/stage-remediation-risk -n agent-school
+oc apply -f deploy/ocp/rome/serving.yaml
+```
 
-**Expect:** train log shows `[eval] r2=0.97 mae=0.02` and `Created version '1'`; InferenceService `netops-remediation-risk` reaches **Ready**.
+**Expect:** the train log shows `[eval] r2=0.9714 mae=0.0235 rows=8646` and two probes that prove the model is calibrated: `restart_smf` on a saturated SMF scores about 0.82 (high), `scale_amf` on a healthy AMF about 0.14 (low). It ends `Created version 'N' of model 'netops-remediation-risk'` (N grows on re-runs). The stage log lists seven `up netops-remediation-risk/1/...` uploads and ends `UPLOADED 7`; the stage script serves **version 1** by design, so re-training adds registry versions without changing what is served. InferenceService `netops-remediation-risk` reaches **Ready** (AI hub, Models, Deployments).
 
 ## Step 6: The governed scorer tool and the judge path
 
 **Why:** the risk model must not be a private convenience of Planning; it is a governed tool. The `risk-scorer-mcp` server wraps the served model as an MCP tool, and the gateway policies publish it at `/plan-score` with authentication by SA token and authorization for exactly two identities: `planning-agent` and `plan-judge-agent`. Every plan score therefore passes a policy enforcement point with an identity attached, and the RateLimitPolicy caps scoring throughput. Try calling the route from any other pod and the gateway denies it; that denial is the feature.
 
-**Do (Console):** Import YAML, paste `scorer-mcp.yaml`, then `scorer-gateway-policies.yaml`.
+**Do:**
 
-**Expect:** `risk-scorer-mcp` Ready; AuthPolicy `plan-scorer-authn` Accepted and Enforced.
+```
+oc apply -f deploy/ocp/rome/scorer-mcp.yaml
+oc apply -f deploy/ocp/rome/scorer-gateway-policies.yaml
+```
+
+**Expect:** `risk-scorer-mcp` Ready; AuthPolicy `plan-scorer-authn` and RateLimitPolicy `plan-scorer-ratelimit` Accepted and Enforced.
 
 ## Step 7: Drive the loop
 
 **Why:** the smoke chain proves the loop end to end: Diagnostic reads the feature store and writes its record to Redis, Planning pulls that record, consults the think-tank for the remediation flow, scores every step through the governed `/plan-score` route, co-decides with the judge, and stores the plan; the chain Job then reads the loop record back from Redis and asserts its status. With clean telemetry the correct plan is "no remediation needed" and the co-decision stays quiet, which is itself the lesson: an honest loop does nothing when nothing is wrong. The override drill afterward is the negative-then-positive discipline: tighten the quant gate until it holds a plan the judge clears, and watch the disagreement produce an audited override record instead of silent autonomy. Autonomy, consensus, override, and the hard rail all become **parameters in the experiment record**, which is what makes the loop reviewable.
 
-**Do (Console):** Import YAML, paste `job-smoke-chain.yaml`.
+**Do:**
 
-**Expect:** the Job completes with `STATE_OK status=planned ...` and `CHAIN_OK <loop-id>` in its log.
+```
+oc apply -f deploy/ocp/rome/job-smoke-chain.yaml && oc logs -f job/smoke-chain -n agent-school
+```
 
-For the full consensus and override evidence, follow `RUNBOOK-quantqual.md` step 6: drive the loop with an actionable scenario, read `[codecide]` lines from the planning-agent log, then `oc set env deploy/planning-agent QUANT_RISK_CEILING=0.3`, re-drive (quant now holds a medium-risk step, judge accepts, `override=true`, audited), and restore `QUANT_RISK_CEILING=0.66`. Both episodes land in Experiments `301-closed-loop` with params `judge_decision`, `quant_ok`, `override`, `hard_risk_rail`, `autonomous`.
+**Expect:** the log prints the stored plan (`"steps": []`, `"risk": "low"`, summary "No remediation actions are required ...") and ends with `STATE_OK status=planned ...` and `CHAIN_OK <loop-id>`.
 
 The remaining smoke Jobs (`job-smoke-diagnostic.yaml`, `job-smoke-loop.yaml`, `job-smoke-validate.yaml`) exercise stages individually; run them the same way whenever you touch one stage.
+
+## Step 8: The co-decision drill — consensus, then override
+
+**Why:** clean telemetry proves the loop is honest, but not that the co-decision works. The drill Job seeds a synthetic diagnosed record (an AMF registration storm, marked `synthetic_drill=true`) and drives Planning over A2A, so the whole co-decision runs for real: the think-tank proposes a flow, every step is scored through the governed `/plan-score` route, the judge rules, and the arbiter records the episode in MLflow. The arbiter's rules are four lines of code in [`agents/planning/agent.py`](./agents/planning/agent.py):
+
+- `quant_ok` = the riskiest step scores below `QUANT_RISK_CEILING` (default 0.66);
+- `autonomous` = the judge accepts **and** no step reaches `HARD_RISK_FLOOR` (0.85), the rail nothing overrides;
+- `override` = the judge and the quant gate disagree; the plan is then held for a human and the disagreement is written down;
+- the judge's decision is `final`.
+
+The ceiling is a parameter, so the drill moves it to show both outcomes.
+
+**Do (episode 1, consensus):**
+
+```
+oc apply -f deploy/ocp/rome/job-quantqual-drill.yaml && oc logs -f job/quantqual-drill -n agent-school
+```
+
+**Do (episode 2, override):** raise the ceiling above the plan's riskiest step but below the hard rail, re-run, and restore:
+
+```
+oc set env deploy/planning-agent -n agent-school QUANT_RISK_CEILING=0.84
+oc rollout status deploy/planning-agent -n agent-school
+oc delete job quantqual-drill -n agent-school && oc apply -f deploy/ocp/rome/job-quantqual-drill.yaml
+oc logs -f job/quantqual-drill -n agent-school
+oc set env deploy/planning-agent -n agent-school QUANT_RISK_CEILING=0.66
+```
+
+**Expect:** each log goes `DRILL_SEEDED loop <id> scenario amf_registration_storm`, `PLAN_OK`, a `CODECISION` block, `STATUS planned`, `DRILL_OK <id>`. On Rome the plan was `scale_amf` (risk 0.228, low) and `restart_smf` (0.815, high):
+
+- Episode 1: `quant_ok: false` (0.815 is over 0.66) and the judge said `revise`. Consensus: `final: revise`, `override: false`, nothing runs.
+- Episode 2: `quant_ok: true` (0.815 is under 0.84) but the judge still said `revise`. Disagreement: `override: true`, `approval_required: true`, `autonomous: false`, with the note "judge held for approval what the quant gate would have cleared: ... high-risk restart of the SMF (0.815) ...".
+
+Each episode is a run in Experiments `301-closed-loop` with params `judge_decision`, `quant_ok`, `override`, `hard_risk_rail`, `autonomous`. The plan comes from an LLM, so its steps and scores can differ on your cluster: pick the episode-2 ceiling between your plan's riskiest score and 0.85. (Lowering the ceiling instead, as the older runbook does, only produces an override when the judge **accepts** a step the quant gate holds.)
 
 ## Troubleshooting
 
@@ -198,7 +258,9 @@ The remaining smoke Jobs (`job-smoke-diagnostic.yaml`, `job-smoke-loop.yaml`, `j
 - Gateway calls return 401/403: expected for any identity other than the ones in the AuthPolicy patterns; if a legit agent is denied, its SA name changed.
 - Judge errors against llama-stack: confirm `llama-stack` is Ready and `enableServiceLinks: false` is still on both the judge and llama-stack Deployments.
 - Builds or pipelines stuck: those are 101/202 prerequisites; see their manuals.
+- A source change has no effect: agents read their ConfigMap once at startup; restart the Deployment.
+- The drill never shows an override: the judge and the quant gate agreed. Move `QUANT_RISK_CEILING` across your plan's riskiest score (below 0.85) and re-run.
 
 ## Cleanup
 
-Delete the smoke Jobs. The agents, gateways, and served model are the course deliverable; keep them for 302, which reuses llama-stack and the gateway.
+Delete the smoke and drill Jobs, and make sure `QUANT_RISK_CEILING` is back at 0.66. The agents, gateways, and served model are the course deliverable; keep them for 302, which reuses llama-stack and the gateway.

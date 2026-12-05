@@ -472,7 +472,7 @@ Also seen: after the KubeletConfig reboot the CPU model crash-looped
 (`HFValidationError ... '/mnt/models'`): its model-car sidecar restarted
 before the main container. Deleting the pod fixed it.
 
-## G-8 — AI gateway in front of MaaS: four surprises
+## G-8 — AI gateway in front of MaaS: five surprises
 
 Praxis AI (`shared/manifests/rome/rhoai-3.6/ai-gateway/`) now sits in front
 of MaaS and keeps short turns on the CPU model. Wiring 101 and 201 to it
@@ -496,6 +496,13 @@ cancelled DNS lookup of `maas-db`, one 500 from the MaaS gateway). The route
 checker first read any failure as a bad key, so 101's first pod got a 401.
 It now denies only on MaaS's 401/403, retries once, and otherwise sends the
 request to MaaS, which checks the key itself.
+
+Taking a model out of MaaS has a tail: after removing `maas-default-gateway`
+from small-cpu's `router.gateway.refs`, KServe kept the generated
+`small-cpu-kserve-route` HTTPRoute bound to both gateways and reported the
+LLMInferenceService `Ready=False` (HTTPRoutesNotReady), though the model
+served fine. Deleting the KServe-owned route made KServe regenerate it with
+the one remaining gateway, and Ready went back to True.
 
 The Praxis build needs the experimental `http_callout` filter, which the
 published images leave out: `ai-gateway/build.yaml` builds it in the cluster

@@ -5,6 +5,10 @@
 set -euo pipefail
 APPS_NS=${APPS_NS:-redhat-ods-applications}
 
+server=$(oc whoami --show-server 2>/dev/null) && oc whoami >/dev/null 2>&1 || {
+  echo "Not logged in to a cluster (oc points at '${server:-nothing}'). Run oc login first."; exit 1; }
+echo "Cluster: $server as $(oc whoami)"
+
 echo "1/5 DataScienceCluster: MaaS + MCP lifecycle operator"
 oc patch datasciencecluster default-dsc --type merge -p '{"spec":{"components":{
   "aigateway":{"modelsAsAService":{"managementState":"Managed"}},

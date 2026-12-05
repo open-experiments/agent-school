@@ -1,5 +1,5 @@
 """LLM-as-a-Judge: evidence-grounding for RCA traces, judged by the
-platform's own served model (Kimi-Linear on vLLM) — no external API.
+platform's own served model (Qwen 3.6 through MaaS) — no external API.
 
 Mirrors the `evidence-grounding` judge defined in the RHOAI dashboard
 (Experiments -> 201-rca-investigator -> Judges) and logs each verdict as
@@ -113,7 +113,13 @@ def main() -> None:
         trace = client.get_trace(tid)
         spans = trace.data.spans
         root = next((s for s in spans if not s.parent_id), spans[0])
-        inputs = json.dumps(root.inputs, default=str)[:9000]
+        # The root span only holds the question; the evidence the agent saw
+        # lives in its TOOL spans. Hand the judge both, or it grades every
+        # cited number as invented.
+        evidence = [{"tool": s.name, "args": s.inputs, "result": s.outputs}
+                    for s in spans if str(s.span_type).upper().endswith("TOOL")]
+        inputs = json.dumps({"question": root.inputs, "evidence": evidence},
+                            default=str)[:24000]
         outputs = json.dumps(root.outputs, default=str)[:9000]
         feedback = judge(inputs={"request": inputs}, outputs=outputs)
         print(f"{tid} -> {feedback.value}\n  {feedback.rationale}\n")

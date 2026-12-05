@@ -69,12 +69,13 @@ flowchart LR
   ON --> T1
   ON --> T2
   REG2["Model Registry<br/>5gprod-anomaly-isolationforest"] --> T2
-  LOOP <--> LLM["vLLM on RHOAI (KServe)<br/>Qwen3.6-35B-A3B, stateless"]
+  LOOP <--> AIGW["AI gateway (Praxis AI)<br/>short turns → small CPU model"]
+  AIGW <--> LLM["MaaS → vLLM on KServe<br/>Qwen3.6-35B-A3B, stateless"]
   LOOP --> ANS["structured NOC answer<br/>cites KPIs + alerts + runbook"]
   LOOP --> TR["MLflow Traces<br/>experiment 101-noc-assistant<br/>every tool call + reasoning span"]
 ```
 
-One agent run is one Job: the pod wakes, reads the live vectors through MCP tools ([`tools/lib.py`](./tools/lib.py), served by [`tools/telemetry_mcp.py`](./tools/telemetry_mcp.py)), scores them with the registry model, reasons via the in-cluster vLLM endpoint, prints its answer, and exits — no server, no session, no state left behind. The suspended `noc-sweep` CronJob is the same image on a 15-minute schedule. **Score control lives in the traces:** every run flushes its full tool-call and reasoning trace to the `101-noc-assistant` experiment, so anomaly scores and the evidence behind every answer are queryable platform data. In 101 this is the observability surface; course 201 adds the judge that grades those traces for evidence grounding, and 302 turns judging itself into a measured suite.
+One agent run is one Job: the pod wakes, reads the live vectors through MCP tools ([`tools/lib.py`](./tools/lib.py), served by [`tools/telemetry_mcp.py`](./tools/telemetry_mcp.py)), scores them with the registry model, reasons through the AI gateway (which answers short first turns from a small CPU model and sends the rest through MaaS to Qwen on the GPU), prints its answer, and exits — no server, no session, no state left behind. The suspended `noc-sweep` CronJob is the same image on a 15-minute schedule. **Score control lives in the traces:** every run flushes its full tool-call and reasoning trace to the `101-noc-assistant` experiment, so anomaly scores and the evidence behind every answer are queryable platform data. In 101 this is the observability surface; course 201 adds the judge that grades those traces for evidence grounding, and 302 turns judging itself into a measured suite.
 
 ### Loop 3 · Resolution — act on the truth
 
@@ -100,7 +101,8 @@ flowchart LR
 | Training | IsolationForest per NF + Ray sweep | [`training/train_anomaly.py`](./training/train_anomaly.py), [`training/ray_contamination_sweep.py`](./training/ray_contamination_sweep.py) |
 | Tracking / registry | MLflow Experiments → Model Registry | experiments `5gprod-anomaly-sweep`, registered model `5gprod-anomaly-isolationforest` |
 | Serving (model) | registry model loaded as a tool | `detect_anomalies` in [`tools/lib.py`](./tools/lib.py) |
-| Serving (LLM) | stateless vLLM endpoint on KServe | `redhataiqwen36-35b-a3b-fp8` via the `llm-credentials` Secret |
+| Serving (LLM) | stateless vLLM endpoint on KServe, behind a gateway | AI gateway (`shared/manifests/rome/rhoai-3.6/ai-gateway/`) → MaaS → `redhataiqwen36-35b-a3b-fp8`; key in the `llm-credentials` Secret, URL in the `llm-endpoint` ConfigMap |
+| Tools as a service | MCP servers run and catalogued by the platform | MCPServers `noc-telemetry`, `noc-runbooks` behind the MCP gateway (Step 8) |
 | Agent runtime | one run = one Job; scheduled = CronJob | [`deploy/ocp/job-ask.yaml`](./deploy/ocp/job-ask.yaml), `noc-sweep` CronJob |
 | Score control | traces per run, judged downstream | MLflow Traces in `101-noc-assistant` (judge arrives in course 201) |
 | Resolution | runbook-guided advisory | [`runbooks/`](./runbooks/), human executes |
@@ -111,7 +113,7 @@ Work through this list in the dashboards. Every item must be true before Step 1.
 
 1. OpenShift 4.22+ with RHOAI 3.6 EA2 (or 3.5 EA2) installed from the **beta** channel; on 3.6 also apply the platform pack in `shared/manifests/rome/rhoai-3.6/` and run its `verify.sh`.  DataScienceCluster with dashboard, workbenches, aipipelines, kserve, modelregistry, feastoperator, ray, mlflowoperator all Managed, kueue **Unmanaged** (RHBOK operator installed instead). Full install narrative: `shared/manifests/rome/install-report.md`.
 2. The internal image registry is configured. Check: Console, Administration, Cluster Settings, `configs.imageregistry` shows `managementState: Managed` with a storage PVC. If it shows `Removed`, builds will sit in `New` forever. Fix (admin): create a 100Gi PVC named `image-registry-storage` in `openshift-image-registry` on your default StorageClass, then set the config to Managed, replicas 1, rolloutStrategy Recreate, storage `pvc: {claim: image-registry-storage}`.
-3. The model is served and Ready: RHOAI dashboard, AI hub, Models, Deployments shows `redhataiqwen36-35b-a3b-fp8` in project `telco-aix` (deploy it with `shared/manifests/rome/rhoai-3.6/`). On RHOAI 3.5 the reference model was Kimi-Linear (`shared/manifests/rome/vllm-kimi-linear.yaml`); any OpenAI-compatible endpoint with tool calling works, set it in the `llm-credentials` Secret.
+3. The model is served and Ready: RHOAI dashboard, AI hub, Models, Deployments shows `redhataiqwen36-35b-a3b-fp8` in project `telco-aix` (deploy it with `shared/manifests/rome/rhoai-3.6/`), and Gen AI studio, AI asset endpoints lists it as a MaaS model. The AI gateway in `shared/manifests/rome/rhoai-3.6/ai-gateway/` is installed (its README has the three commands); without it, drop the `llm-endpoint` ConfigMap in Step 2 and the agent talks to MaaS directly. On RHOAI 3.5 the reference model was Kimi-Linear (`shared/manifests/rome/vllm-kimi-linear.yaml`); any OpenAI-compatible endpoint with tool calling works, set it in the `llm-credentials` Secret.
 4. Managed MLflow is running: Console, project `redhat-ods-applications`, Deployment `mlflow` is Ready.
 5. Kueue cluster objects exist: ResourceFlavors `default-flavor` and `nvidia-gpu-flavor`, ClusterQueue `default`, and the Kueue cluster CR frameworks list is exactly `["BatchJob","PyTorchJob","RayCluster","RayJob","TrainJob"]`. Never add Deployment/Pod/StatefulSet to that list; the webhook then breaks operator-owned Deployments.
 
@@ -135,11 +137,20 @@ opendatahub.io/feast=true
 
 ## Step 2: Wiring secrets and config
 
-**Why:** this is the agent's entire external configuration, expressed as standard Kubernetes objects. The Secret tells the agent where its LLM lives; the key in it is a MaaS API key minted in-cluster by `shared/manifests/rome/rhoai-3.6/maas-keys.yaml` and written straight into the Secret, so nobody handles it by hand. The two ConfigMaps are deliberately **optional** wiring (the workloads mount them with `optional: true`): with `mlflow-tracking` present every run is traced, without it the same image runs untraced; with `feature-store-client` present the agent's telemetry tools read the live Feast online store, without it they fall back to bundled CSVs. Config decides behavior, never a code change. That is the 12-factor discipline the whole series builds on.
+**Why:** this is the agent's entire external configuration, expressed as standard Kubernetes objects. The `llm-credentials` Secret holds the agent's MaaS API key, minted in-cluster by `shared/manifests/rome/rhoai-3.6/maas-keys.yaml` and written straight into the Secret, so nobody handles it by hand (`oc apply -f shared/manifests/rome/rhoai-3.6/maas-keys.yaml` if it is not there yet). The `llm-endpoint` ConfigMap points the agent at the AI gateway instead of MaaS directly: same key, same model name, and the gateway decides per request whether a small CPU model can answer. The other two ConfigMaps are deliberately **optional** wiring (the workloads mount them with `optional: true`): with `mlflow-tracking` present every run is traced, without it the same image runs untraced; with `feature-store-client` present the agent's telemetry tools read the live Feast online store, without it they fall back to bundled CSVs. Config decides behavior, never a code change. That is the 12-factor discipline the whole series builds on.
 
 **Do (Console):** click the **+** (Import YAML) button and paste, editing nothing:
 
 ```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llm-endpoint
+  namespace: agent-school
+data:
+  LLM_BASE_URL: http://praxis.ai-gateway.svc.cluster.local:8080/v1
+  LLM_MODEL: publishers/telco-aix/models/redhataiqwen36-35b-a3b-fp8
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -157,8 +168,6 @@ metadata:
 data:
   FEAST_ONLINE_URL: https://feast-fivegprod-online.agent-school.svc.cluster.local:443
 ```
-
-Note the predictor Service is headless, so the port `:8080` in the URL is mandatory.
 
 **Expect:** three green "created" toasts.
 
@@ -211,7 +220,7 @@ oc create configmap feast-saveds-src -n agent-school \
 
 **Do (Console):** Import YAML, paste `101-noc-assistant/deploy/ocp/job-ask.yaml` and add `namespace: agent-school`. (It uses `generateName`, so the console will accept it once; to re-run, paste it again. With a terminal: `oc create -f 101-noc-assistant/deploy/ocp/job-ask.yaml`.)
 
-**Expect:** the `noc-ask-...` pod completes in about a minute. Read its log: a structured NOC answer that cites live KPI and alert data. Then open RHOAI dashboard, Experiments: the agent's episode is flushed to the `101-noc-assistant` experiment as an MLflow **trace** (Traces tab), not a run — the runs list stays empty, and that is expected. In the replay portal you see the experiment card; browse the trace itself on a live cluster.
+**Expect:** the `noc-ask-...` pod completes in about a minute. Read its log: a structured NOC answer that cites live KPI and alert data. The first model call is short, so the AI gateway answers it from the small CPU model; the rest go through MaaS to Qwen (`oc -n ai-gateway logs deploy/route-checker` shows one `cpu` line, then `maas` lines with their reasons). Then open RHOAI dashboard, Experiments: the agent's episode is flushed to the `101-noc-assistant` experiment as an MLflow **trace** (Traces tab), not a run — the runs list stays empty, and that is expected. In the replay portal you see the experiment card; browse the trace itself on a live cluster.
 
 ## Step 7: The distributed sweep (Ray + Kueue)
 
@@ -230,6 +239,22 @@ oc create configmap ray-sweep-src -n agent-school \
 
 Optionally register the trained detector in the model registry: AI hub, Models, Registry, register model `5gprod-anomaly-isolationforest` from the MLflow model (see the live Rome/Venice registry entry for the metadata fields we fill in). The registry is where a model stops being an experiment artifact and becomes a named, versioned, promotable asset other courses can reference.
 
+## Step 8: Tools as platform MCP servers
+
+**Why:** in Step 6 the agent carried its tools in-process. On RHOAI 3.6 the same tools can run as **platform MCP servers**: you declare an `MCPServer`, the MCP lifecycle operator runs it and checks its handshake, a registration Job lists it in the MCP registry, and the MCP gateway puts every server behind one URL with prefixed tool names. Tools become a governed, discoverable service; the Gen AI studio Playground, course 102's sandboxed agent and any future agent use them without carrying code, and adding a server never touches an agent.
+
+**Do:**
+
+```
+oc apply -f 101-noc-assistant/deploy/ocp/rome/genai-studio/mcp-platform.yaml \
+         -f 101-noc-assistant/deploy/ocp/rome/genai-studio/mcp-registration.yaml
+oc apply -f 101-noc-assistant/deploy/ocp/rome/genai-studio/mcp-gateway.yaml
+```
+
+(The cluster-wide gateway itself, `shared/manifests/rome/rhoai-3.6/mcp-gateway.yaml`, is applied once per cluster by an admin.)
+
+**Expect:** `oc -n agent-school get mcpservers` shows `noc-telemetry` and `noc-runbooks` Ready. Job `mcp-register` ends with `MCP_REGISTRY_OK` and AI hub, MCP servers lists both servers with their tools. Job `mcp-gateway-check` ends with `MCP_GATEWAY_OK` after listing `telemetry_get_kpi_summary`, `telemetry_detect_anomalies`, `telemetry_get_active_alerts` and `runbooks_search_runbooks` through one URL. The no-code twin of this agent, built on these servers in Gen AI studio, is in `deploy/ocp/rome/genai-studio/README.md`.
+
 ## Troubleshooting
 
 - Build stuck in `New`: internal registry not configured. See prerequisite 2.
@@ -239,4 +264,4 @@ Optionally register the trained detector in the model registry: AI hub, Models, 
 
 ## Cleanup
 
-Delete the Jobs and RayJob (or wait for their TTLs). Suspend stays on for `noc-sweep` unless you enabled it. Deleting the project removes everything, including the Feast PVCs.
+Delete the Jobs and RayJob (or wait for their TTLs); `oc delete -f` the three `genai-studio/` files from Step 8 to remove the MCP servers. Suspend stays on for `noc-sweep` unless you enabled it. Deleting the project removes everything, including the Feast PVCs.

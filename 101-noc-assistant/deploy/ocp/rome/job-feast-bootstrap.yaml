@@ -10,6 +10,11 @@
 #     --from-file=ingest.py=../../../feature_repo/ingest.py \
 #     --from-file=train_anomaly.py=../../../training/train_anomaly.py
 #
+# Feast is pinned to the version the platform's feature server runs
+# (RHOAI 3.6: 0.66.0). A store first loaded by an older Feast has online
+# tables without the columns 0.66 writes (`no column named value_text`); the
+# update_infra line after `feast apply` brings them up to date.
+#
 # Sequence inside the Job: parquet first (feast apply needs it for schema
 # inference), then apply, then engineer+push online.
 #
@@ -49,7 +54,7 @@ spec:
             - -c
             - |
               set -e
-              pip install -q feast pandas pyarrow "dask[dataframe]" scikit-learn
+              pip install -q "feast==0.66.0" pandas pyarrow "dask[dataframe]" scikit-learn
               mkdir -p /tmp/repo/data && cp /src/*.py /tmp/repo/
               REG=$(find /feast-registry -name 'registry*.db' | head -1)
               ONL=$(find /feast-online -name '*.db' | head -1)
@@ -70,6 +75,10 @@ spec:
               export FEATURE_DATA_DIR=data
               python ingest.py --no-push      # parquet first (apply needs schema)
               feast apply
+              # Bring online tables made by an older Feast up to this version's
+              # schema (0.66 adds value_text). feast apply skips this when the
+              # feature views are unchanged; Feast's own update is idempotent.
+              python -c "from feast import FeatureStore as F; s=F('.'); s._get_provider().update_infra(s.project, [], s.list_feature_views(), [], s.list_entities(), False); print('[infra] online tables match feast', __import__('feast').__version__)"
               python ingest.py                # engineer + push latest online
           volumeMounts:
             - {name: src, mountPath: /src}

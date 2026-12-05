@@ -511,7 +511,10 @@ def run_episode():
                       judge_note,
                       "extend night windows or add cells if savings "
                       "too low; shrink windows if QoS dropped"))
-    print("NO_PLAN after", MAX_ROUNDS, "rounds", flush=True)
+    # The loop allows MAX_ROUNDS + 1 rounds (one round of headroom for judge
+    # revisions); report the rounds actually run, not the setting.
+    print("NO_PLAN after", round_no, "rounds (MAX_ROUNDS=%d + 1 for revisions)" % MAX_ROUNDS,
+          flush=True)
     return None
 
 

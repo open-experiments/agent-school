@@ -171,12 +171,16 @@ def run_live(question: str) -> str:
         {"role": "user", "content": question},
     ]
     for turn in range(MAX_TURNS):
+        # The last turn offers no tools: the model must answer from the
+        # evidence it has gathered instead of the loop giving up silently.
+        last = turn == MAX_TURNS - 1
         resp = client.chat.completions.create(
-            model=model, messages=messages, tools=TOOL_SCHEMAS, temperature=0.2
+            model=model, messages=messages, temperature=0.2,
+            **({} if last else {"tools": TOOL_SCHEMAS}),
         )
         msg = resp.choices[0].message
         if not msg.tool_calls:
-            trace("answer", f"turn {turn + 1}")
+            trace("answer", f"turn {turn + 1}" + (" (tool budget spent)" if last else ""))
             return msg.content or ""
         turn_msg = msg.model_dump(exclude_none=True)
         # Keep each call's arguments as we decoded them: behind the AI
