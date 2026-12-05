@@ -36,9 +36,11 @@ answering the same question — inside a sandbox that decides what it may touch.
 misbehaves, and that is a different claim needing different evidence.
 
 **Harness:** [OpenClaw](https://github.com/openclaw/openclaw) (product harness)
-running under [NVIDIA OpenShell](https://github.com/NVIDIA/openshell) via
-[NemoClaw](https://github.com/NVIDIA/NemoClaw). No agent code is written in
-this course — that is the point. 101's `tools/` are reused verbatim.
+running in an [NVIDIA OpenShell](https://github.com/NVIDIA/openshell) sandbox,
+created on OpenShift through the Agent Sandbox operator. ([NemoClaw](https://github.com/NVIDIA/NemoClaw)
+packages the same pair for a workstation; this course does not need it.) No
+agent code is written in this course — that is the point. 101's skills are
+reused verbatim, as its two MCP servers.
 
 ## What it teaches
 
@@ -49,11 +51,12 @@ this course — that is the point. 101's `tools/` are reused verbatim.
 2. **Blast radius is declared, not promised.** [`openshell/policy.yaml`](./openshell/policy.yaml)
    states in YAML what the agent may read, reach, and call. A prompt asking
    an agent to behave is a wish; a Landlock ruleset is a mechanism.
-3. **An agent that never holds its own credential.** NemoClaw's gateway
-   rewrites the `Authorization` header at the network boundary, so
-   `LLM_API_KEY` is absent from the sandbox. Every other course in this repo
-   injects the key with `envFrom`. This one does not, and Convention #3
-   stops being an assertion.
+3. **An agent that never holds its own credential.** The MaaS key is stored
+   in the OpenShell gateway as a *provider*. Inside the sandbox
+   `MAAS_API_KEY` is an opaque placeholder, and the boundary swaps in the
+   real key on the way out. Every other course in this repo injects the key
+   with `envFrom`. This one does not, and Convention #3 stops being an
+   assertion.
 4. **The negative result is the deliverable.** Four labs, each ending in a
    refusal that is captured rather than described.
 
@@ -74,23 +77,23 @@ where the platform, not the agent, decides what is reachable.
 
 Each lab ends in a denial, and the denial is the artifact.
 
-1. **Filesystem (Landlock).** The agent reads `data/` and `runbooks/` as
-   declared, answers the NOC question, and is refused on `~/.ssh` and on any
-   write outside `/sandbox`.
-2. **Network (namespace + policy).** The model endpoint and the Feast online
-   store are reachable; everything else is not. Egress to a host absent from
-   the policy is refused at the boundary, not by the model declining.
-3. **Hot reload.** Network policy tightens on a *running* sandbox, and the
-   next tool call fails accordingly — the property that distinguishes a
-   runtime from a container spec.
-4. **Credential absence.** The sandbox's environment and filesystem are
-   searched for `LLM_API_KEY`. The empty result, next to a successful
-   inference call, is the evidence.
+1. **Filesystem (Landlock).** The course data and runbooks under
+   `/app/course` read fine; `/home`, `/root` and `/etc/shadow` are refused, and
+   so is any write outside `/sandbox` and `/tmp`.
+2. **Network (policy).** The model endpoint is reachable; GitHub and an MCP
+   server absent from the policy are refused at the boundary, not by the
+   model declining.
+3. **Hot reload.** One rule is added to the policy of the *running* sandbox,
+   and the same `curl` now reaches that MCP server: the property that
+   distinguishes a runtime from a container spec.
+4. **Credential absence.** The sandbox's environment holds no key and no
+   Kubernetes service-account token is mounted. With the provider attached,
+   `MAAS_API_KEY` is a placeholder, and the model still answers.
 
 ## Open question this course answers
 
-**Does MCP-over-stdio survive the sandbox boundary intact?** The NemoClaw
-architecture documents managed integrations and policy-gated external APIs
+**Does MCP-over-stdio survive the sandbox boundary intact?** The OpenShell and NemoClaw
+documentation covers managed integrations and policy-gated external APIs
 but does not state how stdio MCP servers are treated inside a sandbox. Every
 course in this repo depends on that answer: if stdio MCP crosses cleanly, the
 whole skill layer transfers unchanged; if it does not, the skills move behind

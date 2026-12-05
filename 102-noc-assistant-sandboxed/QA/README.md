@@ -142,3 +142,22 @@ sandbox's transparent mapping does not know. It is not the stdio server
 (no network) and the turn still finished; it looks like OpenClaw reaching
 for something outside the policy.
 
+
+## Re-run for the lab tape (2026-12-05)
+
+All five Jobs re-run on Rome to record the interactive lab
+(`docs/portal/tapes/102-rome.json`). Same results, with two numbers that
+moved for a known reason:
+
+| Check | 2026-12-02/03 | 2026-12-05 | Why |
+|---|---|---|---|
+| Lab 2: `curl` the model endpoint | HTTP 200 | **HTTP 401** | MaaS token auth is on now (M-1 closed); the endpoint is still reached, it just wants a key |
+| Lab 3: same `curl` after the hot reload | HTTP 406 | **HTTP 400** | different empty-body MCP request, same meaning: the server answered |
+| Agent run tools | 3 tools | **4 tools** (`search_runbooks`, `detect_anomalies`, `get_active_alerts`, `get_kpi_summary`) | the model chose one more call |
+| Keys in env / on disk | 0 / 0 | 0 / 0 | |
+| `node` to GitHub | DENIED (EACCES) | DENIED (EACCES) | |
+
+The unexplained `DENIED ... -> 198.18.0.x:80` line appears again (`.8`
+this time), in both the agent run and Lab 5. The agent's answer cites the
+101 latency KPI as +19.9% where the data shows a 19.9% drop: a model slip
+in the prose, not a sandbox finding.
