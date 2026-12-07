@@ -288,7 +288,7 @@
         platform does the heavy lifting. Open a course for the problem, the walkthrough, the code and the lab.</p>
       <div class="grid" id="cardgrid"></div>
       <div class="nextstrip" id="nextstrip">
-        <span class="k">Next · 4xx platform layer</span>
+        <span class="k">Next · 401 Skilled and Governed</span>
         <span class="items" id="nextitems"></span>
         <a class="go" href="#" onclick="show('roadmap');return false;">See the roadmap →</a>
       </div>
@@ -322,9 +322,9 @@
     <div class="wrap">
       <p class="kicker">Roadmap · December 2026</p>
       <h1>What comes next, and why.</h1>
-      <p class="lede">The six shipped courses each build one agent workload. The next grade, 4xx, builds the
-        platform layer they share: the skill and capability catalogs with their governance, the knowledge
-        service, and the telecom model track. Each 4xx course proves its component on the shipped courses
+      <p class="lede">The shipped courses each build one agent workload. One new course, 401 Skilled and
+        Governed, builds what they share and the platform does not yet run: skills the harness loads, the
+        missing knowledge, routing by meaning, and a telecom model. It proves each on the shipped courses
         without modifying them.</p>
       <div class="cta">
         <a class="btn primary" id="deck-pdf" href="roadmap/agent-school-roadmap-wg-kickoff-2026-11.pdf" target="_blank" rel="noopener">Kickoff deck (PDF)</a>
@@ -334,18 +334,19 @@
       <div class="metrics" id="scoreline">
         <div class="metric"><b>9</b><span>of 13 blueprint rows covered</span></div>
         <div class="metric"><b>1</b><span>of them strong</span></div>
-        <div class="metric"><b>2</b><span>partial</span></div>
-        <div class="metric"><b>2</b><span>skipped</span></div>
+        <div class="metric"><b>3</b><span>partial</span></div>
+        <div class="metric"><b>1</b><span>skipped</span></div>
       </div>
     </div>
   </div>
 
   <section class="pad">
     <div class="wrap">
-      <p class="sec-head">Proposed courses · 4xx</p>
-      <h2 class="big">One platform component per course</h2>
+      <p class="sec-head">401 · Skilled and Governed · in progress</p>
+      <h2 class="big">One course, four modules</h2>
       <p class="sub">A skill is procedural knowledge bound to a role; a capability is what an agent reaches
-        outside its own process through MCP. The 4xx courses catalog, govern and feed both.</p>
+        outside its own process through MCP. Capabilities, their governance and RAG already run in the
+        shipped courses; 401 adds the rest.</p>
       <div class="rgrid" id="rgrid"></div>
       <div class="nextstrip" id="steps"></div>
     </div>
@@ -376,7 +377,7 @@
       <p class="sec-head">Also on the roadmap</p>
       <h2 class="big">Candidates in the shipped grades</h2>
       <p class="sub">Proposed in the <a href="https://github.com/open-experiments/agent-school/discussions" target="_blank" rel="noopener">discussions</a>
-        and scoped in RoadMap.md. 303 is under way; the others are unscheduled.</p>
+        and scoped in RoadMap.md. 303 is in progress; the others are unscheduled.</p>
       <ul class="later" id="later"></ul>
     </div>
   </section>
@@ -494,31 +495,33 @@ const PUBS=[
 // the deck images under roadmap/web/ are produced by roadmap/deck/build.py.
 const ROADMAP={
  courses:[
-  {id:"401",title:"Skills and capabilities",anchor:"401-skills-and-capabilities-proposed-4xx",
-   rows:"closes row 11 (skills), deepens 13, moves 1",
-   desc:"A skill catalog (one SKILL.md per role, governed as content) and a capability catalog (a manifest per MCP server, in three provider tiers: platform, telco application layer, course-local). A registry generator emits the inventory, the per-agent allow-lists and the Kuadrant policies from one source, CI-checked. Selection runs in two layers, procedure per problem class and capability per step, both recorded in the trace.",
-   tags:["Skill catalog","Capability catalog","Registry generator","Kuadrant policies","Onboarding contract"]},
-  {id:"402",title:"Knowledge",anchor:"402-knowledge-proposed-4xx",
-   rows:"closes row 11 (knowledge), touches 5",
-   desc:"The RAG placement rule as a platform service: retrieval holds what the domain owns (runbooks, specs, past RCAs, alarm dictionaries), structured state comes through tools, and a procedure the role owns is a skill. A knowledge service beside 201, retrieval over the 401 inventory, case memory over 301's episodes, and topology retrieval for blast-radius context.",
-   tags:["Knowledge service","Retrieval over inventory","Case memory","Topology"]},
-  {id:"403",title:"Domain model track",anchor:"403-domain-model-track-proposed-4xx",
-   rows:"rows 6 and 7; feeds 203",
-   desc:"AT&T's OTEL 2.0, an open telecom model, in the model slot every course already treats as a stateless endpoint. First measured on the tapes (tool calling, judge groundedness, closed-loop behavior, cost per resolved episode), then a tuning loop: SDG Hub turns the 401 catalogs and the tapes into telecom tool-calling data, and OSFT folds it in.",
+  {id:"Module 1",title:"Skills",status:"runs on Rome",
+   rows:"row 11 (skills)",
+   desc:"Two 5G-core skills, triage and root-cause analysis, as SKILL.md files loaded by OpenClaw in an OpenShell sandbox. The sandbox policy allows exactly the tools and the knowledge service they name. With the skills the agent investigates and cites evidence; without them it never calls a telemetry tool.",
+   tags:["SKILL.md","OpenClaw","OpenShell policy","Cited evidence"]},
+  {id:"Module 2",title:"Knowledge",status:"partly running",
+   rows:"row 11 (knowledge), touches 5",
+   desc:"The RCA skill retrieves evidence from 201's knowledge service and notes each case. Next: case memory over 301's loop episodes and gate decisions, and topology retrieval for blast-radius context.",
+   tags:["Knowledge service","Case log","Case memory","Topology"]},
+  {id:"Module 3",title:"Routing",status:"next",
+   rows:"rows 8 and 9",
+   desc:"From the AI gateway's rule-based CPU-or-MaaS split to a semantic router that picks the cheapest capable model by meaning, and inference routing across a second model replica, measured as cost per resolved episode on the tapes.",
+   tags:["AI gateway","Semantic router","llm-d","Cost per episode"]},
+  {id:"Module 4",title:"Domain model",status:"next",
+   rows:"rows 6 and 7",
+   desc:"AT&T's OTEL 2.0, an open telecom model, in the model slot every course treats as a stateless endpoint: measured on the tapes, then tuned with SDG Hub data built from the skills and tapes, folded in with OSFT.",
    tags:["OTEL 2.0","Evaluation on tapes","SDG Hub","OSFT"]},
  ],
  steps:[
-  {n:"Step 1",t:"Design note",s:"4xx definition, contracts, RAG rules, syllabus skeleton"},
-  {n:"Step 2",t:"401 Skills and capabilities",s:"catalogs by tier, registry, policies, onboarding contract"},
-  {n:"Step 3",t:"402 Knowledge",s:"knowledge service beside 201, case memory and topology beside 301"},
-  {n:"Step 4",t:"403 Domain model track",s:"OTEL 2.0 measured on the tapes, then SDG Hub and OSFT"},
-  {n:"Step 5",t:"Syllabus and modify labs",s:"matrix, guides, glossary, exercises with a checker"},
+  {n:"1",t:"Skills",s:"two 5G-core skills in an OpenShell sandbox"},
+  {n:"2",t:"Knowledge",s:"case memory and topology beside 301"},
+  {n:"3",t:"Routing",s:"semantic and inference routing, measured"},
+  {n:"4",t:"Domain model",s:"OTEL 2.0 measured, then tuned"},
  ],
  later:[
   {id:"103",t:"Telco-SME Assistant",s:"proposed; widens the domain surface",anchor:"103--telco-sme-assistant-proposed-1xx"},
   {id:"104",t:"NOC Assistant, Served",s:"proposed; row 5",anchor:"104--noc-assistant-served-proposed-1xx"},
-  {id:"203",t:"Routing Done Right",s:"proposed; rows 8, 9",anchor:"203--routing-done-right-proposed-2xx"},
-  {id:"303",t:"Constrained and Identified",s:"under way: a SPIFFE ID per sandbox and an agent turn through the identity gate, on Rome (row 12)",anchor:"303--constrained--identified-proposed-3xx"},
+  {id:"303",t:"Constrained and Identified",s:"in progress: a SPIFFE ID per sandbox and an agent turn through the identity gate, on Rome (row 12); delegated access next",anchor:"303--constrained--identified-in-progress-3xx"},
   {id:"304",t:"Agent SecOps",s:"proposed; adversarial evidence for 3, 12, 13",anchor:"304--agent-secops-proposed-3xx"},
  ],
  slides:["Agent School: what's coming","Where we are","Skill, capability, role: three things","401 Skills and capabilities",
@@ -540,13 +543,13 @@ document.getElementById('viewer').addEventListener('keydown',e=>{
   else if(e.key==='ArrowLeft'){slideTo(-1);e.preventDefault();}
 });
 function roadmapCard(c){
-  return `<div class="rcard" id="rc-${c.id}">
-    <span class="badge prop">${c.id} · proposed</span>
+  return `<div class="rcard" id="rc-${c.id.replace(/\s+/g,"")}">
+    <span class="badge ${c.status==='next'?'prop':''}">${c.id} · ${c.status}</span>
     <h3>${c.title}</h3>
     <p class="desc">${c.desc}</p>
     <div class="tags">${c.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</div>
     <div class="rows">Blueprint Table 1: ${c.rows}</div>
-    <a class="foot" href="${BLOB}/docs/RoadMap.md#${c.anchor}" target="_blank" rel="noopener">Read the proposal ↗</a>
+    <a class="foot" href="${BLOB}/401-skilled-governed/README.md" target="_blank" rel="noopener">Open course 401 ↗</a>
   </div>`;
 }
 function courseCard(c){
@@ -611,9 +614,9 @@ function show(view){
 }
 document.getElementById('cardgrid').innerHTML=COURSES.map(courseCard).join('');
 document.getElementById('newgrid').innerHTML=NEW36.map(n=>`<div class="ntile"><div class="who">${n.who}</div><h3>${n.t}</h3><p>${n.s}</p><a href="${BLOB}/${n.u}" target="_blank" rel="noopener">See the proof ↗</a></div>`).join('');
-document.getElementById('nextitems').innerHTML=ROADMAP.courses.map(c=>`<span>${c.id} ${c.title}</span>`).join('<span class="sep">·</span>');
+document.getElementById('nextitems').innerHTML=ROADMAP.courses.map(c=>`<span>${c.title}${c.status==='next'?'':' · '+c.status}</span>`).join('<span class="sep">·</span>');
 document.getElementById('rgrid').innerHTML=ROADMAP.courses.map(roadmapCard).join('');
-document.getElementById('steps').innerHTML=`<span class="k">Five gated steps</span><span class="items">${ROADMAP.steps.map(s=>`<span class="gs" title="${s.s}">${s.t}</span>`).join('<span class="sep">→</span>')}</span><span class="s">401 goes first: 402 retrieves over its inventory, 403 tunes on its catalogs. Each step is reviewed before the next starts.</span>`;
+document.getElementById('steps').innerHTML=`<span class="k">In order</span><span class="items">${ROADMAP.steps.map(s=>`<span class="gs" title="${s.s}">${s.t}</span>`).join('<span class="sep">→</span>')}</span><span class="s">Skills first: knowledge retrieval is scoped by them, and the model is tuned on them. Each module is reviewed before the next starts.</span>`;
 document.getElementById('later').innerHTML=ROADMAP.later.map(l=>`<li><span class="badge prop">${l.id}</span><span><a href="${BLOB}/docs/RoadMap.md#${l.anchor}" target="_blank" rel="noopener">${l.t}</a> · ${l.s}</span></li>`).join('');
 slideShow();
 if(location.hash==='#roadmap'){show('roadmap');}

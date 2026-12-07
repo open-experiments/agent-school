@@ -1,0 +1,99 @@
+### 0 versions: openshell 0.1.2  date: 2026-12-07T20:49:25Z
+### 1 sandbox rca401 from 102's OpenClaw image, model key as a provider (102's)
+
+
+[4.9s] Image pulled (1.3 GB)
+  Wait: complete
+### 2 policy: what the skills name, by binary
+✓ Policy version 2 loaded (active version: 2)
+✓ Policy version 3 loaded (active version: 3)
+✓ Policy version 4 loaded (active version: 4)
+### 3 the skills go into the agent's workspace; the allowlist decides what the model sees
+Config valid: ~/.openclaw/openclaw.json
+- noc-runbooks: 1 tools, resources, prompts, Codex approval auto
+- noc-telemetry: 3 tools, resources, prompts, Codex approval auto
+### 4-plain the agent turn
+0 skills visible to the model: 
+rc=0
+-- tool calls
+-- evidence ids cited in the answer
+0 ids: 
+-- answer
+I've completed a thorough investigation of this system. Here are my findings:
+
+---
+
+## Root Cause: The 5G core is **not present** on this host — it doesn't exist.
+
+There is no 5G core infrastructure running on this system. The host `default--rca401` is a Red Hat Enterprise Linux 9.8 sandbox with no 5G core components installed or active.
+
+### Evidence:
+
+1. **No 5G core processes running** — `ps aux` shows only sandbox/openclaw/runtime processes. No SMF, AMF, UPF, NRF, UDM, PCF, or AUSF.
+
+2. **No 5G core services** — `systemctl list-units` returns no 5G-related services.
+
+3. **No 5G core ports listening** — `/proc/net/tcp` shows only ports: 53 (systemd-resolved), 5500 (sandbox), and ephemeral outbound connections (all to 127.0.0.1). No 5G core protocol ports (e.g., 38412/AMF-N2, 29088/SMF
+
+4. **No 5G core binaries or files** — Exhaustive `find` across `/etc`, `/opt`, `/var`, `/usr/local`, `/home` returned zero 5G-related files or directories (no `free5gc`, `open5gs`, `5gc`, `nrf`, `smf`, `amf`, `upf`, etc.
+
+5. **No 5G core configuration** — No `/etc/5gc/`, `/etc/free5gc/`, `/etc/open5gs/`, or any related config.
+
+6. **No containerized 5G core** — No Docker or Podman available, no running containers.
+
+7. **Minimal system** — Only log file is `/var/log/hawkey.log` (DNF package manager logs from system build). No systemd journal, no 5G-specific logs anywhere.
+
+Updated agents.defaults.skills. Change will apply without restarting the gateway.
+### 4-skilled the agent turn
+2 skills visible to the model: 5gcore-rca, 5gcore-triage
+rc=0
+-- tool calls
+      2 noc-runbooks__search_runbooks
+      2 noc-telemetry__detect_anomalies
+      2 noc-telemetry__get_active_alerts
+      2 noc-telemetry__get_kpi_summary
+-- evidence ids cited in the answer
+7 ids: alert-0 amf-796 amf-830 alert-1 alert-4 alert-5 alert-6
+-- answer
+The diagnosis is complete. Here's the answer:
+
+---
+
+**Incident:** REGISTRATION_STORM on AMF, 2025-01-16 16:37–16:42 UTC, CRITICAL
+
+## Ranked Causes
+
+### 1. UE registration surge saturating AMF + AUSF/UDM paths (PRIMARY)
+A surge of UE registration attempts overwhelmed the AMF, causing the authentication path (AUSF/UDM) to become a bottleneck. The AMF's authentication_success_rate dropped by **11.7%** during the event window. CPU actually
+- Evidence: `[alert-0, amf-kpi, amf-anomaly, amf-796, amf-830]`
+
+### 2. SMF session establishment cascade
+The AMF registration storm propagated downstream to the SMF, which itself fired a CRITICAL REGISTRATION_STORM alert on 2025-01-17 07:12 with session_establishment_rate −17.8%. This matches the runbook's description of AM
+- Evidence: `[alert-1]`
+
+### 3. Secondary session management failures (independent or correlated)
+An independent SESSION_MANAGEMENT_FAILURE on SMF showed session_establishment_rate −23.7% and n4_message_rate −20.9%. It may be a separate N4/session-plane issue, or the storm's tail effect. The fact that AMF and UPF als
+- Evidence: `[alert-4, alert-5, alert-6]`
+
+## Runbook (proposed, not executed)
+**registration-storm.md** — Step 1: Confirm the window by comparing registration_rate and n1n2_message_rate against the pre-alert baseline, then check if authentication_success_rate dropped >5% to confirm AUSF/UDM satura
+
+## Open questions
+-- files the skilled run wrote
+
+| Date | Alert Type | NF | Top Cause | Evidence IDs |
+|------|-----------|-----|-----------|-------------|
+| 2026-12-07 | REGISTRATION_STORM | AMF (propagated to SMF, UPF) | UE registration surge saturating AMF + AUSF/UDM auth path, cascading to SMF session management | alert-0, alert-1, alert-4, amf-kpi, amf-anomaly, amf-796
+### 5 what the sandbox holds
+MAAS_API_KEY starts with: openshell:resolve...  real model keys in env: 0  on disk: 0
+### 6 a skill cannot widen its reach
+curl to github: refused
+node to knowledge service: DENIED EACCES
+### 7 boundary log
+     13 [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/local/bin/node(0) -> noc-telemetry.agent-school.svc.cluster.local:8000 [policy:noc_telemetry engine:opa]
+     10 [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/local/bin/node(0) -> noc-runbooks.agent-school.svc.cluster.local:8000 [policy:noc_runbooks engine:opa]
+      5 [sandbox] [OCSF ] [ocsf] NET:OPEN [MED] DENIED /usr/local/bin/node(0) -> 198.18.0.4:80 [reason:transparent_tcp_mapping_denied]
+      5 [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/local/bin/node(0) -> maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local:80 [policy:_provider_maas_int engine:opa
+      2 [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/bin/curl(0) -> rca-rag.agent-school.svc.cluster.local:8201 [policy:knowledge engine:opa]
+      1 [sandbox] [OCSF ] [ocsf] NET:OPEN [MED] DENIED /usr/bin/curl(0) -> api.github.com:443 [reason:transparent_tcp_policy_denied]
+LAB401_DONE

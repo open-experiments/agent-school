@@ -1,0 +1,153 @@
+# 401 lab: the same OpenClaw agent and question in one OpenShell sandbox, first
+# with no skills, then with the two 5G-core skills in its workspace.
+# Runs on 102's OpenShell gateway (namespace openshell) and reuses its MaaS key
+# secret and provider; the tools are 101's MCP servers and 201's knowledge service.
+#
+# The skills and the policy come from this course's files, so they live in one place:
+#   cd 401-skilled-governed
+#   oc -n openshell create configmap lab401-skills \
+#     --from-file=5gcore-triage=skills/5gcore-triage/SKILL.md \
+#     --from-file=5gcore-rca=skills/5gcore-rca/SKILL.md \
+#     --from-file=policy.yaml=deploy/ocp/rome/policy.yaml \
+#     --dry-run=client -o yaml | oc apply -f -
+#   oc apply -f deploy/ocp/rome/01-lab-skills-job.yaml
+#   oc -n openshell wait --for=condition=complete job/lab401-skills --timeout=1800s
+#   oc -n openshell get cm lab401-evidence -o jsonpath='{.data.out\.txt}' > QA/lab401-skills.log
+#
+# Re-run: oc -n openshell delete job lab401-skills, then apply again.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: lab401-src, namespace: openshell}
+data:
+  maas-profile.yaml: |
+    id: maas-internal
+    display_name: MaaS in-cluster (Qwen)
+    description: RHOAI Models-as-a-Service gateway, in-cluster HTTP listener
+    category: inference
+    credentials:
+      - name: api_key
+        description: MaaS API key
+        env_vars: [MAAS_API_KEY]
+        required: true
+        auth_style: bearer
+        header_name: authorization
+    endpoints:
+      - host: maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local
+        port: 80
+        protocol: rest
+        access: read-write
+        enforcement: enforce
+    binaries: [/usr/bin/curl, /usr/local/bin/node]
+    inference_capable: true
+  # agents.defaults.skills is the agent's skill allowlist: [] for the baseline
+  # turn (no skills at all, not even OpenClaw's bundled ones), then exactly the
+  # two course skills for the second turn.
+  openclaw.json: |
+    {
+      "gateway": {"mode": "local"},
+      "agents": {"defaults": {"model": {"primary": "maas/redhataiqwen36-35b-a3b-fp8"}, "sandbox": {"mode": "off"}, "skills": []}},
+      "models": {"mode": "replace", "providers": {"maas": {
+        "baseUrl": "http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1",
+        "api": "openai-completions",
+        "apiKey": "${MAAS_API_KEY}",
+        "models": [{"id": "redhataiqwen36-35b-a3b-fp8", "name": "Qwen3.6-35B-A3B", "reasoning": false,
+                    "input": ["text"], "contextWindow": 131072, "maxTokens": 4096}]}}},
+      "mcp": {"servers": {
+        "noc-telemetry": {"url": "http://noc-telemetry.agent-school.svc.cluster.local:8000/mcp", "transport": "streamable-http"},
+        "noc-runbooks":  {"url": "http://noc-runbooks.agent-school.svc.cluster.local:8000/mcp", "transport": "streamable-http"}}},
+      "tools": {"deny": ["group:web", "browser"]}
+    }
+  run.sh: |
+    export HOME=/tmp; cd /tmp; exec > >(tee /tmp/out.txt) 2>&1
+    curl -sfL https://github.com/NVIDIA/OpenShell/releases/download/v0.1.2/openshell-x86_64-unknown-linux-musl.tar.gz | tar xz; OS=/tmp/openshell
+    M=/tmp/.config/openshell/gateways/rome/mtls; mkdir -p $M; cp /tls/* $M/
+    $OS gateway add https://openshell.openshell.svc.cluster.local:8080 --local --name rome >/dev/null 2>&1
+    c(){ sed 's/\x1b\[[0-9;]*m//g'; }
+    S=rca401
+    ex(){ $OS sandbox exec -n $S --no-tty --timeout $3 -- bash -c "$1" 2>&1 | c | tail -$2; }
+    IMG=image-registry.openshift-image-registry.svc:5000/openshell/noc-sandbox:latest
+    NODE=/usr/local/bin/node; CURL=/usr/bin/curl
+    Q="Why is the 5G core degraded right now? Give the root cause with the evidence behind it."
+
+    echo "### 0 versions: $($OS --version)  date: $(date -u +%FT%TZ)"
+    echo "### 1 sandbox $S from 102's OpenClaw image, model key as a provider (102's)"
+    $OS profile import -f /src/maas-profile.yaml 2>&1 | c | tail -1
+    $OS provider create --name maas-int --type maas-internal --credential MAAS_API_KEY 2>&1 | c | tail -1
+    $OS sandbox delete $S >/dev/null 2>&1; sleep 5
+    $OS sandbox create --name $S --from $IMG --policy /skills/policy.yaml --no-auto-providers --detach --no-tty -- sleep infinity 2>&1 | c | tail -1
+    for i in $(seq 1 40); do ex true 1 30 >/dev/null 2>&1 && break; sleep 6; done
+    $OS sandbox provider attach $S maas-int --wait 2>&1 | c | tail -1
+
+    echo "### 2 policy: what the skills name, by binary"
+    for h in noc-telemetry noc-runbooks; do
+      $OS policy update $S --rule-name $(echo $h | tr - _) --binary $NODE \
+        --add-endpoint $h.agent-school.svc.cluster.local:8000:read-write:rest:enforce --wait 2>&1 | c | tail -1
+    done
+    $OS policy update $S --rule-name knowledge --binary $CURL \
+      --add-endpoint rca-rag.agent-school.svc.cluster.local:8201:read-only:rest:enforce --wait 2>&1 | c | tail -1
+
+    echo "### 3 the skills go into the agent's workspace; the allowlist decides what the model sees"
+    B=$(base64 -w0 /src/openclaw.json); T=$(base64 -w0 /skills/5gcore-triage); R=$(base64 -w0 /skills/5gcore-rca)
+    W='$HOME/.openclaw/workspace/skills'
+    ex "mkdir -p \$HOME/.openclaw $W/5gcore-triage $W/5gcore-rca /sandbox/rca \
+        && echo $B | base64 -d > \$HOME/.openclaw/openclaw.json \
+        && echo $T | base64 -d > $W/5gcore-triage/SKILL.md \
+        && echo $R | base64 -d > $W/5gcore-rca/SKILL.md \
+        && openclaw config validate 2>&1 | tail -1" 1 60
+    vis(){ ex "openclaw skills list --json 2>/dev/null | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>{const v=JSON.parse(s).skills.filter(x=>x.modelVisible);console.log(v.length+\" skills visible to the model: \"+v.map(x=>x.name).join(\", \"))})'" 1 90; }
+    ex 'openclaw mcp probe 2>&1 | grep "^- "' 3 120
+
+    for w in plain skilled; do
+      if [ $w = skilled ]; then ex 'openclaw config set agents.defaults.skills "[\"5gcore-triage\",\"5gcore-rca\"]" --strict-json 2>&1 | tail -1' 1 60; fi
+      echo "### 4-$w the agent turn"
+      vis
+      ex "cd /sandbox && export SQLITE_TMPDIR=/tmp TMPDIR=/tmp && openclaw agent --local --session-id rca401-$w-\$(date +%s) --json -m \"$Q\" > /sandbox/$w.json 2> /sandbox/$w.err; echo rc=\$?" 1 600
+      echo "-- tool calls"
+      ex "grep -o -E 'noc-[a-z]+__[a-z_]+|rca-rag[^ \"]{0,12}/search|5gcore-[a-z]+/SKILL.md' /sandbox/$w.json | sed 's/?.*//' | sort | uniq -c" 8 30
+      echo "-- evidence ids cited in the answer"
+      ex "node -e 'const j=JSON.parse(require(\"fs\").readFileSync(\"/sandbox/$w.json\"));const p=(j.payloads||j.result&&j.result.payloads||[]);const t=p.map(x=>x.text).join(\"\\n\");require(\"fs\").writeFileSync(\"/sandbox/$w.txt\",t);const ids=[...new Set(t.match(/\\b(alert|amf|smf|upf)-[0-9]+\\b/g)||[])];console.log(ids.length+\" ids: \"+ids.join(\" \"))'" 1 30
+      echo "-- answer"
+      ex "cut -c1-220 /sandbox/$w.txt | head -24" 24 30
+    done
+    echo "-- files the skilled run wrote"
+    ex 'ls /sandbox/rca 2>/dev/null; cat /sandbox/rca/cases.md 2>/dev/null | cut -c1-220' 4 30
+
+    echo "### 5 what the sandbox holds"
+    ex 'echo "MAAS_API_KEY starts with: $(echo $MAAS_API_KEY | cut -c1-17)...  real model keys in env: $(env | grep -c sk-oai)  on disk: $(grep -rl sk-oai /sandbox 2>/dev/null | wc -l)"' 1 30
+
+    echo "### 6 a skill cannot widen its reach"
+    ex 'curl -s -m 8 -o /dev/null -w "curl to github: HTTP %{http_code}\n" https://api.github.com/zen || echo "curl to github: refused"' 1 30
+    ex 'node -e "fetch(\"http://rca-rag.agent-school.svc.cluster.local:8201/healthz\").then(r=>console.log(\"node to knowledge service: HTTP\",r.status)).catch(e=>console.log(\"node to knowledge service: DENIED\",(e.cause&&e.cause.code)||e.message))"' 1 30
+
+    echo "### 7 boundary log"
+    $OS logs $S --since 40m --source sandbox 2>&1 | c | grep -E "DENIED|ALLOWED" | grep -E "curl|node" | sed -E 's/^\[[0-9.]+\] //' | cut -c1-190 | sort | uniq -c | sort -rn | head -10
+    echo LAB401_DONE
+    oc -n openshell create configmap lab401-evidence --from-file=/tmp/out.txt --dry-run=client -o yaml | oc apply -f - >/dev/null
+    for w in plain skilled; do $OS sandbox exec -n $S --no-tty --timeout 30 -- cat /sandbox/$w.txt > /tmp/answer-$w.txt 2>/dev/null; done
+    oc -n openshell create configmap lab401-answers --from-file=/tmp/answer-plain.txt --from-file=/tmp/answer-skilled.txt --dry-run=client -o yaml | oc apply -f - >/dev/null
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: lab401-skills, namespace: openshell}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 2400
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: openshell-installer
+      volumes:
+      - {name: tls, secret: {secretName: openshell-client-tls}}
+      - {name: src, configMap: {name: lab401-src}}
+      - {name: skills, configMap: {name: lab401-skills}}
+      containers:
+      - name: lab
+        image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+        envFrom:
+        - secretRef: {name: maas-key}     # MAAS_API_KEY, handed to the OpenShell gateway only
+        command: [/bin/bash, /src/run.sh]
+        volumeMounts:
+        - {name: tls, mountPath: /tls}
+        - {name: src, mountPath: /src}
+        - {name: skills, mountPath: /skills}

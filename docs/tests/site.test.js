@@ -77,11 +77,11 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
   const rmActive = await page.evaluate(() => document.getElementById('roadmap').classList.contains('active') && document.getElementById('nav-roadmap').classList.contains('active') && !document.getElementById('courses').classList.contains('active'));
   check('R1 roadmap view and nav active', rmActive);
   const rIds = await page.$$eval('#rgrid .rcard .badge', els => els.map(e => e.textContent.trim()));
-  check('R2 three proposed 4xx cards', rIds.join(',') === '401 · proposed,402 · proposed,403 · proposed', rIds.join(','));
+  check('R2 course 401: four module cards', rIds.join(',') === 'Module 1 · runs on Rome,Module 2 · partly running,Module 3 · next,Module 4 · next', rIds.join(','));
   const rLinks = await page.$$eval('#rgrid .rcard a.foot', els => els.map(e => e.href));
-  check('R2 cards link to RoadMap.md sections', rLinks.length === 3 && rLinks.every(h => h.startsWith('https://github.com/open-experiments/agent-school/blob/main/docs/RoadMap.md#40')), rLinks.join(' ~ '));
+  check('R2 module cards link to course 401', rLinks.length === 4 && rLinks.every(h => h === 'https://github.com/open-experiments/agent-school/blob/main/401-skilled-governed/README.md'), rLinks.join(' ~ '));
   const steps = await page.$$eval('#steps .gs', els => els.length);
-  check('R3 five gated steps', steps === 5, `count=${steps}`);
+  check('R3 four modules in order', steps === 4, `count=${steps}`);
   const v0 = await page.evaluate(() => ({ src: document.getElementById('slideimg').getAttribute('src'), cnt: document.getElementById('slidecnt').textContent }));
   await page.click('#viewer button[aria-label="Next slide"]');
   const v1 = await page.evaluate(() => ({ src: document.getElementById('slideimg').getAttribute('src'), cnt: document.getElementById('slidecnt').textContent }));
@@ -110,8 +110,8 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
   check('R7 scoreline matches RoadMap.md ledger', tally.rows === 13
     && JSON.stringify(tally.shown) === JSON.stringify([tally.covered, tally.strong, tally.partial, tally.skipped]), JSON.stringify(tally));
   const later = await page.$$eval('#later li', els => els.length);
-  check('R6 unscheduled candidates listed', later === 5, `count=${later}`);
-  const strip = await page.evaluate(() => { window.show('courses'); return document.getElementById('nextitems').textContent.includes('401') && document.getElementById('courselist').style.display !== 'none'; });
+  check('R6 other candidates listed', later === 4, `count=${later}`);
+  const strip = await page.evaluate(() => { window.show('courses'); return document.getElementById('nextitems').textContent.includes('Skills · runs on Rome') && document.getElementById('courselist').style.display !== 'none'; });
   check('R6 courses view restored with next-strip', strip);
 
   const errors = [];

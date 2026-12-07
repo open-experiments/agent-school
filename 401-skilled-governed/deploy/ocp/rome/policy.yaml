@@ -1,0 +1,12 @@
+# 401 · sandbox policy: 102's files and syscalls, plus the network a skill needs.
+# Applied at creation; the lab Job adds the two MCP servers for node and the
+# knowledge service for curl with `openshell policy update`, so the network
+# allowed is exactly what the skills name, by binary.
+version: 1
+
+filesystem_policy:
+  include_workdir: true
+  read_only: [/bin, /usr, /lib, /proc, /dev/urandom, /app, /etc, /var/log]
+  read_write: [/sandbox, /tmp, /dev/null]
+landlock:
+  compatibility: best_effort
