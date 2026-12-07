@@ -42,7 +42,7 @@ These rules hold across every example, and they come straight from the blueprint
 
 1. **No GPU in the agent pod.** Agents are CPU-only loops; models are served by vLLM on RHOAI, and heavy skills run as separate services or batch jobs.
 2. **Tools go through MCP.** Every capability an agent uses is exposed as an MCP tool, so tool authorization can move to a gateway without code changes.
-3. **One agent, one process, one identity.** Examples are written so each agent can later run as one sandboxed pod with its own ServiceAccount or SPIFFE identity.
+3. **One agent, one process, one identity.** Examples are written so each agent can later run in its own sandbox with its own identity. A ServiceAccount alone is not enough: in 102 every OpenShell sandbox in a namespace shares one, so a per-agent identity has to come from the sandbox, as a SPIFFE ID (proposed course 303).
 4. **Sessions are ephemeral.** Workflow state lives in files or stores outside the loop; any session can be restarted with a clean context (see our 12-Factor Agent article).
 5. **Everything is traceable.** Agent loops print structured traces, and hook into MLflow/OpenTelemetry when configured.
 6. **Claims carry evidence.** QA-passed courses (101, 201) ship a full `QA/` pack: deterministic offline runs, tool smoke tests, and live runs with wire-level request/response captures (auth redacted). 102's `QA/` pack holds the captured denials and the agent run inside the sandbox. The newer courses ship offline-runnable code and are being brought to the same bar. If a course says QA-passed, the logs are in the repo.

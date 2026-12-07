@@ -161,3 +161,26 @@ The unexplained `DENIED ... -> 198.18.0.x:80` line appears again (`.8`
 this time), in both the agent run and Lab 5. The agent's answer cites the
 101 latency KPI as +19.9% where the data shows a 19.9% drop: a model slip
 in the prose, not a sandbox finding.
+
+## Follow-up: what the `198.18.0.x` denial is (2026-12-07)
+
+No new run; this reads the captured lines against the OpenShell
+documentation and the Rome objects (`rome36-tape-102.json.gz`).
+
+- The workload pod's resolver is `127.0.0.53` (its `dnsConfig`), which is
+  `openshell-sandbox` itself. It forwards lookups to the supervisor's policy
+  DNS, which answers an allowed host with a stand-in address from
+  `198.18.0.0/15` and keeps the mapping for 1 to 30 seconds
+  ([OpenShell #4674](https://github.com/NVIDIA/OpenShell/issues/4674)).
+- `transparent_tcp_mapping_denied` means a `connect()` reached the
+  supervisor for a stand-in address with no live mapping: either the
+  mapping had expired, or no rule covers that port.
+- Both runs show the same shape: an `ALLOWED` call to the MaaS host on port
+  80, then a `DENIED` call from the same binary to a stand-in address on
+  port 80, and the turn completes. That fits a client reusing an address
+  after its mapping expired, being refused, and resolving again.
+
+So the line is the policy working, not a fault. What stays unproven: which
+host `198.18.0.7` and `.8` stood for. The supervisor logs did not record
+the mapping, and the next run should capture the supervisor's debug log to
+close it.

@@ -9,10 +9,11 @@
 
 ```mermaid
 flowchart LR
-  subgraph SB[Sandbox noc]
-    OC[OpenClaw<br/>holds a placeholder, not the key]
+  subgraph SB["Sandbox noc: two pods, two network namespaces"]
+    OC["workload pod<br/>OpenClaw, placeholder key<br/>no egress"]
+    PX["supervisor pod<br/>policy + key injection"]
+    PX -- "dials in :5500" --> OC
   end
-  OC -- allowed for node --> PX[OpenShell boundary<br/>policy + key injection]
   PX -- real MaaS key added here --> M[MaaS gateway] --> Q[Qwen3.6]
   PX -- allowed --> T[MCP: telemetry, runbooks]
   PX -. denied .-> X[Everything else]
@@ -59,6 +60,30 @@ reused verbatim, as its two MCP servers.
    assertion.
 4. **The negative result is the deliverable.** Four labs, each ending in a
    refusal that is captured rather than described.
+5. **The guard does not share the agent's network.** On Kubernetes,
+   OpenShell 0.1.x runs each sandbox as two pods: the agent's pod has no
+   egress at all, and a supervisor pod, in its own network namespace, makes
+   every allowed connection. A sidecar would have shared the agent's network
+   namespace, and NetworkPolicy cannot separate two containers in one pod.
+   The [manual](./MANUAL.md#how-the-sandbox-sits-on-kubernetes) shows the
+   objects and how the two pods find and trust each other.
+
+## What 102 does not do yet
+
+- **Scale with a HorizontalPodAutoscaler.** A `Sandbox` has no replicas
+  field, and an agent is not an interchangeable replica: it has one sandbox
+  id, one policy, one workspace. More agents means more sandboxes, each a
+  call to the OpenShell gateway, two pods each. Count agents with a
+  ResourceQuota, and plan node capacity at two pods per agent (Rome hit the
+  250-pod default once; see lesson P-6).
+- **Give each agent its own identity.** Both pods of every sandbox run as
+  the namespace's one ServiceAccount, `openshell-sandbox`, and the tools see
+  one shared MaaS key. OpenShell can mint per-sandbox credentials from a
+  SPIFFE identity (provider token grants, issued on OpenShift by the Zero
+  Trust Workload Identity Manager), but 102 does not run it. That is the
+  proposed course [303](../docs/RoadMap.md#303--constrained--identified-proposed-3xx).
+- **Share a supervisor.** OpenShell 0.1.11 adds an experimental shared
+  supervisor Deployment; 102 ran 0.1.2, one supervisor per sandbox.
 
 ## Relationship to the other courses
 

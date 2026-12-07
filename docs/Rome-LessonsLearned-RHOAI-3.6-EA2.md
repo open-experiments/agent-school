@@ -528,6 +528,57 @@ The Praxis build needs the experimental `http_callout` filter, which the
 published images leave out: `ai-gateway/build.yaml` builds it in the cluster
 (about 20 minutes, fat LTO).
 
+## S-7 — A sandbox is two pods, not a sidecar
+
+**What we found.** On OpenShell 0.1.x the Kubernetes driver creates, per
+sandbox, a workload pod (`openshell.ai/boundary-role: workload`, owned by the
+`Sandbox` as controller) and a supervisor pod `os-supervisor-<sandbox-id>`
+(non-controller owner reference to the same `Sandbox`), plus a Service
+`os-boundary-<sandbox-id>` on port 5500. NetworkPolicy
+`openshell-sandbox-workloads` gives the workload pod no egress and only
+supervisor ingress on 5500; `openshell-sandbox-supervisors` leaves the
+supervisor's egress open. Checked on the 102 capture.
+**Why not a sidecar.** OpenShell's 0.0.x sidecar option shared one network
+namespace between agent and proxy, steered with nftables rules that exempted
+UID 0. NetworkPolicy cannot separate two containers in one pod, so the split
+moved the guard into its own network namespace.
+**What binds the pair.** Not the labels (anyone who can create pods can copy
+them): gateway-issued Secrets per generation, the workload pod's UID and the
+supervisor's JWT. Delete the `Sandbox` and both pods go.
+**Do.** Leave the supervisor NetworkPolicy alone and narrow supervisor egress
+with an AdminNetworkPolicy; never add a Multus network to either pod.
+
+## S-8 — `transparent_tcp_mapping_denied` to a `198.18.x.x` address
+
+**Symptom.** 102's boundary log shows `DENIED /usr/local/bin/node(0) ->
+198.18.0.8:80 [reason:transparent_tcp_mapping_denied]` while the turn
+completes. **Cause.** The supervisor's policy DNS answers allowed hosts with
+stand-in addresses from `198.18.0.0/15` that live 1 to 30 seconds; this
+reason means no live mapping for that address (expired, or no rule for the
+port). **Do.** Nothing, if the call succeeded on retry; otherwise check the
+policy names that port. Agents should re-resolve rather than cache addresses.
+Details: 102 QA, follow-up of 2026-12-07.
+
+## S-9 — HorizontalPodAutoscaler cannot scale sandboxed agents
+
+A `Sandbox` has no `scale` subresource (its spec is a pod template,
+`operatingMode` and `shutdownTime`), and the supervisor is a bare pod. More
+agents means more sandboxes, each a call to the OpenShell gateway, two pods
+each. Count agents with a ResourceQuota, reap idle ones with `shutdownTime`,
+and plan pods per node at two per agent (P-6). The OpenShell gateway itself
+can take more than one replica only with an external PostgreSQL.
+
+## S-10 — One ServiceAccount, many agents; SPIFFE is the way out
+
+Both pods of every sandbox in `openshell` run as `openshell-sandbox`, and
+the tools see one MaaS key per provider, so neither Kubernetes RBAC nor the
+MCP gateway can tell two agents apart. OpenShell's provider token grants
+(SPIFFE JWT-SVID traded for a short-lived token, injected by the supervisor)
+and Red Hat's Zero Trust Workload Identity Manager (SPIRE on OpenShift, GA)
+close this. Not yet run on Rome; it is the identity half of proposed course
+303. Also new since our run: OpenShell 0.1.11 has an experimental shared
+supervisor Deployment (`supervisor_topology: gateway`); Rome runs 0.1.2.
+
 ## Open
 
 - A from-scratch 3.6 base install has not been walked through; Rome's 3.6 is
@@ -538,6 +589,8 @@ published images leave out: `ai-gateway/build.yaml` builds it in the cluster
   TLS, Kuadrant CPU limit 2, plugin served, Playground stable). The script
   is written from the applied commands; it has still not been run end to
   end on a fresh cluster.
+- 102 / 303: per-sandbox identity (SPIFFE provider token grants) and the
+  shared supervisor of OpenShell 0.1.11 are documented, not run on Rome (S-10).
 - 102: the sandbox image uses community pieces (openshell-base, the openclaw
   npm package) that Red Hat does not build or scan.
 - The 301 loop's plan varies between runs on the same data (3 steps one run,

@@ -33,6 +33,51 @@ flowchart LR
 
 The same skills as 101, the same question, a different runtime. 101 proves an agent can do the work; 102 proves the **blast radius** when it misbehaves, and that needs different evidence: refusals, captured. The four labs each end in a denial, and the denial is the artifact.
 
+## How the sandbox sits on Kubernetes
+
+The "OpenShell boundary" in the picture above is not a sidecar. On OpenShell 0.1.x one sandbox is **two pods**, each in its own network namespace, both owned by one `Sandbox` object. This is what Rome ran:
+
+```mermaid
+flowchart LR
+  subgraph NS["namespace openshell"]
+    subgraph SBX["Sandbox default--noc (owns both pods)"]
+      subgraph WP["workload pod default--noc · network namespace A"]
+        AG["openshell-sandbox (PID 1)<br/>OpenClaw · placeholder key<br/>DNS 127.0.0.53"]
+      end
+      subgraph SP["supervisor pod os-supervisor-… · network namespace B"]
+        SV["supervisor<br/>policy DNS · L7 proxy · real key"]
+      end
+      SVC["Service os-boundary-… :5500"]
+    end
+  end
+  SV -- "dials in: TLS + JWT" --> SVC --> AG
+  SV -- "allowed calls only" --> UP["MaaS · 101's MCP servers"]
+  AG -. "egress: none" .-> X["anything else"]
+```
+
+| What | Object on Rome | What it does |
+|---|---|---|
+| Owner | `Sandbox` `default--noc` | Owns the workload pod (as controller) and the supervisor pod and Service (non-controller). Delete it and all three go |
+| The agent's pod | pod `default--noc`, label `openshell.ai/boundary-role: workload` | Runs OpenClaw under `openshell-sandbox`; no ServiceAccount token, no key, resolver `127.0.0.53` |
+| The guard's pod | pod `os-supervisor-<sandbox-id>`, label `boundary-role: supervisor` | Holds the policy and the MaaS key, and opens every outbound connection |
+| The pairing | Service `os-boundary-<sandbox-id>`, port 5500; label `openshell.ai/boundary-pair: <sandbox-id>` on both pods | The supervisor dials the agent's pod and authenticates with TLS and a gateway-issued JWT |
+| The fence | NetworkPolicy `openshell-sandbox-workloads` | Agent pods: no egress at all; ingress only from supervisors on 5500 |
+| The way out | NetworkPolicy `openshell-sandbox-supervisors` | Supervisor pods: egress open (narrow it with an AdminNetworkPolicy in production) |
+| Gateway access | NetworkPolicy `openshell-sandbox-ssh` | The gateway reaches OpenShell's pods on 2222 |
+
+Three consequences worth knowing before you start:
+
+- **The agent's network calls are system calls, replayed elsewhere.** A lookup goes to `openshell-sandbox` on `127.0.0.53`, which forwards it to the supervisor's policy DNS. If a rule allows the host, the answer is a stand-in address from `198.18.0.0/15` that lives 1 to 30 seconds. The agent's `connect()` to it is trapped by a seccomp filter and carried over the 5500 channel; the supervisor checks the policy, swaps in the key, and makes the real connection from its own pod. That is why Step 5's boundary log names a binary and a policy for every connection.
+- **Labels prove nothing; the gateway's credentials do.** Anyone who can create pods in the namespace can copy a label. The pairing is authorized by the gateway-issued Secrets, the workload pod's UID and the supervisor's JWT, so an impostor pod cannot join.
+- **It does not scale like a Deployment, and it has no per-agent identity yet.** A `Sandbox` has no replicas field, so a HorizontalPodAutoscaler has nothing to scale: more agents means more sandboxes, each a gateway call. And every sandbox in the namespace, both pods, runs as the one ServiceAccount `openshell-sandbox`; telling agents apart cryptographically is the job of a SPIFFE identity, which the proposed course 303 adds.
+
+To see the pair on your own cluster after Step 5:
+
+```
+oc -n openshell get pods -L openshell.ai/boundary-role,openshell.ai/boundary-pair
+oc -n openshell get pod -l openshell.ai/boundary-role=supervisor -o jsonpath='{.items[0].metadata.ownerReferences}'
+```
+
 ## Prerequisites (verify before you start)
 
 1. Course 101 through Step 8 on the cluster: the `noc-assistant` image (the sandbox image copies 101's dataset and runbooks out of it) and the platform MCP servers `noc-telemetry` and `noc-runbooks` in `agent-school`.
@@ -147,7 +192,7 @@ oc -n openshell logs job/lab102-stdio
 
 **Expect:** `### 2` shows the stdio server answering JSON-RPC by hand (no OpenClaw); `### 3` lists both servers, `noc-runbooks-local: 1 tools` (stdio) and `noc-telemetry: 3 tools` (HTTP); the agent turn calls `noc-runbooks-local__search_runbooks` and `noc-telemetry__get_active_alerts`. The `### 5` boundary log shows events for the telemetry server and the model only: **the stdio server needed no policy rule and left no network event**, because spawning a child process and reading the course files are allowed and stdio never touches the network.
 
-So the answer to the open question is yes: skills that need only local files can run as stdio MCP inside the sandbox, and anything that needs the network still goes through a policy rule. One line stays unexplained, on Rome as on the first run: `DENIED /usr/local/bin/node(0) -> 198.18.0.8:80 [reason:transparent_tcp_mapping_denied]`. It is not the stdio server (no network) and the turn still completes; it looks like OpenClaw reaching for something outside the policy, and the policy saying no.
+So the answer to the open question is yes: skills that need only local files can run as stdio MCP inside the sandbox, and anything that needs the network still goes through a policy rule. One more line appears, on Rome as on the first run: `DENIED /usr/local/bin/node(0) -> 198.18.0.8:80 [reason:transparent_tcp_mapping_denied]`. It is not the stdio server (no network) and the turn still completes. `198.18.0.8` is one of the policy DNS's stand-in addresses (see *How the sandbox sits on Kubernetes*), and this reason means the supervisor had no live mapping for it: the address was used after its 1 to 30 seconds were up, or no rule covers that port. A client that keeps an address too long is refused, re-resolves, and goes on, which fits a turn that still finishes. It is the policy working, not a network fault.
 
 ## Troubleshooting
 
@@ -156,6 +201,9 @@ So the answer to the open question is yes: skills that need only local files can
 - Model calls from the agent return 401: the provider has no key (`maas-key` secret missing or empty) or the key was revoked; re-mint it with `maas-keys.yaml` and recreate the secret.
 - A tool call fails with a network error: the policy has no rule for that host **and** binary. Rules name both: `curl` being allowed does not allow `node`.
 - HTTPS to the MaaS route fails inside the sandbox: the boundary proxy does not trust the router's self-signed certificate. Use the in-cluster HTTP listener, as the Jobs do.
+- The boundary log shows `DENIED ... -> 198.18.x.x:<port> [reason:transparent_tcp_mapping_denied]`: a stand-in address that had expired, or a port with no rule. If the call should have worked, check that the policy names that port; if the turn went on anyway, the client re-resolved and nothing is wrong.
+- Do not debug with `oc exec` or `oc rsh` into the workload pod. That shell is not started by `openshell-sandbox`, so Landlock and the seccomp filter do not apply to it, and what you see is not what the agent sees. Use the OpenShell CLI, as the lab Jobs do.
+- Do not add a Multus secondary network to either pod. NetworkPolicy does not govern the extra interface, so it would be a way out the fence never sees. If the agent needs another network, give it to an MCP server and add a policy rule for that server.
 
 ## Cleanup
 
