@@ -22,7 +22,8 @@ import gzip, json, re, sys
 def load_raw(path):
     """One capture, or several joined with commas (base,newer): a later
     capture replaces earlier ones namespace by namespace, adds its logs, and
-    brings its own MLflow export."""
+    brings its own MLflow export. Suffixes: file.gz:ns1+ns2 takes only those
+    namespaces' resources; file.gz:mlflow takes only the MLflow export."""
     raws = []
     for p in path.split(','):
         p, _, only = p.partition(':')        # file.gz:ns1+ns2 takes just those namespaces
@@ -31,6 +32,9 @@ def load_raw(path):
             raws.append((json.load(f), set(only.split('+')) if only else None))
     raw = raws[0][0]
     for r, only in raws[1:]:
+        if only == {'mlflow'}:               # newer MLflow data only (e.g. a re-run eval)
+            raw.setdefault('rest', {})['mlflow'] = r['rest']['mlflow']
+            continue
         if only:                             # a platform refresh: resources only, no logs or MLflow
             raw['resources'].update({ns: v for ns, v in r['resources'].items() if ns in only})
             continue
@@ -250,7 +254,9 @@ def build_101(raw, S):
     for m in items(raw, ns, 'mcpservers'):
         A['resources']['mcp-' + m['metadata']['name']] = slim(m, 'MCPServer')
 
-    ask = next((j['metadata']['name'] for j in items(raw, ns, 'jobs') if j['metadata']['name'].startswith('noc-ask-')), 'noc-ask')
+    asks = sorted((j for j in items(raw, ns, 'jobs') if j['metadata']['name'].startswith('noc-ask-')),
+                  key=lambda j: j['metadata'].get('creationTimestamp', ''))
+    ask = asks[-1]['metadata']['name'] if asks else 'noc-ask'          # the newest run
     A['logs']['build'] = log_lines(raw, 'noc-assistant-5-build/docker-build', head=8, tail=30)
     A['logs']['feast-bootstrap'] = log_lines(raw, 'feast-bootstrap-')
     A['logs']['feast-saveds'] = log_lines(raw, 'feast-save-datasets-')

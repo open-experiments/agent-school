@@ -26,15 +26,16 @@ fi
 
 echo "=== tape regeneration stability"
 # Each tape = the base capture + its course capture + the 3.6 platform refresh
-# (telco-aix and models-as-a-service taken from the 301 capture).
+# (telco-aix and models-as-a-service taken from the 301 capture). ":mlflow" takes
+# only a capture's MLflow export.
 T=shared/tapes
 BASE="$T/rome36-tape-raw.json.gz"
 PLAT="$T/rome36-tape-301.json.gz:telco-aix+models-as-a-service"
 TMP=$(mktemp -d)
 for c in 101 102 201 202 301 302; do
   case $c in
-    101) src="$BASE,$PLAT" ;;
     301) src="$BASE,$T/rome36-tape-301.json.gz" ;;
+    302) src="$BASE,$T/rome36-tape-302.json.gz,$T/rome36-tape-101.json.gz:mlflow,$PLAT" ;;  # eval re-run after the judge fix
     *)   src="$BASE,$T/rome36-tape-$c.json.gz,$PLAT" ;;
   esac
   d=$(ls -d ${c}-*/)

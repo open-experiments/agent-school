@@ -419,6 +419,26 @@ snake_case fields (`input_schema`, `is_error`). The servers kept working;
 `mcp-gateway-check` broke and now accepts both. Courses 301/302 pin
 `mcp==1.28.1` and are unaffected.
 
+## A-6 — 302 judge: an undefined bar, and one unreadable reply
+
+1. **"Not elevated" with no number.** The judge agent's prompt said to accept
+   only if `predicted_fault_rate` was "not elevated". In the sustainability
+   model the fault rate is 100 minus `energy_efficiency`, so it carries no
+   signal of its own, and the model gave it a meaning per call: about 32%
+   was "low" in one verdict and "critically high" in the next. The
+   `verdict-groundedness` grader flagged those words, so it said "no" on 5
+   of 6 traces. Fixed: the prompt says what the fault rate is and to judge
+   only against the thresholds given. Grader "yes" went to 4 of 8; the rest
+   are grader misreads (a number "missing" that is in `actual_score`, or
+   grading the decision). `groundedness_numeric` stays the gate (A-2).
+2. **Confidence 0.0 in one round.** 1 of 126 judge calls came back
+   unreadable to the parser, and its fallback (`revise`, confidence 0.0)
+   became that round's verdict. The reply began as valid JSON; a greedy
+   `{.*}` match fails when anything with a brace follows the object. Fixed:
+   `json.JSONDecoder().raw_decode` from the first `{`, and one retry before
+   the fallback. The eval's manual-fallback path also counted the grader's
+   `yes` as a fail (it looked for the word "grounded"); fixed.
+
 ## P-6 — Single node full: 250 pods
 
 A single-node cluster accepts 250 pods. Rome reached it on 2026-12-03 (49
@@ -512,8 +532,12 @@ published images leave out: `ai-gateway/build.yaml` builds it in the cluster
 
 - A from-scratch 3.6 base install has not been walked through; Rome's 3.6 is
   a reinstall over the 3.5 base. `verify.sh` passed on Rome (34 checks,
-  2026-12-03, commit c3e17ac); `platform-patches.sh` is written from the
-  applied commands and has not been run end to end yet.
+  2026-12-03, commit c3e17ac). On 2026-12-05 every state that
+  `platform-patches.sh` sets was read back on Rome and found in place (DSC
+  v2 components Managed, dashboard flags, gateways Programmed, Authorino
+  TLS, Kuadrant CPU limit 2, plugin served, Playground stable). The script
+  is written from the applied commands; it has still not been run end to
+  end on a fresh cluster.
 - 102: the sandbox image uses community pieces (openshell-base, the openclaw
   npm package) that Red Hat does not build or scan.
 - The 301 loop's plan varies between runs on the same data (3 steps one run,

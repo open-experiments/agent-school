@@ -16,7 +16,7 @@ flowchart LR
 | File | What it is |
 |---|---|
 | `rome36-tape-raw.json.gz` | Base capture, Dec 5 2026: all course namespaces plus the platform (AI gateway, MaaS, MCP, registry, MinIO) |
-| `rome36-tape-<course>.json.gz` | One capture per course (102, 201, 202, 301, 302), taken right after that course's run |
+| `rome36-tape-<course>.json.gz` | One capture per course, taken right after that course's run. The 101 capture (evening, Dec 5) also holds the 302 eval re-run after the judge fix |
 | `MANIFEST.json` | Index of every capture: objects by namespace and kind, log streams, MLflow experiments, registered models |
 | `TAPE-SCHEMA.md` | The course-tape format the player reads |
 | `capture/` | The capture scripts (`capture.js`, `console-helpers.js`, `mlflow_export.py`) |
@@ -35,8 +35,9 @@ python3 docs/portal/build_rome36.py 202 \
   202-fraud-triage/MANUAL.md docs/portal/tapes/202-rome.json
 ```
 
-`docs/tests/run.sh` lists the exact inputs for all six courses and checks that every
-shipped tape rebuilds byte-identical.
+Append `:mlflow` to a capture to take only its MLflow export (302 uses this for its
+eval re-run). `docs/tests/run.sh` lists the exact inputs for all six courses and
+checks that every shipped tape rebuilds byte-identical.
 
 ## Sanitization
 

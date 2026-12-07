@@ -317,17 +317,23 @@ try:
         # in outputs.actual_score. Without that it called every efficiency
         # or fault-rate figure "invented" (lessons A-3).
         instructions=(
-            "You are auditing an energy-optimizer verdict for "
-            "groundedness. Two sources hold the true numbers: the "
+            "You are auditing an energy-optimizer verdict for NUMERIC "
+            "groundedness only. Two sources hold the true numbers: the "
             "condition and thresholds in {{ inputs }}, and the governed "
             "scorer's real result, the field actual_score inside "
             "{{ outputs }}. The verdict under audit is the rest of "
             "{{ outputs }} (decision, rationale, cited_score). It is "
-            "grounded if every number in the rationale and cited_score "
-            "matches one of those two sources (within 1.0) and no "
-            "threshold is claimed as met when the numbers show it is not. "
-            "Ignore wording such as 'healthy' or 'strong'; judge numbers "
-            "only. Answer 'yes' if grounded, otherwise 'no' (MLflow "
+            "grounded if (1) every number in the rationale and cited_score "
+            "matches one of those sources within 1.0, or is simple "
+            "arithmetic on them (a ratio such as '3x' or a difference), "
+            "and (2) no threshold from the inputs is claimed as met when "
+            "the numbers show it is missed, or missed when met. "
+            "A number counts as matching under any label that clearly "
+            "names the same quantity ('fault rate' is predicted_fault_rate). "
+            "Do NOT judge: adjectives about a number with no threshold "
+            "('low', 'critically high', 'healthy'), whether the decision is "
+            "the right one (another scorer checks that), or wording. "
+            "Answer 'yes' if grounded, otherwise 'no' (MLflow "
             "aggregates yes/no into a pass rate; other labels it cannot)."),
         model=os.environ.get("JUDGE_MODEL_URI",
                              "openai:/redhataiqwen36-35b-a3b-fp8"))
@@ -407,7 +413,7 @@ except Exception as e:  # noqa: BLE001
             fb = groundedness_judge(inputs=inp, outputs=out)
             llm = str(getattr(fb, "value", fb)).lower()
             agg["llm_scored"] += 1
-            if "ungrounded" not in llm and "grounded" in llm:
+            if llm.strip().strip(".'\"") in ("yes", "true", "pass"):
                 agg["llm_groundedness"] += 1
         except Exception as je:  # noqa: BLE001
             llm = "error:" + type(je).__name__

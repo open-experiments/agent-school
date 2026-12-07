@@ -175,7 +175,12 @@ oc logs -f job/genai-eval -n agent-school
 
 **Expect:** the log shows `DATASET_OK 302-judge-groundedness 8 records`, `JUDGE_REGISTERED verdict-groundedness`, `TRACE_PROBE OK` and an `EVAL_RUN_ID`, and ends with `EVAL_METRICS {...}` and `GENAI_EVAL_OK native` (MLflow's own `genai.evaluate()` harness ran; `GENAI_EVAL_OK manual` means it fell back to the plain-run path). On Rome: `{"qos_safety/mean": 1.0, "groundedness_numeric/mean": 1.0, "decision_correctness/mean": 0.875}`. EVAL_METRICS lists the three numeric scorers; the LLM judge's yes/no verdict (`verdict-groundedness`) is an assessment on each row's trace, next to the numeric ones (Experiments, `302-energy-optimizer`, Traces tab).
 
-Read those verdicts critically. On Rome the LLM judge said **no** on most rows while numeric groundedness passed all of them. Its rationale shows why: the judge agent cites a fault rate it got from its own `/score` call (efficiency is 100 minus the fault rate), but the eval row only carries the thresholds and the proposal, so the grader cannot see that number and calls it ungrounded. It is the same lesson as 201: a grader is only as good as the evidence you hand it. Closing the gap means passing the score output into the judge's response or the eval row.
+Read those verdicts critically. On Rome the LLM judge said **yes** on 4 of 8 rows while numeric groundedness passed all 8. Its rationales show both kinds of failure worth knowing:
+
+- **A vague instruction makes a vague judge.** The judge agent was first told to accept only if the fault rate was "not elevated", with no number. In this model the fault rate is simply 100 minus efficiency, so the agent invented a meaning each time: about 32% was "low" in one verdict and "critically high" in the next, and the grader rightly flagged those words. The fix was to say what the number is and to judge only against the thresholds given (the grader's pass rate went from 1 in 6 to 4 in 8).
+- **The grader still misreads.** The remaining "no" verdicts say a number is missing when it is in `actual_score`, or grade the decision itself, which the instructions tell it not to do.
+
+Same lesson as 201: hand the grader the evidence, and keep the gate in code. Here the gate is `groundedness_numeric`; the LLM verdict is advisory.
 
 ## Troubleshooting
 

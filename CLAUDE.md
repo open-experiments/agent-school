@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-Agent School is a **teaching curriculum**, not a product: five self-contained courses (`101-`, `201-`, `202-`, `301-`, `302-`) that each rebuild a proven [Telco-AIX](https://github.com/open-experiments/Telco-AIX) experiment as a governed agent workload on Red Hat OpenShift AI. Plus a static GitHub Pages site (`docs/`) with an interactive lab portal that replays recorded cluster snapshots.
+Agent School is a **teaching curriculum**, not a product: six self-contained courses (`101-`, `102-`, `201-`, `202-`, `301-`, `302-`) that each rebuild a proven [Telco-AIX](https://github.com/open-experiments/Telco-AIX) experiment as a governed agent workload on Red Hat OpenShift AI (102 runs 101's assistant inside an OpenShell sandbox). Plus a static GitHub Pages site (`docs/`) with an interactive lab portal that replays recorded cluster snapshots.
 
 Two consequences that shape every change:
 

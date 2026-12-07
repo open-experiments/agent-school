@@ -158,9 +158,12 @@ NOTHING else:
  "cited_score":{"energy_efficiency":<num>,"predicted_fault_rate":<num>}}
 
 Guidance: accept only if BOTH the numbers and the operational context
-support it. Reasonable bar: savings materially positive, QoS impact
-small, energy_efficiency healthy (~>=60), predicted_fault_rate not
-elevated. Use `revise` when the idea is sound but too aggressive; use
+support it. The bar is the thresholds in OPERATIONAL CONTEXT (savings,
+QoS drop, efficiency). predicted_fault_rate is the regressor's
+complement of energy_efficiency (the two sum to 100), so it carries no
+separate signal: cite it, but never call it low, high or elevated on
+its own. In the rationale, say a threshold is met or missed only for the
+thresholds given, and quote every number exactly as given. Use `revise` when the idea is sound but too aggressive; use
 `reject` when the numbers or context make it unsafe. Always flag context
 risks a pure regressor misses (coverage during peak/events, protected
 zones, sleeping too many cells). You are a full co-decider: your decision
@@ -169,18 +172,25 @@ scores you were given in cited_score. Return ONLY the JSON."""
 
 
 def _parse_verdict(text):
-    t = text.strip()
-    t = re.sub(r"^```(json)?", "", t).strip()
-    t = re.sub(r"```$", "", t).strip()
-    m = re.search(r"\{.*\}", t, re.DOTALL)
-    if m:
+    """First JSON object in the reply. raw_decode stops at the end of that
+    object, so trailing prose or a second object cannot break it (a greedy
+    {.*} match did, once in 126 calls on Rome: lessons 302-J2)."""
+    t = re.sub(r"```(json)?", "", text or "").strip()
+    i = t.find("{")
+    if i >= 0:
         try:
-            return json.loads(m.group(0))
+            v, _ = json.JSONDecoder().raw_decode(t[i:])
+            if isinstance(v, dict) and v.get("decision") in ("accept", "revise", "reject"):
+                return v
         except Exception:  # noqa: BLE001
             pass
+    return None
+
+
+def _unparseable(text):
     return {"decision": "revise", "confidence": 0.0,
             "rationale": "unparseable judge output; defaulting to revise",
-            "risks": ["judge_output_unparseable"], "raw": t[:400]}
+            "risks": ["judge_output_unparseable"], "raw": (text or "")[:2000]}
 
 
 def judge_proposal(payload):
@@ -207,11 +217,18 @@ def judge_proposal(payload):
 
     agent = Agent(LS, model=MODEL, instructions=JUDGE_INSTRUCTIONS,
                   enable_session_persistence=False)
-    sid = agent.create_session("judge-" + uuid.uuid4().hex[:8])
-    turn = agent.create_turn(
-        messages=[{"role": "user", "content": prompt}],
-        session_id=sid, stream=False)
-    verdict = _parse_verdict(turn.output_message.content)
+    verdict, text = None, ""
+    for _attempt in range(2):          # one retry on an unreadable reply
+        sid = agent.create_session("judge-" + uuid.uuid4().hex[:8])
+        turn = agent.create_turn(
+            messages=[{"role": "user", "content": prompt}],
+            session_id=sid, stream=False)
+        text = turn.output_message.content
+        verdict = _parse_verdict(text)
+        if verdict:
+            break
+        print("[judge] unparseable reply, retrying:", text[:200], flush=True)
+    verdict = verdict or _unparseable(text)
     verdict.setdefault("cited_score", {
         "energy_efficiency": quant.get("energy_efficiency"),
         "predicted_fault_rate": quant.get("predicted_fault_rate")})
