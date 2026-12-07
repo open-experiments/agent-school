@@ -28,7 +28,7 @@ providers:
         url: ${env.VLLM_URL}
         api_token: ${env.VLLM_API_TOKEN}
         max_tokens: 4096
-        tls_verify: false
+        tls_verify: false        # in-cluster vLLM over the service network; set true with a CA for a TLS route
   agents:
     - provider_id: meta-reference
       provider_type: inline::meta-reference

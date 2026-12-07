@@ -19,11 +19,21 @@ _to_delete/
 # roadmap deck build (fonts pulled by npm; rendered outputs live one level up)
 docs/roadmap/deck/node_modules/
 
-# personal Claude settings (machine-local; the shared .claude/settings.json may be committed)
-.claude/settings.local.json
+# AI assistant workspaces and outputs: never commit
+.claude/
+CLAUDE.md
+Claude outputs/
 
 # cluster credentials: never commit kubeconfigs, kubeadmin passwords or MaaS API keys
 kubeconfig*
 *.kubeconfig
 kubeadmin-password*
 maas-apikey*
+student-credentials*
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks

@@ -5,6 +5,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."   # repo root
 
+echo "=== secret and personal-data scan"
+shared/scan-secrets.sh
+
 PORT="${PORT:-8777}"
 export BASE_URL="http://localhost:${PORT}"
 python3 -m http.server "$PORT" --directory docs &>/dev/null &

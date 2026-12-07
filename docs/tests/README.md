@@ -21,5 +21,6 @@ and `PORT` to serve on something other than 8777.
 | `site.test.js` | Course cards (six courses: durations, badges, links), the RHOAI 3.6 section, detail pages, publications, scroll behavior, the Roadmap view (4xx cards, gated steps, slide viewer, deck downloads, next-strip) |
 | `portal-core.test.js` | The six Rome (RHOAI 3.6) tapes: full E2E with every step verified, step gating (101 sweep, 202 registry), shared MaaS models plus each course's predictor on Deployments, 102's `openshell` project and sandbox agent, no key in the 102 replay, bad-tape handling, zero page errors |
 | `extended.test.js` | Full E2E of all six tapes + every nav page, per-course detail integrity (four links each, lab link `-rome`), keyboard a11y, noopener, portal edge cases, tape-param XSS probe, mobile notice, 404 content |
+| `run.sh` (first stage) | `shared/scan-secrets.sh` — no credentials, personal e-mail or forbidden paths in what git would commit, including inside the tape captures |
 | `run.sh` (duration stage) | `video/sync-durations.py --check` — site/tests/READMEs vs mp4 durations |
 | `run.sh` (final stage) | All six tapes regenerate byte-identical from the Rome captures in `shared/tapes/` via `docs/portal/build_rome36.py` |

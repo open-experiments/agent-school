@@ -4,8 +4,8 @@
 // workspace data. Produces the raw-tape shape docs/portal/build_rome36.py reads:
 //   {cluster, capturedAt, resources:{ns:{plural:[obj]}}, cluster_scoped:{plural:[obj]},
 //    logs:{"ns/pod/container": text}, rest:{mlflow:{...}, ...}, errors:[]}
-// Secrets are never read; credential-like env values, keys and tokens are
-// redacted before anything leaves the browser.
+// Secrets are never read; credential-like env values and ConfigMap keys,
+// API keys, tokens and e-mail addresses are redacted before anything leaves the browser.
 (() => {
   const csrf = () => document.cookie.split('; ').find(c => c.startsWith('csrf-token')).split('=')[1];
   const get = async (p) => {
@@ -55,6 +55,13 @@
       }
     };
     walk(o);
+    // ConfigMap values under credential-like keys (some operators keep tokens
+    // in ConfigMaps, e.g. Feast's <name>-intra-comm 'token').
+    for (const f of ['data', 'binaryData']) {
+      if (o[f] && typeof o[f] === 'object') {
+        for (const k of Object.keys(o[f])) if (SECRETISH.test(k)) o[f][k] = '***REDACTED***';
+      }
+    }
     return o;
   };
   // Last line of defence on the whole serialized tape.
@@ -62,7 +69,9 @@
     .replace(/sk-[A-Za-z0-9_-]{16,}/g, 'sk-***REDACTED***')
     .replace(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '***JWT-REDACTED***')
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, '***PRIVATE-KEY-REDACTED***')
-    .replace(/(Bearer\s+)[A-Za-z0-9._~+\/=-]{16,}/g, '$1***REDACTED***');
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+\/=-]{16,}/g, '$1***REDACTED***')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:com|org|net|edu|gov|io|dev|ai|co|us|uk|de|fr|tr|in)\b/g,
+      (e) => (e.endsWith('@example.com') || e === 'noreply@github.com') ? e : '***EMAIL-REDACTED***');
 
   window.tapeCapture = async ({ cluster, namespaces, tailOnly = [], maxLogBytes = 400000, tailLines = 300, mlflowJob }) => {
     const raw = { cluster, capturedAt: new Date().toISOString(), resources: {}, cluster_scoped: {}, logs: {}, rest: {}, errors: [] };

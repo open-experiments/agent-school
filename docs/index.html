@@ -145,12 +145,6 @@
   .rcard p.desc{margin:0 0 16px;color:var(--muted);font-size:15px;flex:1}
   .rcard .rows{font-family:var(--mono);font-size:12px;color:var(--muted);margin-bottom:14px}
   .rcard .foot{font-size:14px;font-weight:700}
-  .steps{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
-  .step{flex:1 1 190px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:16px 18px;box-shadow:var(--shadow)}
-  .step .n{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--accent);letter-spacing:.06em}
-  .step b{display:block;margin:6px 0 4px;font-size:16px;letter-spacing:-.01em}
-  .step span.s{color:var(--muted);font-size:14px}
   .viewer{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:#151515;
     box-shadow:var(--shadow);max-width:960px}
   .viewer:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
@@ -171,6 +165,7 @@
   .nextstrip .items{display:flex;gap:10px;flex-wrap:wrap;font-size:14px;font-weight:600}
   .nextstrip .items .sep{color:var(--muted);font-weight:400}
   .nextstrip a.go{margin-left:auto;font-weight:700}
+  .nextstrip .s{flex-basis:100%;color:var(--muted);font-size:14px}
 
   footer{border-top:1px solid var(--line);background:var(--bg-alt);padding:40px 0;margin-top:20px}
   footer .row{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between}
@@ -208,20 +203,19 @@
     <div class="wrap">
       <p class="kicker">For the Enterprise · Open Source · Red Hat OpenShift AI 3.6</p>
       <h1>The hands-on way into<br/>enterprise agentic AI.</h1>
-      <p class="lede">Six hands-on courses. Each takes a real Telco-AIX experiment and rebuilds it as a
-        governed, cloud-native agent workload, following the blueprint from our article <a href="https://developers.redhat.com/articles/2026/07/20/architect-open-blueprint-cloud-native-ai-agents" target="_blank" rel="noopener"><em>Architect an open blueprint for cloud-native AI agents</em></a>:
+      <p class="lede">Each course takes a real Telco-AIX experiment and rebuilds it as a governed,
+        cloud-native agent workload, following the blueprint in
+        <a href="https://developers.redhat.com/articles/2026/07/20/architect-open-blueprint-cloud-native-ai-agents" target="_blank" rel="noopener"><em>Architect an open blueprint for cloud-native AI agents</em></a>:
         the model is a stateless inference service, the harness owns the loop, and the runtime governs
-        what the agent may touch. Every course runs on Red Hat OpenShift AI 3.6 on our reference cluster, with narrated walkthroughs captured there and self-service interactive labs.</p>
+        what the agent may touch.</p>
       <div class="cta">
         <a class="btn primary" href="#courselist" onclick="show('courses')">Explore courses ↓</a>
         <a class="btn ghost" href="#rhoai36">What RHOAI 3.6 adds</a>
         <a class="btn ghost" href="https://github.com/open-experiments/agent-school/blob/main/docs/RHOAI-3.6-Quickstart.md" target="_blank" rel="noopener">Quickstart on 3.6 ↗</a>
       </div>
       <div class="metrics">
-        <div class="metric"><b>6</b><span>Courses</span></div>
-        <div class="metric"><b>6</b><span>Narrated walkthroughs</span></div>
-        <div class="metric"><b>3.6</b><span>Red Hat OpenShift AI</span></div>
-        <div class="metric"><b>Cloud-native</b><span>safe, dynamic scale, best price/performance</span></div>
+        <div class="metric"><b>6</b><span>Courses, each with a walkthrough video</span></div>
+        <div class="metric"><b>6</b><span>Interactive labs, replayed from the cluster</span></div>
         <div class="metric"><b>MIT</b><span>Open source</span></div>
       </div>
     </div>
@@ -277,9 +271,8 @@
     <div class="wrap">
       <p class="sec-head">The curriculum</p>
       <h2 class="big">From a single agent to a governed, self-deciding loop</h2>
-      <p class="sub">Each course adds one return-on-investment (ROI) opportunity on the same AI platform investment.
-        The harness grows, the platform does the heavy lifting. Click a course for the problem, the
-        walkthrough video, the architecture &amp; code, and hands-on experience in the interactive lab.</p>
+      <p class="sub">Each course adds one return on the same platform investment: the harness grows, the
+        platform does the heavy lifting. Open a course for the problem, the walkthrough, the code and the lab.</p>
       <div class="grid" id="cardgrid"></div>
       <div class="nextstrip" id="nextstrip">
         <span class="k">Next · 4xx platform layer</span>
@@ -337,22 +330,14 @@
   <section class="pad">
     <div class="wrap">
       <p class="sec-head">Proposed courses · 4xx</p>
-      <h2 class="big">One platform component per course, proven on the shipped six</h2>
-      <p class="sub">A skill is procedural knowledge bound to a role. A capability is what an agent reaches
-        outside its own process through MCP. The 4xx courses build the layer that catalogs, governs and feeds
-        both, and each course is reviewed before the next starts.</p>
+      <h2 class="big">One platform component per course</h2>
+      <p class="sub">A skill is procedural knowledge bound to a role; a capability is what an agent reaches
+        outside its own process through MCP. The 4xx courses catalog, govern and feed both.</p>
       <div class="rgrid" id="rgrid"></div>
+      <div class="nextstrip" id="steps"></div>
     </div>
   </section>
 
-  <section class="pad" style="padding-top:0">
-    <div class="wrap">
-      <p class="sec-head">Sequence</p>
-      <h2 class="big">Five gated steps</h2>
-      <p class="sub">401 goes first because 402 retrieves over its inventory and 403's tuning data comes from its catalogs.</p>
-      <div class="steps" id="steps"></div>
-    </div>
-  </section>
 
   <section class="pad" style="padding-top:0" id="deck">
     <div class="wrap">
@@ -375,10 +360,10 @@
 
   <section class="pad" style="padding-top:0">
     <div class="wrap">
-      <p class="sec-head">Also on the roadmap, unscheduled</p>
+      <p class="sec-head">Also on the roadmap</p>
       <h2 class="big">Candidates in the shipped grades</h2>
       <p class="sub">Proposed in the <a href="https://github.com/open-experiments/agent-school/discussions" target="_blank" rel="noopener">discussions</a>
-        and scoped in RoadMap.md; none of them is in this cycle.</p>
+        and scoped in RoadMap.md. 303 is under way; the others are unscheduled.</p>
       <ul class="later" id="later"></ul>
     </div>
   </section>
@@ -401,13 +386,12 @@
 
 <footer>
   <div class="wrap row">
-    <div class="muted">© 2025-2026 Open Experiments · Agent School · MIT</div>
+    <div class="muted">© 2025-2026 Open Experiments · Agent School · MIT license</div>
     <div>
       <a href="https://github.com/open-experiments/agent-school" target="_blank" rel="noopener">GitHub</a> ·
       <a href="https://github.com/open-experiments/Telco-AIX" target="_blank" rel="noopener">Telco-AIX</a> ·
-      <a href="#" onclick="show('roadmap');return false;">Roadmap</a> ·
-      <a href="https://www.linkedin.com/in/fenar/" target="_blank" rel="noopener">Team</a> ·
-      <span class="muted">Cloud-native · Kubernetes</span>
+      <a href="https://github.com/open-experiments/agent-school/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a> ·
+      <a href="https://www.linkedin.com/in/fenar/" target="_blank" rel="noopener">Team</a>
     </div>
   </div>
 </footer>
@@ -440,7 +424,7 @@ const COURSES=[
   problem:"Revenue leakage hides in millions of billing events — at telco scale, even the 1.7% fraud rate in this course's real dataset quietly drains millions. A model can flag a transaction, but a flag nobody acts on is unrecovered revenue: acting needs judgment, evidence-gathering, and for anything consequential a human in the loop.",
   solution:"A Balanced Random Forest is trained by a data-science pipeline (re-run green on 3.6: precision 0.996, recall 0.999), registered in the model registry, and served on KServe. A LangGraph agent consumes that served model as one tool among several, reasons with Qwen3.6 through MaaS, and stops at a human-approval gate before any consequential action. Every case is its own audited MLflow run."},
  {id:"301",dir:"301-closed-loop-netops",title:"Closed-Loop NetOps",len:"2:51",flag:true,
-  desc:"The flagship: Diagnostic, Planning, Execution and Validation agents run an autonomous remediation loop over A2A, with Kuadrant-governed actuation. The plan is grounded in a quant + qual co-decision.",
+  desc:"Diagnostic, Planning, Execution and Validation agents run an autonomous remediation loop over A2A, with Kuadrant-governed actuation. The plan is grounded in a quant + qual co-decision.",
   tags:["LangGraph","A2A","A2A template","Kuadrant gateway","quant+qual","MLflow"],
   problem:"Every minute of a degraded 5G core burns money — SLA penalties, escalations, churn — so the ROI of closing the remediation loop is measured in MTTR. It is also where agentic AI gets dangerous: an agent that can run playbooks against a live core is the highest-scrutiny component in the system, and a plan approved on a language model's fluent-but-uncalibrated say-so is not enough.",
   solution:"Four ephemeral workers run in a strict hierarchy, each with its own MaaS key. Everything they know lives in an external state store, and everything they say crosses A2A. Execution can touch the core only through the Kuadrant MCP gateway and audited playbooks. The plan is co-decided by a calibrated remediation-risk model (reached only through the governed /plan-score route) and a GenAI judge, with one hard rail and every disagreement audited. A template track runs the same loop with Red Hat's A2A agent template, unmodified."},
@@ -521,7 +505,7 @@ const ROADMAP={
   {id:"103",t:"Telco-SME Assistant",s:"proposed; widens the domain surface",anchor:"103--telco-sme-assistant-proposed-1xx"},
   {id:"104",t:"NOC Assistant, Served",s:"proposed; row 5",anchor:"104--noc-assistant-served-proposed-1xx"},
   {id:"203",t:"Routing Done Right",s:"proposed; rows 8, 9",anchor:"203--routing-done-right-proposed-2xx"},
-  {id:"303",t:"Constrained and Identified",s:"identity demonstrated on Rome: a SPIFFE ID per sandbox (row 12)",anchor:"303--constrained--identified-proposed-3xx"},
+  {id:"303",t:"Constrained and Identified",s:"under way: a SPIFFE ID per sandbox and an agent turn through the identity gate, on Rome (row 12)",anchor:"303--constrained--identified-proposed-3xx"},
   {id:"304",t:"Agent SecOps",s:"proposed; adversarial evidence for 3, 12, 13",anchor:"304--agent-secops-proposed-3xx"},
  ],
  slides:["Agent School: what's coming","Where we are","Skill, capability, role: three things","401 Skills and capabilities",
@@ -616,7 +600,7 @@ document.getElementById('cardgrid').innerHTML=COURSES.map(courseCard).join('');
 document.getElementById('newgrid').innerHTML=NEW36.map(n=>`<div class="ntile"><div class="who">${n.who}</div><h3>${n.t}</h3><p>${n.s}</p><a href="${BLOB}/${n.u}" target="_blank" rel="noopener">See the proof ↗</a></div>`).join('');
 document.getElementById('nextitems').innerHTML=ROADMAP.courses.map(c=>`<span>${c.id} ${c.title}</span>`).join('<span class="sep">·</span>');
 document.getElementById('rgrid').innerHTML=ROADMAP.courses.map(roadmapCard).join('');
-document.getElementById('steps').innerHTML=ROADMAP.steps.map(s=>`<div class="step"><span class="n">${s.n.toUpperCase()}</span><b>${s.t}</b><span class="s">${s.s}</span></div>`).join('');
+document.getElementById('steps').innerHTML=`<span class="k">Five gated steps</span><span class="items">${ROADMAP.steps.map(s=>`<span class="gs" title="${s.s}">${s.t}</span>`).join('<span class="sep">→</span>')}</span><span class="s">401 goes first: 402 retrieves over its inventory, 403 tunes on its catalogs. Each step is reviewed before the next starts.</span>`;
 document.getElementById('later').innerHTML=ROADMAP.later.map(l=>`<li><span class="badge prop">${l.id}</span><span><a href="${BLOB}/docs/RoadMap.md#${l.anchor}" target="_blank" rel="noopener">${l.t}</a> · ${l.s}</span></li>`).join('');
 slideShow();
 if(location.hash==='#roadmap'){show('roadmap');}

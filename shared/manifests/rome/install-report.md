@@ -1,6 +1,6 @@
 # RHOAI 3.5 EA2 Installation Report — SNO "rome"
 
-**Date:** July 19–20, 2026 · **Cluster:** OpenShift 4.22.4, single-node (`54-bf-64-90-73-fc`, 88 cores / 251.5 GiB) · **GPUs:** 2× NVIDIA GeForce RTX 4090 D · **Console:** console-openshift-console.apps.rome.narlabs.io
+**Date:** July 19–20, 2026 · **Cluster:** OpenShift 4.22.4, single-node (named after its MAC address, 88 cores / 251.5 GiB) · **GPUs:** 2× NVIDIA GeForce RTX 4090 D · **Console:** console-openshift-console.apps.rome.narlabs.io
 
 ## Objective
 

@@ -148,6 +148,7 @@ def main():
         if note:
             slide.notes_slide.notes_text_frame.text = note
     prs.core_properties.title = deck["title"]
+    prs.core_properties.last_modified_by = ""    # python-pptx template default is a person's name
     pptx_path = out / (base + ".pptx")
     prs.save(str(pptx_path))
     print("PDF ", pdf)

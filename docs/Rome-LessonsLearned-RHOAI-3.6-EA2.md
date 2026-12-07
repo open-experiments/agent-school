@@ -584,10 +584,10 @@ supervisor Deployment (`supervisor_topology: gateway`); Rome runs 0.1.2.
 pod that asks the SPIFFE Workload API gets `no identity issued`; the OIDC
 discovery provider never turns Ready. **Cause.** The SPIRE agent's k8s
 workload attestor calls the kubelet at `https://<node-name>:10250`. Rome's
-node is named after its MAC address (`54-bf-64-90-73-fc`) and only `api` and
+node is named after its MAC address (`<aa-bb-cc-dd-ee-ff>`) and only `api` and
 `*.apps` were in DNS, so the lookup failed. The agent pod is not on the host
 network and searches `rome.narlabs.io` and `narlabs.io`. **Fix.** An A record
-`54-bf-64-90-73-fc.rome.narlabs.io -> 172.27.201.46` in the `narlabs.io`
+`<node-name>.rome.narlabs.io -> <node-ip>` in the `narlabs.io`
 Route 53 zone, then restart the agent. The operator has no setting to use the
 node IP instead, and patching its pods would be reverted.
 

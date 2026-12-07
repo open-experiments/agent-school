@@ -863,6 +863,22 @@ TITLES = {'101': 'NOC Assistant', '102': 'NOC Assistant, Sandboxed', '201': 'RCA
           '301': 'Closed-Loop NetOps', '302': 'Energy Optimizer'}
 
 
+SCRUB = [  # last line of defence, same rules as shared/tapes/capture/capture.js
+    (re.compile(r'sk-[A-Za-z0-9_-]{16,}'), 'sk-***REDACTED***'),
+    (re.compile(r'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}'), '***JWT-REDACTED***'),
+    (re.compile(r'(Bearer\s+)[A-Za-z0-9._~+/=-]{16,}'), r'\1***REDACTED***'),
+    (re.compile(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.(?:com|org|net|edu|gov|io|dev|ai|co|us|uk|de|fr|tr|in)\b'),
+     lambda m: m.group(0) if m.group(0).endswith('@example.com') or m.group(0) == 'noreply@github.com'
+     else '***EMAIL-REDACTED***'),
+]
+
+
+def scrub(text):
+    for rx, repl in SCRUB:
+        text = rx.sub(repl, text)
+    return text
+
+
 def main():
     course, raw_path, manual_path, out_path = sys.argv[1:5]
     raw = load_raw(raw_path)
@@ -870,7 +886,7 @@ def main():
     tape = {'tapeVersion': 2, 'course': course, 'title': TITLES[course], 'cluster': raw['cluster'],
             'platform': 'Red Hat OpenShift AI 3.6', 'capturedAt': raw['capturedAt'], 'steps': steps, 'assets': assets}
     tape.update(assets.pop('_tape', {}))      # tape-level fields a course sets (e.g. its project)
-    s = json.dumps(tape, separators=(',', ':'), sort_keys=True)
+    s = scrub(json.dumps(tape, separators=(',', ':'), sort_keys=True))
     open(out_path, 'w').write(s)
     print(f'{out_path}: {len(s) // 1024} KB, {len(steps)} steps, {len(assets["resources"])} resources, '
           f'{sum(1 for v in assets["logs"].values() if v)} log streams')
