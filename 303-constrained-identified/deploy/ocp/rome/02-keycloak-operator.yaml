@@ -1,0 +1,29 @@
+# 303 step 2a: Red Hat build of Keycloak 26.6, the OAuth2 token endpoint that
+# accepts a sandbox's SPIFFE JWT-SVID as its client credential. Namespaced
+# operator (watches keycloak-303 only). Cluster-admin for the Subscription.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: keycloak-303
+  labels:
+    agent-school.io/course: "303"
+---
+apiVersion: operators.coreos.com/v1
+kind: OperatorGroup
+metadata:
+  name: keycloak-303
+  namespace: keycloak-303
+spec:
+  targetNamespaces: [keycloak-303]
+---
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: rhbk-operator
+  namespace: keycloak-303
+spec:
+  channel: stable-v26.6
+  name: rhbk-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic

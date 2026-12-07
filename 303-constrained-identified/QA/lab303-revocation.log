@@ -1,0 +1,22 @@
+### R start 2026-12-07T18:19:37Z: sbx-a calls the tool every 10 s
+18:19:37 HTTP 200
+18:19:47 HTTP 200
+18:19:58 HTTP 200
+18:20:08 HTTP 200
+18:20:18 HTTP 200
+18:20:28 HTTP 200
+18:20:39 HTTP 200
+18:20:49 HTTP 200
+18:20:59 HTTP 502
+18:21:09 HTTP 502
+18:21:20 HTTP 502
+### R boundary log (token grants and refusals)
+[1796667659.533] [sandbox] [WARN ] [openshell_core::oauth] token service rejected the grant failure_code=unclassified request_id=4cad5c11-2193-4748-9f18-f7010485a683 upstream_http_status=401
+[1796667659.533] [sandbox] [WARN ] [openshell_supervisor_network::l7::token_grant_injection] Token grant failed code=unclassified host=tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local port=8080 provider=too
+[1796667659.534] [sandbox] [OCSF ] [ocsf] HTTP:POST [MED] DENIED POST http://tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080/mcp [http_event_kind:token_grant request_id:4cad5c11-2193-4748-9f18-f701048
+[1796667662.977] [sandbox] [INFO ] [openshell_supervisor] Flushed activity summary to gateway denied_action_count=0 network_activity_count=1 sandbox_name=sbx-a
+[1796667669.875] [sandbox] [WARN ] [openshell_core::oauth] token service rejected the grant failure_code=unclassified request_id=8e783e57-7687-4ce9-83c5-28745d619e83 upstream_http_status=401
+[1796667669.875] [sandbox] [WARN ] [openshell_supervisor_network::l7::token_grant_injection] Token grant failed code=unclassified host=tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local port=8080 provider=too
+[1796667669.876] [sandbox] [OCSF ] [ocsf] HTTP:POST [MED] DENIED POST http://tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080/mcp [http_event_kind:token_grant request_id:8e783e57-7687-4ce9-83c5-28745d6
+[1796667672.977] [sandbox] [INFO ] [openshell_supervisor] Flushed activity summary to gateway denied_action_count=0 network_activity_count=1 sandbox_name=sbx-a
+LAB303_REVOKE_DONE

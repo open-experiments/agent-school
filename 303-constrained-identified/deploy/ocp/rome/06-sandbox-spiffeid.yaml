@@ -1,0 +1,22 @@
+# 303 step 3b: one SPIFFE ID per sandbox, for the supervisor pod only.
+#   spiffe://rome.narlabs.io/ns/openshell-303/sandbox/<Sandbox name>
+# The Sandbox is the supervisor pod's only owner, so its name is a stable,
+# readable ID (sbx-a -> default--sbx-a). OpenShell's own docs key the ID to the
+# sandbox UUID instead; a UUID is never reused, a name can be after a delete.
+# The agent's workload pod is not selected: it must never be able to prove it
+# is the sandbox. The operator's default ns/sa rule is a fallback, so this
+# more specific rule wins and each supervisor gets exactly one identity.
+apiVersion: spire.spiffe.io/v1alpha1
+kind: ClusterSPIFFEID
+metadata:
+  name: openshell-303-sandboxes
+spec:
+  className: zero-trust-workload-identity-manager-spire
+  spiffeIDTemplate: "spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sandbox/{{ (index .PodMeta.OwnerReferences 0).Name }}"
+  namespaceSelector:
+    matchExpressions:
+    - {key: kubernetes.io/metadata.name, operator: In, values: [openshell-303]}
+  podSelector:
+    matchLabels:
+      openshell.ai/boundary-role: supervisor
+  jwtTtl: 5m

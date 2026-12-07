@@ -1,0 +1,8 @@
+# 90-spiffe-probe.yaml on Rome, 2026-12-07T18:24:15Z
+## fetch-svid
+fetched after 4 tries
+## exchange
+svid header+claims:
+{"aud":["https://keycloak-303.apps.rome.narlabs.io/realms/agents"],"exp":1796668124,"iat":1796667824,"iss":"https://oidc-discovery.apps.rome.narlabs.io","sub":"spiffe://rome.narlabs.io/ns/keycloak-303/sa/spiffe-probe"}
+PROBE_OK
+{"exp":1796668126,"iat":1796667826,"jti":"trrtcc:a875cfc1-05c5-510a-b4dd-069b128cc635","iss":"https://keycloak-303.apps.rome.narlabs.io/realms/agents","aud":"account","sub":"852b3eff-728c-4281-900c-c62a825dfcba","typ":"Bearer","azp":"spiffe-probe","acr":"1","realm_access":{"roles":["offline_access","uma_authorization","default-roles-agents"]},"resource_access":{"account":{"roles":["manage-account","manage-account-links","view-profile"]}},"scope":"profile email","email_verified":false,"clientHost":"10.128.1.227","preferred_username":"service-account-spiffe-probe","clientAddress":"10.128.1.227","client_id":"spiffe-probe"}

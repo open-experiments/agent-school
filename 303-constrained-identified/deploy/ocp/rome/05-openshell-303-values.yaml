@@ -1,0 +1,20 @@
+# 303 step 3: a second OpenShell gateway, 0.1.11, beside 102's 0.1.2.
+#   helm upgrade --install openshell oci://quay.io/ai-openshell/charts/openshell \
+#     --version 0.1.11 -n openshell-303 --create-namespace -f 05-openshell-303-values.yaml
+# The one 303-specific setting: mount the SPIFFE Workload API socket (CSI
+# driver csi.spiffe.io, from the Zero Trust Workload Identity Manager) into the
+# gateway and, through the Kubernetes driver, into each sandbox's supervisor
+# pod, so provider token grants can present the sandbox's JWT-SVID.
+# Chart 0.1.11 reads this key; server.providerTokenGrants in its values.yaml is
+# not used by its templates.
+gatewayConfig:
+  openshell.drivers.kubernetes:
+    provider_spiffe_workload_api_socket_path: /spiffe-workload-api/spire-agent.sock
+
+# OpenShift: chart 0.1.11 pins UID/fsGroup 1000, which restricted-v2 refuses.
+# Null them so the SCC assigns the namespace's range (the chart's own
+# ci/values-openshift-scc.yaml does the same). No extra SCC is granted.
+podSecurityContext:
+  fsGroup: null
+securityContext:
+  runAsUser: null

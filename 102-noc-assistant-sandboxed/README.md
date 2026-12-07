@@ -80,8 +80,8 @@ reused verbatim, as its two MCP servers.
   the namespace's one ServiceAccount, `openshell-sandbox`, and the tools see
   one shared MaaS key. OpenShell can mint per-sandbox credentials from a
   SPIFFE identity (provider token grants, issued on OpenShift by the Zero
-  Trust Workload Identity Manager), but 102 does not run it. That is the
-  proposed course [303](../docs/RoadMap.md#303--constrained--identified-proposed-3xx).
+  Trust Workload Identity Manager), but 102 does not run it. Course
+  [303](../303-constrained-identified/) does, on Rome, beside 102.
 - **Share a supervisor.** OpenShell 0.1.11 adds an experimental shared
   supervisor Deployment; 102 ran 0.1.2, one supervisor per sandbox.
 

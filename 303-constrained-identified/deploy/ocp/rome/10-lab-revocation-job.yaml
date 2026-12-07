@@ -1,0 +1,56 @@
+# 303 step 5b: how fast a revoked identity stops working. sbx-a calls the tool
+# every 10 s; while it runs, disable Keycloak client sandbox-a:
+#   oc -n keycloak-303 exec -i keycloak-303-0 -- sh -s sandbox-a false < kc-client-enabled.sh
+# Expect 200 until the supervisor's cached token (cache_ttl 60s) is due, then
+# the grant fails and the supervisor refuses to forward (HTTP 502). Re-enable
+# with "true" afterwards. Transcript -> ConfigMap lab303-revocation-evidence.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: lab303-revoke-src, namespace: openshell-303}
+data:
+  run.sh: |
+    export HOME=/tmp; cd /tmp; exec > >(tee /tmp/out.txt) 2>&1
+    curl -sfL https://github.com/ai-openshell/openshell/releases/download/v0.1.11/openshell-x86_64-unknown-linux-musl.tar.gz | tar xz; OS=/tmp/openshell
+    M=/tmp/.config/openshell/gateways/rome303/mtls; mkdir -p $M; cp /tls/* $M/
+    $OS gateway add https://openshell.openshell-303.svc.cluster.local:8080 --local --name rome303 >/dev/null 2>&1
+    GW=tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local
+    sed "s/TOOLSHOST/$GW/" /src/call.sh > /tmp/call.sh; CALL=$(base64 -w0 /tmp/call.sh)
+    echo "### R start $(date -u +%FT%TZ): sbx-a calls the tool every 10 s"
+    bad=0
+    for i in $(seq 1 60); do
+      r=$($OS sandbox exec -n sbx-a --no-tty --timeout 30 -- bash -c "echo $CALL | base64 -d | bash" 2>&1 | head -1)
+      echo "$(date -u +%T) $r"
+      case "$r" in *"HTTP 200"*) bad=0;; *) bad=$((bad+1));; esac
+      [ $bad -ge 3 ] && break
+      sleep 10
+    done
+    echo "### R boundary log (token grants and refusals)"
+    $OS logs sbx-a --since 15m --source sandbox 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -i -E "token_grant|502|DENIED|fail" | cut -c1-230 | tail -8
+    echo LAB303_REVOKE_DONE
+    oc create configmap lab303-revocation-evidence --from-file=/tmp/out.txt --dry-run=client -o yaml | oc apply -f - >/dev/null
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: lab303-revoke, namespace: openshell-303}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: lab303
+      volumes:
+      - {name: tls, secret: {secretName: openshell-client-tls}}
+      - name: src
+        projected:
+          sources:
+          - configMap: {name: lab303-revoke-src, items: [{key: run.sh, path: run.sh}]}
+          - configMap: {name: lab303-src, items: [{key: call.sh, path: call.sh}]}
+      containers:
+      - name: lab
+        image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+        command: [/bin/bash, /src/run.sh]
+        volumeMounts:
+        - {name: tls, mountPath: /tls}
+        - {name: src, mountPath: /src}

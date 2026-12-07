@@ -1,0 +1,47 @@
+# Check step 2 on its own, before OpenShell: a pod fetches its JWT-SVID
+# through the SPIFFE CSI socket and trades it at Keycloak for an access token.
+# Expect "PROBE_OK" and a token whose azp is spiffe-probe. Delete afterwards.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: spiffe-probe, namespace: keycloak-303}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: spiffe-probe, namespace: keycloak-303}
+spec:
+  serviceAccountName: spiffe-probe
+  restartPolicy: Never
+  volumes:
+  - name: spiffe
+    csi: {driver: csi.spiffe.io, readOnly: true}
+  - {name: work, emptyDir: {}}
+  initContainers:
+  - name: fetch-svid
+    image: registry.redhat.io/zero-trust-workload-identity-manager/spiffe-spire-agent-rhel9@sha256:6f9fedc33a341ad6f59b0023241e27134797caa102704497a21e492f441413fe
+    command: [sh, -c]
+    args:
+    # A new pod's entry reaches the agent a few seconds after the pod starts,
+    # so retry instead of failing on the first "no identity issued".
+    - >-
+      for i in $(seq 1 30); do
+      /spire-agent api fetch jwt -socketPath /spiffe/spire-agent.sock
+      -audience https://keycloak-303.apps.rome.narlabs.io/realms/agents
+      -output json > /work/svid.json 2>/dev/null && echo "fetched after $i tries" && exit 0;
+      sleep 2; done; echo "no SVID after 60 s"; exit 1
+    volumeMounts:
+    - {name: spiffe, mountPath: /spiffe, readOnly: true}
+    - {name: work, mountPath: /work}
+  containers:
+  - name: exchange
+    image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+    command: [sh, -c]
+    args:
+    - |
+      SVID=$(sed -n 's/.*"svid": *"\([^"]*\)".*/\1/p' /work/svid.json | head -1)
+      echo "svid header+claims:"; echo "$SVID" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null; echo
+      R=$(curl -s -X POST http://keycloak-303-service.keycloak-303.svc:8080/realms/agents/protocol/openid-connect/token \
+        -d grant_type=client_credentials \
+        -d client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-spiffe \
+        --data-urlencode client_assertion="$SVID")
+      case "$R" in *access_token*) echo PROBE_OK; echo "$R" | sed 's/.*"access_token":"\([^"]*\)".*/\1/' | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null; echo;; *) echo "PROBE_FAIL $R";; esac
+    volumeMounts: [{name: work, mountPath: /work}]

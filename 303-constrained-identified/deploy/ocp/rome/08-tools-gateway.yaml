@@ -1,0 +1,94 @@
+# 303 step 4: the governed tool path, keyed on the sandbox's identity.
+# A Keycloak access token whose azp names the sandbox's client is required;
+# only sandbox-a's is authorized. 101's noc-telemetry MCP server is reached
+# through a new gateway; the existing MCP gateway and 301/302 policies are
+# not touched. Pattern from 301 (Kuadrant AuthPolicy on an HTTPRoute).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tools-303
+  labels: {agent-school.io/course: "303"}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: tools-303-gateway, namespace: tools-303}
+spec:
+  gatewayClassName: data-science-gateway-class
+  listeners:
+  - name: http
+    port: 8080
+    protocol: HTTP
+    allowedRoutes: {namespaces: {from: Same}}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: noc-telemetry-route, namespace: tools-303}
+spec:
+  parentRefs: [{name: tools-303-gateway, namespace: tools-303}]
+  rules:
+  - matches: [{path: {type: PathPrefix, value: /mcp}}]
+    backendRefs: [{name: noc-telemetry, namespace: agent-school, port: 8000}]
+---
+# Lets this one route reach 101's noc-telemetry Service; nothing else.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata: {name: tools-303-to-noc-telemetry, namespace: agent-school}
+spec:
+  from: [{group: gateway.networking.k8s.io, kind: HTTPRoute, namespace: tools-303}]
+  to: [{group: "", kind: Service, name: noc-telemetry}]
+---
+apiVersion: kuadrant.io/v1
+kind: AuthPolicy
+metadata: {name: noc-telemetry-by-sandbox, namespace: tools-303}
+spec:
+  targetRef: {group: gateway.networking.k8s.io, kind: HTTPRoute, name: noc-telemetry-route}
+  rules:
+    authentication:
+      "keycloak-agents":
+        jwt:
+          # In-cluster JWKS of realm "agents": no route certificate involved.
+          jwksUrl: http://keycloak-303-service.keycloak-303.svc:8080/realms/agents/protocol/openid-connect/certs
+    authorization:
+      "only-sandbox-a":
+        patternMatching:
+          patterns:
+          - {selector: auth.identity.iss, operator: eq, value: "https://keycloak-303.apps.rome.narlabs.io/realms/agents"}
+          - {selector: auth.identity.azp, operator: eq, value: "sandbox-a"}
+---
+# Rome runs Authorino's listener on TLS (shared/manifests/rome/rhoai-3.6/
+# authorino-tls.yaml). Every gateway that uses an AuthPolicy needs this TLS
+# cluster patch, or the Kuadrant wasm shim reaches Authorino in plaintext and
+# every request fails with HTTP 500 before any policy decision.
+apiVersion: networking.istio.io/v1alpha3
+kind: EnvoyFilter
+metadata: {name: tools-303-gateway-authn-ssl, namespace: tools-303}
+spec:
+  priority: -1
+  targetRefs:
+  - {group: gateway.networking.k8s.io, kind: Gateway, name: tools-303-gateway}
+  configPatches:
+  - applyTo: CLUSTER
+    match:
+      cluster: {service: authorino-authorino-authorization.kuadrant-system.svc.cluster.local}
+    patch:
+      operation: ADD
+      value:
+        name: kuadrant-auth-service
+        type: STRICT_DNS
+        connect_timeout: 1s
+        lb_policy: ROUND_ROBIN
+        http2_protocol_options: {}
+        load_assignment:
+          cluster_name: kuadrant-auth-service
+          endpoints:
+          - lb_endpoints:
+            - endpoint:
+                address:
+                  socket_address: {address: authorino-authorino-authorization.kuadrant-system.svc.cluster.local, port_value: 50051}
+        transport_socket:
+          name: envoy.transport_sockets.tls
+          typed_config:
+            '@type': type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+            common_tls_context:
+              validation_context:
+                trusted_ca: {filename: /var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt}

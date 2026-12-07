@@ -575,9 +575,62 @@ the tools see one MaaS key per provider, so neither Kubernetes RBAC nor the
 MCP gateway can tell two agents apart. OpenShell's provider token grants
 (SPIFFE JWT-SVID traded for a short-lived token, injected by the supervisor)
 and Red Hat's Zero Trust Workload Identity Manager (SPIRE on OpenShift, GA)
-close this. Not yet run on Rome; it is the identity half of proposed course
-303. Also new since our run: OpenShell 0.1.11 has an experimental shared
+close this. Run on Rome in course 303 (S-11 to S-15). Also new since our run: OpenShell 0.1.11 has an experimental shared
 supervisor Deployment (`supervisor_topology: gateway`); Rome runs 0.1.2.
+
+## S-11 — SPIRE issues no identity: the node name is not in DNS
+
+**Symptom.** After installing the Zero Trust Workload Identity Manager, every
+pod that asks the SPIFFE Workload API gets `no identity issued`; the OIDC
+discovery provider never turns Ready. **Cause.** The SPIRE agent's k8s
+workload attestor calls the kubelet at `https://<node-name>:10250`. Rome's
+node is named after its MAC address (`54-bf-64-90-73-fc`) and only `api` and
+`*.apps` were in DNS, so the lookup failed. The agent pod is not on the host
+network and searches `rome.narlabs.io` and `narlabs.io`. **Fix.** An A record
+`54-bf-64-90-73-fc.rome.narlabs.io -> 172.27.201.46` in the `narlabs.io`
+Route 53 zone, then restart the agent. The operator has no setting to use the
+node IP instead, and patching its pods would be reverted.
+
+## S-12 — A new pod's SVID arrives a few seconds late
+
+The registration entry for a new pod (keyed by pod UID) reaches the SPIRE
+agent about 4 seconds after the pod starts. A client that asks once at start
+gets `no identity issued` and, if it does not retry, never gets one. Retry
+for a minute (`303-constrained-identified/deploy/ocp/rome/90-spiffe-probe.yaml`).
+OpenShell's supervisor retries on its own.
+
+## S-13 — OpenShell 0.1.11 on OpenShift: two chart surprises
+
+**SCC.** Chart 0.1.11 pins the gateway to `runAsUser: 1000` and `fsGroup:
+1000`, which `restricted-v2` refuses ("1000 is not an allowed group"); 0.1.2
+did not. Set both to `null` in values so the SCC assigns the namespace range,
+as the chart's own `ci/values-openshift-scc.yaml` does; do not grant `anyuid`.
+**SPIFFE.** The setting that mounts the Workload API socket is
+`gatewayConfig."openshell.drivers.kubernetes".provider_spiffe_workload_api_socket_path`.
+`server.providerTokenGrants.spiffe.enabled` in the same `values.yaml` is not
+read by any 0.1.11 template. Values: `303-constrained-identified/deploy/ocp/rome/05-openshell-303-values.yaml`.
+
+## S-14 — Every new governed gateway needs the Authorino TLS patch
+
+A new Gateway with a Kuadrant AuthPolicy returned HTTP 500 for every request,
+even with no token; the gateway log said `kuadrant_wasm_shim: gRPC status code
+is not OK`. Rome runs Authorino's listener on TLS (see "Supersedes EA-1"), and
+Kuadrant gives each new gateway a plaintext cluster. Add the same `EnvoyFilter`
+as `shared/manifests/rome/rhoai-3.6/authorino-tls.yaml`, targeted at the new
+gateway, and restart its pod; then no token returns 401.
+
+## S-15 — SPIFFE client authentication in Red Hat build of Keycloak 26.6
+
+Works with the features `client-auth-federated` and `spiffe` (the latter still
+a preview), a realm identity provider of type `spiffe` with `trustDomain` and
+the SPIRE federation `bundleEndpoint`, and a client with
+`clientAuthenticatorType: federated-jwt` and `jwt.credential.sub` set to the
+workload's SPIFFE ID. The token request uses
+`client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-spiffe`.
+Our JWT-SVIDs carry an `iss` claim (SPIRE's `jwtIssuer`); Keycloak 26.6.9
+accepted them, so the `iss` problem reported as RHBK-3724 did not occur here.
+Keycloak reads the bundle on the in-cluster service with a ConfigMap truststore
+of the OpenShift service CA. Evidence: `303-constrained-identified/QA/`.
 
 ## Open
 
@@ -589,8 +642,9 @@ supervisor Deployment (`supervisor_topology: gateway`); Rome runs 0.1.2.
   TLS, Kuadrant CPU limit 2, plugin served, Playground stable). The script
   is written from the applied commands; it has still not been run end to
   end on a fresh cluster.
-- 102 / 303: per-sandbox identity (SPIFFE provider token grants) and the
-  shared supervisor of OpenShell 0.1.11 are documented, not run on Rome (S-10).
+- 303: per-sandbox identity runs on Rome (S-11 to S-15, `303-constrained-identified/QA/`);
+  an agent turn through it, delegated access (`token_exchange`) and the
+  shared supervisor of OpenShell 0.1.11 are still not run.
 - 102: the sandbox image uses community pieces (openshell-base, the openclaw
   npm package) that Red Hat does not build or scan.
 - The 301 loop's plan varies between runs on the same data (3 steps one run,

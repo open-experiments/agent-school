@@ -1,0 +1,99 @@
+# 303 step 2b: Keycloak with SPIFFE client authentication, and its database.
+# The database password Secret is NOT in this file: create it first with a
+# random value (see the manual), so no credential is committed:
+#   oc -n keycloak-303 create secret generic keycloak-db \
+#     --from-literal=username=keycloak --from-literal=password="$(openssl rand -hex 24)"
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: service-ca
+  namespace: keycloak-303
+  annotations:
+    # OpenShift fills in service-ca.crt: Keycloak trusts the SPIRE bundle
+    # endpoint's service-CA certificate through this.
+    service.beta.openshift.io/inject-cabundle: "true"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: keycloak-303
+spec:
+  selector: {app: postgres}
+  ports: [{name: postgres, port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: keycloak-303
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      containers:
+      - name: postgres
+        image: registry.redhat.io/rhel9/postgresql-16:latest
+        env:
+        - {name: POSTGRESQL_DATABASE, value: keycloak}
+        - name: POSTGRESQL_USER
+          valueFrom: {secretKeyRef: {name: keycloak-db, key: username}}
+        - name: POSTGRESQL_PASSWORD
+          valueFrom: {secretKeyRef: {name: keycloak-db, key: password}}
+        ports: [{containerPort: 5432}]
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {memory: 512Mi}
+        volumeMounts: [{name: data, mountPath: /var/lib/pgsql/data}]
+  volumeClaimTemplates:
+  - metadata: {name: data}
+    spec:
+      accessModes: [ReadWriteOnce]
+      resources: {requests: {storage: 2Gi}}
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: Keycloak
+metadata:
+  name: keycloak-303
+  namespace: keycloak-303
+spec:
+  instances: 1
+  db:
+    vendor: postgres
+    host: postgres
+    database: keycloak
+    usernameSecret: {name: keycloak-db, key: username}
+    passwordSecret: {name: keycloak-db, key: password}
+  http:
+    httpEnabled: true          # TLS ends at the edge route below
+  hostname:
+    hostname: https://keycloak-303.apps.rome.narlabs.io
+    backchannelDynamic: true   # supervisors call the in-cluster service URL
+  proxy:
+    headers: xforwarded
+  ingress:
+    enabled: false
+  features:
+    # SPIFFE client authentication is a preview feature in 26.6; federated
+    # client authentication is supported.
+    enabled: [client-auth-federated, spiffe]
+  truststores:
+    service-ca:
+      configMap: {name: service-ca}
+  resources:
+    requests: {cpu: 250m, memory: 1Gi}
+    limits: {memory: 2Gi}
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: keycloak-303
+  namespace: keycloak-303
+spec:
+  host: keycloak-303.apps.rome.narlabs.io
+  to: {kind: Service, name: keycloak-303-service}
+  port: {targetPort: http}
+  tls: {termination: edge, insecureEdgeTerminationPolicy: Redirect}

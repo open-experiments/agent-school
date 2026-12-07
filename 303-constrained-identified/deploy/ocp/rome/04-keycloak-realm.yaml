@@ -1,0 +1,22 @@
+# 303 step 2c: realm "agents" and its SPIFFE identity provider. Keycloak
+# verifies a client's JWT-SVID against the bundle SPIRE publishes on its
+# federation endpoint (in-cluster service, service-CA certificate). The
+# per-sandbox clients are added in step 3, once the sandboxes have IDs.
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakRealmImport
+metadata:
+  name: agents
+  namespace: keycloak-303
+spec:
+  keycloakCRName: keycloak-303
+  realm:
+    realm: agents
+    enabled: true
+    accessTokenLifespan: 300      # 5 minutes: revocation is as slow as the cache
+    identityProviders:
+    - alias: spiffe
+      providerId: spiffe
+      enabled: true
+      config:
+        trustDomain: spiffe://rome.narlabs.io
+        bundleEndpoint: https://spire-server.zero-trust-workload-identity-manager.svc:8443

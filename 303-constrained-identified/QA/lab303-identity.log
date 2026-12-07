@@ -1,0 +1,36 @@
+### 0 versions: openshell 0.1.11  date: 2026-12-07T18:18:08Z
+### 1 the tool route with no token (from this lab pod, outside any sandbox)
+HTTP 401
+### 2 provider: a SPIFFE token grant, no stored secret
+
+
+### 3a sandbox sbx-a: same image, policy and provider
+### 3b sandbox sbx-b: same image, policy and provider
+  Wait: complete
+  Wait: complete
+default--sbx-a                                       workload     openshell-sandbox   default--sbx-a
+default--sbx-b                                       workload     openshell-sandbox   default--sbx-b
+os-supervisor-356d0480-7995-4ac6-baa4-aac49d9e554c   supervisor   openshell-sandbox   default--sbx-b
+os-supervisor-43e10c6d-568d-47da-85f4-7c87bd317754   supervisor   openshell-sandbox   default--sbx-a
+### 4 sbx-a calls the tool (expect 200)
+HTTP 200
+event: message
+data: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"logging":{},"prompts":{"listChanged":true},"resources":{
+### 5 sbx-b, same request (expect 403)
+HTTP 403
+
+### 6 what each pod holds
+sbx: env vars naming a token or bearer: 0  spiffe socket visible: 0
+sbx: env vars naming a token or bearer: 0  spiffe socket visible: 0
+pod/default--sbx-a  volumes: openshell-runtime openshell-runtime-state openshell-sandbox-bootstrap openshell-pod-identity openshell-run workspace 
+pod/default--sbx-b  volumes: openshell-runtime openshell-runtime-state openshell-sandbox-bootstrap openshell-pod-identity openshell-run workspace 
+pod/os-supervisor-356d0480-7995-4ac6-baa4-aac49d9e554c  volumes: bootstrap sa-token run logs client-tls spiffe-workload-api 
+pod/os-supervisor-43e10c6d-568d-47da-85f4-7c87bd317754  volumes: bootstrap sa-token run logs client-tls spiffe-workload-api 
+### 7 boundary log
+[1796667528.342] [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/bin/curl(175) -> tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080 [policy:_provider_tools_303 engine:opa]
+[1796667528.344] [sandbox] [OCSF ] [ocsf] HTTP:POST [INFO] ALLOWED POST http://tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080/mcp [policy:_provider_tools_303 engine:l7] [http_event_kind:decision requ
+[1796667528.565] [sandbox] [OCSF ] [ocsf] HTTP:POST [INFO] ALLOWED POST http://tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080/mcp [http_event_kind:token_grant request_sequence:2]
+[1796667528.760] [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/bin/curl(176) -> tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080 [policy:_provider_tools_303 engine:opa]
+[1796667528.762] [sandbox] [OCSF ] [ocsf] HTTP:POST [INFO] ALLOWED POST http://tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080/mcp [policy:_provider_tools_303 engine:l7] [http_event_kind:decision requ
+[1796667528.790] [sandbox] [OCSF ] [ocsf] HTTP:POST [INFO] ALLOWED POST http://tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080/mcp [http_event_kind:token_grant request_sequence:2]
+LAB303_DONE

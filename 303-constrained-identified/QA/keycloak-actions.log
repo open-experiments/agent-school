@@ -1,0 +1,4 @@
+# Output of kc-client-enabled.sh during the revocation run (Rome, 2026-12-07),
+# as printed by the Keycloak admin CLI inside keycloak-303-0.
+2026-12-07T18:20:09Z client sandbox-a enabled=false
+2026-12-07T18:21:39Z client sandbox-a enabled=true

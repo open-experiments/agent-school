@@ -1,0 +1,69 @@
+# 303 step 1b: the SPIRE operands, in the order Red Hat's docs give.
+# Trust domain = the cluster's apps base domain's parent, as Red Hat recommends
+# matching the cluster domain; it is immutable once set.
+apiVersion: operator.openshift.io/v1alpha1
+kind: ZeroTrustWorkloadIdentityManager
+metadata:
+  name: cluster
+spec:
+  trustDomain: rome.narlabs.io
+  clusterName: rome
+---
+apiVersion: operator.openshift.io/v1alpha1
+kind: SpireServer
+metadata:
+  name: cluster
+spec:
+  # The issuer that JWT-SVIDs carry; the OIDC discovery provider below
+  # publishes the matching JWKS at this address.
+  jwtIssuer: https://oidc-discovery.apps.rome.narlabs.io
+  caSubject:
+    commonName: rome.narlabs.io
+    country: US
+    organization: Agent School
+  # Short JWT-SVIDs: revocation is only as fast as what is cached.
+  defaultJWTValidity: 5m
+  persistence:
+    size: 1Gi
+    accessMode: ReadWriteOnce
+  datastore:
+    databaseType: sqlite3
+    connectionString: /run/spire/data/datastore.sqlite3
+  # Federation bundle endpoint: Keycloak's SPIFFE identity provider reads the
+  # trust bundle here to verify JWT-SVID client assertions (303 step 2).
+  federation:
+    bundleEndpoint:
+      profile: https_web
+      httpsWeb:
+        servingCert: {}
+    managedRoute: "true"
+---
+apiVersion: operator.openshift.io/v1alpha1
+kind: SpireAgent
+metadata:
+  name: cluster
+spec:
+  nodeAttestor:
+    k8sPSATEnabled: "true"
+  workloadAttestors:
+    k8sEnabled: "true"
+    workloadAttestorsVerification:
+      type: auto
+---
+apiVersion: operator.openshift.io/v1alpha1
+kind: SpiffeCSIDriver
+metadata:
+  name: cluster
+spec:
+  agentSocketPath: /run/spire/agent-sockets
+  pluginName: csi.spiffe.io
+---
+apiVersion: operator.openshift.io/v1alpha1
+kind: SpireOIDCDiscoveryProvider
+metadata:
+  name: cluster
+spec:
+  csiDriverName: csi.spiffe.io
+  jwtIssuer: https://oidc-discovery.apps.rome.narlabs.io
+  managedRoute: "true"
+  replicaCount: 1

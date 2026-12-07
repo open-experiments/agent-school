@@ -29,6 +29,7 @@ That replays a scripted agent episode over the real 5G core dataset, printing ev
 | [202](./202-fraud-triage/) | Fraud Triage | **working, live on Rome** | revenueassurance | LangGraph | Train-serve pipeline, classic ML model as a governed tool, human-approval gate |
 | [301](./301-closed-loop-netops/) | Closed-Loop NetOps | **working, live-proven on Rome** | autonet, agentic | LangGraph + A2A (also runs on Red Hat's A2A agent template) | Multi-agent closed loop, governed actuation (Kuadrant), quant + qual co-decision on the plan |
 | [302](./302-energy-optimizer/) | Energy Optimizer | **working, live on Rome** | airan-energy, sustainability | Llama Stack | Simulate-before-act, quant + qual co-decision, LLM-as-a-judge measured |
+| [303](./303-constrained-identified/) | Constrained and Identified | **identity demonstrated on Rome** | 5gprod (101's tools) | none: sandboxed `curl` calls, no agent loop yet | A SPIFFE identity per OpenShell sandbox; the tool gateway authorizes by it; the agent holds no token |
 
 All six courses run live on our reference cluster **Rome** (single-node OpenShift) on **Red Hat OpenShift AI 3.6**, and the walkthrough videos were captured there. The five courses before 3.6 were also proven on a second cluster, **Venice**, on RHOAI 3.5. The site's [interactive labs](https://open-experiments.github.io/agent-school/) replay all six courses from Rome 3.6 captures taken in December 2026 ([shared/tapes/](./shared/tapes/)).
 
@@ -42,7 +43,7 @@ These rules hold across every example, and they come straight from the blueprint
 
 1. **No GPU in the agent pod.** Agents are CPU-only loops; models are served by vLLM on RHOAI, and heavy skills run as separate services or batch jobs.
 2. **Tools go through MCP.** Every capability an agent uses is exposed as an MCP tool, so tool authorization can move to a gateway without code changes.
-3. **One agent, one process, one identity.** Examples are written so each agent can later run in its own sandbox with its own identity. A ServiceAccount alone is not enough: in 102 every OpenShell sandbox in a namespace shares one, so a per-agent identity has to come from the sandbox, as a SPIFFE ID (proposed course 303).
+3. **One agent, one process, one identity.** Examples are written so each agent can later run in its own sandbox with its own identity. A ServiceAccount alone is not enough: in 102 every OpenShell sandbox in a namespace shares one, so a per-agent identity has to come from the sandbox, as a SPIFFE ID; course 303 demonstrates it.
 4. **Sessions are ephemeral.** Workflow state lives in files or stores outside the loop; any session can be restarted with a clean context (see our 12-Factor Agent article).
 5. **Everything is traceable.** Agent loops print structured traces, and hook into MLflow/OpenTelemetry when configured.
 6. **Claims carry evidence.** QA-passed courses (101, 201) ship a full `QA/` pack: deterministic offline runs, tool smoke tests, and live runs with wire-level request/response captures (auth redacted). 102's `QA/` pack holds the captured denials and the agent run inside the sandbox. The newer courses ship offline-runnable code and are being brought to the same bar. If a course says QA-passed, the logs are in the repo.

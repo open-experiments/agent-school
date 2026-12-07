@@ -1,0 +1,129 @@
+# 303 step 5: the identity evidence. Two sandboxes, same image, same policy,
+# same provider, same ServiceAccount; only their SPIFFE IDs differ. The
+# supervisor trades each sandbox's JWT-SVID for a Keycloak token and injects
+# it; the tool route admits sandbox-a only. Transcript -> ConfigMap lab303-evidence.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: lab303-src, namespace: openshell-303}
+data:
+  tools-profile.yaml: |
+    id: tools-303
+    display_name: Tools 303 (identity-gated MCP)
+    description: 101's noc-telemetry behind the tools-303 gateway; a token per sandbox from Keycloak, earned with the sandbox's SPIFFE JWT-SVID
+    category: data
+    credentials:
+      - name: sandbox_identity
+        description: Keycloak access token for this sandbox's own client
+        required: true
+        auth_style: bearer
+        header_name: authorization
+        token_grant:
+          grant_type: client_credentials
+          token_endpoint: http://keycloak-303-service.keycloak-303.svc.cluster.local:8080/realms/agents/protocol/openid-connect/token
+          jwt_svid_audience: https://keycloak-303.apps.rome.narlabs.io/realms/agents
+          client_assertion_type: urn:ietf:params:oauth:client-assertion-type:jwt-spiffe
+          cache_ttl: 60s
+    endpoints:
+      - host: TOOLSHOST
+        port: 8080
+        protocol: rest
+        access: read-write
+        enforcement: enforce
+    binaries: [/usr/bin/curl]
+  policy.yaml: |
+    # 303 sandbox policy: as 102, but the only network destination is the
+    # identity-gated tool route, and only for curl.
+    version: 1
+    filesystem_policy:
+      include_workdir: true
+      read_only: [/bin, /usr, /lib, /proc, /dev/urandom, /app, /etc, /var/log]
+      read_write: [/sandbox, /tmp, /dev/null]
+    landlock:
+      compatibility: best_effort
+    network_policies:
+      tools_303:
+        name: tools-303
+        endpoints:
+          - host: TOOLSHOST
+            port: 8080
+            protocol: rest
+            enforcement: enforce
+            access: read-write
+        binaries:
+          - { path: /usr/bin/curl }
+  call.sh: |
+    # One MCP initialize to the tool route, no Authorization header from the agent.
+    curl -s -o /tmp/body -w "HTTP %{http_code}\n" -X POST \
+      -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+      -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"lab303","version":"1"}}}' \
+      http://TOOLSHOST:8080/mcp
+    head -c 160 /tmp/body | tr -d '\r'; echo
+  run.sh: |
+    export HOME=/tmp; cd /tmp; exec > >(tee /tmp/out.txt) 2>&1
+    curl -sfL https://github.com/ai-openshell/openshell/releases/download/v0.1.11/openshell-x86_64-unknown-linux-musl.tar.gz | tar xz; OS=/tmp/openshell
+    M=/tmp/.config/openshell/gateways/rome303/mtls; mkdir -p $M; cp /tls/* $M/
+    $OS gateway add https://openshell.openshell-303.svc.cluster.local:8080 --local --name rome303 >/dev/null 2>&1
+    c(){ sed 's/\x1b\[[0-9;]*m//g'; }
+    GW=tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local
+    for f in tools-profile.yaml policy.yaml call.sh; do sed "s/TOOLSHOST/$GW/" /src/$f > /tmp/$f; done
+    CALL=$(base64 -w0 /tmp/call.sh)
+    ex(){ $OS sandbox exec -n $1 --no-tty --timeout 90 -- bash -c "$2" 2>&1 | c; }
+
+    echo "### 0 versions: $($OS --version)  date: $(date -u +%FT%TZ)"
+    echo "### 1 the tool route with no token (from this lab pod, outside any sandbox)"
+    bash /tmp/call.sh | head -1
+
+    echo "### 2 provider: a SPIFFE token grant, no stored secret"
+    $OS profile import -f /tmp/tools-profile.yaml 2>&1 | c | tail -1
+    $OS provider create --name tools-303 --type tools-303 --runtime-credentials 2>&1 | c | tail -1
+
+    for s in a b; do
+      echo "### 3$s sandbox sbx-$s: same image, policy and provider"
+      $OS sandbox delete sbx-$s >/dev/null 2>&1; sleep 5
+      $OS sandbox create --name sbx-$s --from quay.io/hmoghani/openshell-base:latest --policy /tmp/policy.yaml --no-auto-providers --detach --no-tty -- sleep infinity 2>&1 | c | tail -1
+    done
+    for s in a b; do
+      for i in $(seq 1 40); do ex sbx-$s true >/dev/null 2>&1 && break; sleep 6; done
+      $OS sandbox provider attach sbx-$s tools-303 --wait 2>&1 | c | tail -1
+    done
+    oc get pods -l openshell.ai/boundary-role -L openshell.ai/boundary-role --no-headers -o custom-columns=POD:.metadata.name,ROLE:.metadata.labels.openshell\\.ai/boundary-role,SA:.spec.serviceAccountName,OWNER:.metadata.ownerReferences[0].name
+
+    echo "### 4 sbx-a calls the tool (expect 200)"
+    ex sbx-a "echo $CALL | base64 -d | bash"
+    echo "### 5 sbx-b, same request (expect 403)"
+    ex sbx-b "echo $CALL | base64 -d | bash"
+
+    echo "### 6 what each pod holds"
+    for s in a b; do
+      ex sbx-$s 'echo "sbx: env vars naming a token or bearer: $(env | grep -ci -E "token|bearer")  spiffe socket visible: $(ls /spiffe-workload-api 2>/dev/null | wc -l)"'
+    done
+    for p in $(oc get pods -l openshell.ai/boundary-role -o name); do
+      echo "$p  volumes: $(oc get $p -o jsonpath='{range .spec.volumes[*]}{.name}{" "}{end}')"
+    done
+
+    echo "### 7 boundary log"
+    for s in a b; do $OS logs sbx-$s --since 15m --source sandbox 2>&1 | c | grep -i -E "tools-303|curl" | cut -c1-230 | tail -3; done
+    echo LAB303_DONE
+    oc create configmap lab303-evidence --from-file=/tmp/out.txt --dry-run=client -o yaml | oc apply -f - >/dev/null
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: lab303, namespace: openshell-303}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 1200
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: lab303
+      volumes:
+      - {name: tls, secret: {secretName: openshell-client-tls}}
+      - {name: src, configMap: {name: lab303-src}}
+      containers:
+      - name: lab
+        image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+        command: [/bin/bash, /src/run.sh]
+        volumeMounts:
+        - {name: tls, mountPath: /tls}
+        - {name: src, mountPath: /src}
