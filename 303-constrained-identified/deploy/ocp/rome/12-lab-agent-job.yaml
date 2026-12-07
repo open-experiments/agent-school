@@ -1,0 +1,151 @@
+# 303 step 7: an OpenClaw agent turn through the identity-gated tool route.
+# Same OpenClaw image as 102. The model key is a provider (supervisor-held, as
+# in 102); the tool token is the sandbox's own, minted from its SPIFFE ID. The
+# agent's MCP config has no Authorization header at all.
+# Before applying, copy the Gen AI studio key into openshell-303 without
+# printing it (102's documented path; no new key, no rotation):
+#   oc -n agent-school get secret playground-maas -o jsonpath='{.data.api_key}' | base64 -d \
+#     | oc -n openshell-303 create secret generic maas-key --from-file=MAAS_API_KEY=/dev/stdin
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: lab303-agent-src, namespace: openshell-303}
+data:
+  maas-profile.yaml: |
+    id: maas-internal
+    display_name: MaaS in-cluster (Qwen)
+    description: RHOAI Models-as-a-Service gateway, in-cluster HTTP listener
+    category: inference
+    credentials:
+      - name: api_key
+        description: MaaS API key
+        env_vars: [MAAS_API_KEY]
+        required: true
+        auth_style: bearer
+        header_name: authorization
+    endpoints:
+      - host: maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local
+        port: 80
+        protocol: rest
+        access: read-write
+        enforcement: enforce
+    binaries: [/usr/bin/curl, /usr/local/bin/node]
+    inference_capable: true
+  tools-agent-profile.yaml: |
+    id: tools-303-agent
+    display_name: Tools 303 for agents (identity-gated MCP)
+    description: as tools-303, for the OpenClaw binary too
+    category: data
+    credentials:
+      - name: sandbox_identity
+        description: Keycloak access token for this sandbox's own client
+        required: true
+        auth_style: bearer
+        header_name: authorization
+        token_grant:
+          grant_type: client_credentials
+          token_endpoint: http://keycloak-303-service.keycloak-303.svc.cluster.local:8080/realms/agents/protocol/openid-connect/token
+          jwt_svid_audience: https://keycloak-303.apps.rome.narlabs.io/realms/agents
+          client_assertion_type: urn:ietf:params:oauth:client-assertion-type:jwt-spiffe
+          cache_ttl: 60s
+    endpoints:
+      - host: TOOLSHOST
+        port: 8080
+        protocol: rest
+        access: read-write
+        enforcement: enforce
+    binaries: [/usr/bin/curl, /usr/local/bin/node]
+  policy.yaml: |
+    # As 102 (files), with no network rule of its own: the two providers'
+    # profiles allow exactly the model and the tool route.
+    version: 1
+    filesystem_policy:
+      include_workdir: true
+      read_only: [/bin, /usr, /lib, /proc, /dev/urandom, /app, /etc, /var/log]
+      read_write: [/sandbox, /tmp, /dev/null]
+    landlock:
+      compatibility: best_effort
+  openclaw.json: |
+    {
+      "gateway": {"mode": "local"},
+      "agents": {"defaults": {"model": {"primary": "maas/redhataiqwen36-35b-a3b-fp8"}, "sandbox": {"mode": "off"}}},
+      "models": {"mode": "replace", "providers": {"maas": {
+        "baseUrl": "http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1",
+        "api": "openai-completions",
+        "apiKey": "${MAAS_API_KEY}",
+        "models": [{"id": "redhataiqwen36-35b-a3b-fp8", "name": "Qwen3.6-35B-A3B", "reasoning": false,
+                    "input": ["text"], "contextWindow": 131072, "maxTokens": 4096}]}}},
+      "mcp": {"servers": {
+        "noc-telemetry": {"url": "http://TOOLSHOST:8080/mcp", "transport": "streamable-http"}}},
+      "tools": {"deny": ["group:web", "browser"]}
+    }
+  run.sh: |
+    export HOME=/tmp; cd /tmp; exec > >(tee /tmp/out.txt) 2>&1
+    curl -sfL https://github.com/ai-openshell/openshell/releases/download/v0.1.11/openshell-x86_64-unknown-linux-musl.tar.gz | tar xz; OS=/tmp/openshell
+    M=/tmp/.config/openshell/gateways/rome303/mtls; mkdir -p $M; cp /tls/* $M/
+    $OS gateway add https://openshell.openshell-303.svc.cluster.local:8080 --local --name rome303 >/dev/null 2>&1
+    c(){ sed 's/\x1b\[[0-9;]*m//g'; }
+    GW=tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local
+    for f in tools-agent-profile.yaml openclaw.json; do sed "s/TOOLSHOST/$GW/" /src/$f > /tmp/$f; done
+    IMG=image-registry.openshift-image-registry.svc:5000/openshell/noc-sandbox:latest
+    ex(){ $OS sandbox exec -n $1 --no-tty --timeout $3 -- bash -c "$2" 2>&1 | c | tail -$4; }
+
+    echo "### 0 versions: $($OS --version)  date: $(date -u +%FT%TZ)"
+    echo "### 1 providers: the model key (stored in the gateway) and the tool token grant (nothing stored)"
+    $OS profile import -f /src/maas-profile.yaml 2>&1 | c | tail -1
+    $OS profile import -f /tmp/tools-agent-profile.yaml 2>&1 | c | tail -1
+    $OS provider create --name maas-int --type maas-internal --credential MAAS_API_KEY 2>&1 | c | tail -1
+    $OS provider create --name tools-303-agent --type tools-303-agent --runtime-credentials 2>&1 | c | tail -1
+
+    for s in a b; do
+      echo "### 2$s sandbox sbx-$s from the OpenClaw image"
+      $OS sandbox delete sbx-$s >/dev/null 2>&1; sleep 5
+      $OS sandbox create --name sbx-$s --from $IMG --policy /src/policy.yaml --no-auto-providers --detach --no-tty -- sleep infinity 2>&1 | c | tail -1
+    done
+    B=$(base64 -w0 /tmp/openclaw.json)
+    for s in a b; do
+      for i in $(seq 1 40); do ex sbx-$s true 30 1 >/dev/null 2>&1 && break; sleep 6; done
+      for p in maas-int tools-303-agent; do $OS sandbox provider attach sbx-$s $p --wait 2>&1 | c | tail -1; done
+      ex sbx-$s "mkdir -p \$HOME/.openclaw && echo $B | base64 -d > \$HOME/.openclaw/openclaw.json && openclaw config validate 2>&1 | tail -1" 60 1
+    done
+
+    for s in a b; do
+      echo "### 3$s OpenClaw discovers the tools from sbx-$s (no Authorization header configured)"
+      ex sbx-$s 'openclaw mcp probe 2>&1 | grep -E "^- |noc-telemetry|error|403|401" | head -4' 120 4
+    done
+
+    echo "### 4 the agent turn in sbx-a"
+    ex sbx-a 'cd /sandbox && export SQLITE_TMPDIR=/tmp TMPDIR=/tmp && openclaw agent --local --session-id noc303-$(date +%s) --json -m "What is wrong in the 5G core right now? Use the noc-telemetry tools and name the network function and KPI." > /sandbox/answer.json 2> /sandbox/answer.err; echo rc=$?; wc -c < /sandbox/answer.json' 480 3
+    ex sbx-a 'grep -o "noc-telemetry__[a-z_]*" /sandbox/answer.json | sort | uniq -c' 30 6
+    ex sbx-a 'node -e "const j=JSON.parse(require(\"fs\").readFileSync(\"/sandbox/answer.json\"));const p=(j.payloads||j.result&&j.result.payloads||[]);console.log((p.map(x=>x.text).join(\"\\n\")||JSON.stringify(j).slice(0,600)).slice(0,700))"' 30 14
+
+    echo "### 5 what sbx-a holds"
+    ex sbx-a 'echo "MAAS_API_KEY starts with: $(echo $MAAS_API_KEY | cut -c1-17)...  real model keys in env: $(env | grep -c sk-oai)  token or bearer vars: $(env | grep -ci -E "^[^=]*(token|bearer)")"' 30 2
+
+    echo "### 6 boundary log (node)"
+    for s in a b; do echo "-- sbx-$s"; $OS logs sbx-$s --since 20m --source sandbox 2>&1 | c | grep "node" | grep -E "token_grant|DENIED|ALLOWED" | cut -c1-200 | tail -4; done
+    echo LAB303_AGENT_DONE
+    oc create configmap lab303-agent-evidence --from-file=/tmp/out.txt --dry-run=client -o yaml | oc apply -f - >/dev/null
+---
+apiVersion: batch/v1
+kind: Job
+metadata: {name: lab303-agent, namespace: openshell-303}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: lab303
+      volumes:
+      - {name: tls, secret: {secretName: openshell-client-tls}}
+      - {name: src, configMap: {name: lab303-agent-src}}
+      containers:
+      - name: lab
+        image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+        envFrom:
+        - secretRef: {name: maas-key}     # MAAS_API_KEY, handed to the OpenShell gateway only
+        command: [/bin/bash, /src/run.sh]
+        volumeMounts:
+        - {name: tls, mountPath: /tls}
+        - {name: src, mountPath: /src}

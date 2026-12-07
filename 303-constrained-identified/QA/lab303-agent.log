@@ -1,0 +1,50 @@
+### 0 versions: openshell 0.1.11  date: 2026-12-07T19:07:37Z
+### 1 providers: the model key (stored in the gateway) and the tool token grant (nothing stored)
+Imported 1 provider profile.
+Imported 1 provider profile.
+✓ Created provider maas-int
+✓ Created provider tools-303-agent
+### 2a sandbox sbx-a from the OpenClaw image
+[5.8s] Image pulled (1.3 GB)
+### 2b sandbox sbx-b from the OpenClaw image
+[4.8s] Image pulled (1.3 GB)
+  Wait: complete
+  Wait: complete
+Config valid: ~/.openclaw/openclaw.json
+  Wait: complete
+  Wait: complete
+Config valid: ~/.openclaw/openclaw.json
+### 3a OpenClaw discovers the tools from sbx-a (no Authorization header configured)
+- noc-telemetry: 3 tools, resources, prompts, Codex approval auto
+### 3b OpenClaw discovers the tools from sbx-b (no Authorization header configured)
+[bundle-mcp] failed to start server "noc-telemetry" (http://tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080/mcp): Streamable HTTP error: Error POSTing to endpoint: [redacted response body]
+! noc-telemetry: Streamable HTTP error: Error POSTing to endpoint: [redacted response body]
+MCP probe failed for "noc-telemetry" in /sandbox/.openclaw/openclaw.json: Streamable HTTP error: Error POSTing to endpoint: [redacted response body]
+### 4 the agent turn in sbx-a
+rc=0
+18825
+      2 noc-telemetry__detect_anomalies
+      2 noc-telemetry__get_active_alerts
+      2 noc-telemetry__get_kpi_summary
+Here's the situation across the 5G core based on active alerts, KPIs, and anomaly detection:
+
+**No anomalies detected currently** — all three NFs (AMF, SMF, UPF) scored 0.0 anomaly score and are not anomalous. KPIs are within normal ranges.
+
+However, there are **7 historical alerts** in the feed, with the most impactful being:
+
+| # | Severity | Network Function | Alert Type | Key KPI Degradation |
+|---|----------|-----------------|------------|---------------------|
+| 1 | **CRITICAL** | **SMF** | REGISTRATION_STORM | `session_establishment_rate` **-17.8%** |
+| 2 | **CRITICAL** | **AMF** | REGISTRATION_STORM | `authentication_success_rate` **-11.7%** |
+| 3 | MAJOR | **UPF** | RESOURCE_EXHAUST
+### 5 what sbx-a holds
+MAAS_API_KEY starts with: openshell:resolve...  real model keys in env: 0  token or bearer vars: 0
+### 6 boundary log (node)
+-- sbx-a
+[1796670572.890] [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/local/bin/node(295) -> maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local:80 [policy:_provider_maas_int e
+[1796670579.814] [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/local/bin/node(295) -> maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local:80 [policy:_provider_maas_int e
+[1796670579.919] [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/local/bin/node(295) -> tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080 [policy:_provider_tools_303_
+[1796670579.953] [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/local/bin/node(295) -> tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080 [policy:_provider_tools_303_
+-- sbx-b
+[1796670538.892] [sandbox] [OCSF ] [ocsf] NET:OPEN [INFO] ALLOWED /usr/local/bin/node(233) -> tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local:8080 [policy:_provider_tools_303_
+LAB303_AGENT_DONE

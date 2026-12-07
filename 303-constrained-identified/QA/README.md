@@ -18,6 +18,10 @@ log in this folder; nothing is described that was not run.
 | 9 | Revocation | client disabled 18:20:09Z; last 200 at 18:20:49; **HTTP 502 from 18:20:59 (about 50 s)** | `lab303-revocation.log`, `keycloak-actions.log` |
 | 10 | Refusal after revocation | Keycloak answers the grant with 401; the supervisor logs `DENIED` and does not forward | `lab303-revocation.log` |
 | 11 | SPIFFE client authentication on its own (before OpenShell) | `PROBE_OK`, token `azp: spiffe-probe`; the JWT-SVID carried an `iss` claim and Keycloak 26.6.9 accepted it | `spiffe-probe.log` (decoded claims only, no signed token) |
+| 12 | OpenClaw discovers the tools from sbx-a, no `Authorization` configured | `noc-telemetry: 3 tools` | `lab303-agent.log` `### 3a` |
+| 13 | Same discovery from sbx-b | **fails**: the gateway refuses sbx-b's token | `### 3b` |
+| 14 | Agent turn in sbx-a | `rc=0`; `get_active_alerts`, `get_kpi_summary`, `detect_anomalies` called; answer returned | `### 4` |
+| 15 | What sbx-a held during the turn | model key = `openshell:resolve...` placeholder; 0 real keys, 0 token variables | `### 5` |
 
 ## Reading the results
 
@@ -27,6 +31,9 @@ log in this folder; nothing is described that was not run.
   gateway's AuthPolicy allows the token of client `sandbox-a` only.
 - **The agent held nothing.** Rows 6 and 7: the token never entered the
   agent's pod, and neither did the means to get one.
+- **A real agent works through it unchanged.** Rows 12 to 15: OpenClaw
+  needed no identity code; the supervisor supplied both credentials, and the
+  same gate that refused sbx-b's `curl` refused its agent.
 - **Revocation is bounded by the cache.** Row 9: the profile caches tokens
   for 60 seconds; the refusal came at the first refresh after the client was
   disabled. Tokens already issued would stay valid at the gateway for their
@@ -34,7 +41,7 @@ log in this folder; nothing is described that was not run.
 
 ## Not covered here
 
-- An agent turn (OpenClaw) through the identity-gated route.
 - Delegated access for a user (`token_exchange`, RFC 8693).
-- The shared-supervisor topology of OpenShell 0.1.11.
+- The shared-supervisor topology of OpenShell 0.1.11: blocked, see the
+  [README](../README.md#what-303-does-not-do-yet).
 - Files, network and syscall denials: 102's evidence on the same runtime.

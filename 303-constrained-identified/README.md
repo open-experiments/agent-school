@@ -5,7 +5,9 @@
 > image, policy, provider and ServiceAccount call the same MCP tool: one gets
 > HTTP 200, the other HTTP 403, decided by each sandbox's own SPIFFE identity.
 > Neither sandbox holds a token. A revoked identity stopped working 50 seconds
-> after it was disabled. Evidence: [QA/](./QA/README.md). The constrained half
+> after it was disabled. An OpenClaw agent in the allowed sandbox ran a full
+> turn through the same route; its twin could not even list the tools.
+> Evidence: [QA/](./QA/README.md). The constrained half
 > (files, network, syscalls) is course [102](../102-noc-assistant-sandboxed/)'s
 > evidence, on the same OpenShell runtime.
 
@@ -54,6 +56,7 @@ flowchart LR
 | One ID per sandbox | `ClusterSPIFFEID` for supervisor pods: `spiffe://rome.narlabs.io/ns/openshell-303/sandbox/<Sandbox name>` | `06` |
 | Tool route | New Kuadrant-governed gateway in front of 101's `noc-telemetry`; only `sandbox-a` is authorized | `08` |
 | Evidence | Lab Jobs: allow, refuse, what each pod holds, revocation timing | `07`, `09`, `10` |
+| Agent turn | 102's OpenClaw image in both sandboxes, the model key and the tool token both injected by the supervisor | `11`, `12` |
 
 Everything is in [deploy/ocp/rome/](./deploy/ocp/rome/); the steps are in the
 [manual](./MANUAL.md).
@@ -69,12 +72,15 @@ Everything is in [deploy/ocp/rome/](./deploy/ocp/rome/); the steps are in the
 
 ## What 303 does not do yet
 
-- **Run an agent turn.** The calls are `curl` MCP requests from inside the
-  sandboxes; the OpenClaw agent of 102 is not repeated here.
 - **Delegate for a user.** OpenShell's `token_exchange` grant (RFC 8693) can
   issue a token that names both the agent and the user; 303 uses
   `client_credentials` only.
-- **Use the shared supervisor.** OpenShell 0.1.11's shared supervisor brokers
-  SVIDs through the gateway instead; 303 runs one supervisor per sandbox.
+- **Use the shared supervisor.** OpenShell 0.1.11's shared supervisor
+  (`supervisor_topology: gateway`) fetches SVIDs on behalf of sandboxes it
+  does not run in. That needs SPIRE's experimental Broker API: a node-local
+  listener, `access_policy = "enforced"`, and RBAC for the broker. The Zero
+  Trust Workload Identity Manager 1.1.3 operator has no setting for any of
+  them, so 303 runs one supervisor per sandbox. See lesson
+  [S-16](../docs/Rome-LessonsLearned-RHOAI-3.6-EA2.md).
 - **Capture new file, network or syscall denials.** Those are 102's evidence
   on the same runtime; 303 does not repeat them.

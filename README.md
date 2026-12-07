@@ -29,7 +29,7 @@ That replays a scripted agent episode over the real 5G core dataset, printing ev
 | [202](./202-fraud-triage/) | Fraud Triage | **working, live on Rome** | revenueassurance | LangGraph | Train-serve pipeline, classic ML model as a governed tool, human-approval gate |
 | [301](./301-closed-loop-netops/) | Closed-Loop NetOps | **working, live-proven on Rome** | autonet, agentic | LangGraph + A2A (also runs on Red Hat's A2A agent template) | Multi-agent closed loop, governed actuation (Kuadrant), quant + qual co-decision on the plan |
 | [302](./302-energy-optimizer/) | Energy Optimizer | **working, live on Rome** | airan-energy, sustainability | Llama Stack | Simulate-before-act, quant + qual co-decision, LLM-as-a-judge measured |
-| [303](./303-constrained-identified/) | Constrained and Identified | **identity demonstrated on Rome** | 5gprod (101's tools) | none: sandboxed `curl` calls, no agent loop yet | A SPIFFE identity per OpenShell sandbox; the tool gateway authorizes by it; the agent holds no token |
+| [303](./303-constrained-identified/) | Constrained and Identified | **identity demonstrated on Rome** | 5gprod (101's tools) | OpenClaw (102's image), one turn through the identity gate | A SPIFFE identity per OpenShell sandbox; the tool gateway authorizes by it; the agent holds no token |
 
 All six courses run live on our reference cluster **Rome** (single-node OpenShift) on **Red Hat OpenShift AI 3.6**, and the walkthrough videos were captured there. The five courses before 3.6 were also proven on a second cluster, **Venice**, on RHOAI 3.5. The site's [interactive labs](https://open-experiments.github.io/agent-school/) replay all six courses from Rome 3.6 captures taken in December 2026 ([shared/tapes/](./shared/tapes/)).
 

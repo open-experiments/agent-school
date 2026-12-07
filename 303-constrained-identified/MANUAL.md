@@ -127,12 +127,28 @@ oc -n keycloak-303 exec -i keycloak-303-0 -- sh -s sandbox-a true < kc-client-en
 
 **Expect:** HTTP 200 continues until the cached token is due, then HTTP 502: the boundary log shows `token service rejected the grant ... upstream_http_status=401` and the request `DENIED`, never forwarded without a token. On Rome the gap was 50 seconds.
 
+## Step 7: An agent turn through the identity gate
+
+**Why:** steps 5 and 6 use `curl`. This step runs 102's OpenClaw agent in both sandboxes, with no `Authorization` header anywhere in its config: the supervisor injects the model key (as in 102) and the tool token (as in step 5).
+
+**Do:** `11` lets `openshell-303` pull 102's agent image; `12` needs the `maas-key` secret in `openshell-303` (create it as in 102, without printing the key).
+
+```
+oc apply -f 11-agent-image-access.yaml
+oc apply -f 12-lab-agent-job.yaml
+oc -n openshell-303 wait --for=condition=complete job/lab303-agent --timeout=900s
+oc -n openshell-303 logs job/lab303-agent
+```
+
+**Expect:** `### 3a` sbx-a discovers `noc-telemetry: 3 tools`; `### 3b` sbx-b's discovery fails (the gateway refuses its token); `### 4` the turn in sbx-a returns `rc=0`, calls the three tools, and answers; `### 5` sbx-a's model key is the `openshell:resolve...` placeholder, with 0 real keys and 0 token variables; `### 6` the boundary log shows `node` allowed to the MaaS gateway and the tools gateway, each under its provider's policy.
+
 ## Troubleshooting
 
 - SPIRE agent log `lookup <node-name>: no such host`, and every pod gets `no identity issued`: the node name is not in DNS (Prerequisite 3).
 - A new pod's first SVID request fails with `no identity issued`, a later one works: its registration entry reaches the agent a few seconds after the pod starts. Retry; OpenShell's supervisor does.
 - The OpenShell 0.1.11 gateway pod is forbidden by SCC (`runAsUser: 1000`): keep the `podSecurityContext` / `securityContext` nulls in `05-openshell-303-values.yaml`. Do not grant `anyuid`.
 - Every call to the tool route returns HTTP 500, even with no token: the gateway is missing the Authorino TLS patch at the end of `08-tools-gateway.yaml`.
+- Sandbox pods stay in `ImagePullBackOff` on `openshell/noc-sandbox`: apply `11-agent-image-access.yaml` (the image lives in the `openshell` namespace).
 - A sandbox call returns HTTP 502: the token grant failed. Check the Keycloak client exists and is enabled, and that its `jwt.credential.sub` matches the sandbox's SPIFFE ID exactly.
 
 ## Cleanup

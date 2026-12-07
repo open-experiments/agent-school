@@ -575,7 +575,7 @@ the tools see one MaaS key per provider, so neither Kubernetes RBAC nor the
 MCP gateway can tell two agents apart. OpenShell's provider token grants
 (SPIFFE JWT-SVID traded for a short-lived token, injected by the supervisor)
 and Red Hat's Zero Trust Workload Identity Manager (SPIRE on OpenShift, GA)
-close this. Run on Rome in course 303 (S-11 to S-15). Also new since our run: OpenShell 0.1.11 has an experimental shared
+close this. Run on Rome in course 303 (S-11 to S-16). Also new since our run: OpenShell 0.1.11 has an experimental shared
 supervisor Deployment (`supervisor_topology: gateway`); Rome runs 0.1.2.
 
 ## S-11 — SPIRE issues no identity: the node name is not in DNS
@@ -632,6 +632,18 @@ accepted them, so the `iss` problem reported as RHBK-3724 did not occur here.
 Keycloak reads the bundle on the in-cluster service with a ConfigMap truststore
 of the OpenShift service CA. Evidence: `303-constrained-identified/QA/`.
 
+## S-16 — The shared supervisor needs SPIRE's Broker API, which the operator does not expose
+
+OpenShell 0.1.11's experimental shared supervisor (`supervisor_topology:
+gateway`) runs outside the sandboxes, so it cannot be attested as each
+sandbox's pod. It asks SPIRE for SVIDs on their behalf through SPIRE's
+experimental Broker API, which needs a node-local Broker listener,
+`access_policy = "enforced"` and RBAC for the broker. Zero Trust Workload
+Identity Manager 1.1.3 exposes none of these in its CRs, and hand-edits to
+the SPIRE config it renders are reverted. 303 therefore keeps one supervisor
+per sandbox, where the supervisor pod itself is attested. Revisit when the
+operator exposes the Broker API.
+
 ## Open
 
 - A from-scratch 3.6 base install has not been walked through; Rome's 3.6 is
@@ -642,9 +654,9 @@ of the OpenShift service CA. Evidence: `303-constrained-identified/QA/`.
   TLS, Kuadrant CPU limit 2, plugin served, Playground stable). The script
   is written from the applied commands; it has still not been run end to
   end on a fresh cluster.
-- 303: per-sandbox identity runs on Rome (S-11 to S-15, `303-constrained-identified/QA/`);
-  an agent turn through it, delegated access (`token_exchange`) and the
-  shared supervisor of OpenShell 0.1.11 are still not run.
+- 303: per-sandbox identity runs on Rome (S-11 to S-16, `303-constrained-identified/QA/`),
+  including an OpenClaw agent turn; delegated access (`token_exchange`) is
+  not run, and the shared supervisor is blocked (S-16).
 - 102: the sandbox image uses community pieces (openshell-base, the openclaw
   npm package) that Red Hat does not build or scan.
 - The 301 loop's plan varies between runs on the same data (3 steps one run,

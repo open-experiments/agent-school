@@ -1,0 +1,8 @@
+# 303 agent turn: let openshell-303's pods pull 102's OpenClaw sandbox image
+# (openshell/noc-sandbox). Additive; changes nothing 102 runs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: openshell-303-image-puller, namespace: openshell}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: "system:image-puller"}
+subjects:
+- {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "system:serviceaccounts:openshell-303"}
