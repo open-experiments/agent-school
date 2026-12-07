@@ -1,0 +1,157 @@
+{
+  "simulation": {
+    "none": {
+      "baseline_kwh": 93.38,
+      "optimized_kwh": 93.38,
+      "savings_pct": 0.0,
+      "qos_dropped_pct": 0.0
+    },
+    "two_nights": {
+      "baseline_kwh": 93.38,
+      "optimized_kwh": 89.39,
+      "savings_pct": 4.27,
+      "qos_dropped_pct": 0.0
+    },
+    "wraps_midnight": {
+      "baseline_kwh": 93.38,
+      "optimized_kwh": 90.99,
+      "savings_pct": 2.56,
+      "qos_dropped_pct": 0.0
+    },
+    "greedy_daytime": {
+      "baseline_kwh": 93.38,
+      "optimized_kwh": 77.37,
+      "savings_pct": 17.15,
+      "qos_dropped_pct": 5.033
+    }
+  },
+  "gates": {
+    "none": {
+      "pre_gate": null,
+      "eff50_accept": [
+        false,
+        "accept",
+        true,
+        false
+      ],
+      "eff50_reject": [
+        false,
+        "reject",
+        false,
+        false
+      ],
+      "eff80_accept": [
+        false,
+        "accept",
+        true,
+        false
+      ],
+      "eff80_reject": [
+        false,
+        "reject",
+        false,
+        false
+      ]
+    },
+    "two_nights": {
+      "pre_gate": null,
+      "eff50_accept": [
+        false,
+        "accept",
+        true,
+        false
+      ],
+      "eff50_reject": [
+        false,
+        "reject",
+        false,
+        false
+      ],
+      "eff80_accept": [
+        true,
+        "accept",
+        false,
+        false
+      ],
+      "eff80_reject": [
+        true,
+        "reject",
+        true,
+        false
+      ]
+    },
+    "wraps_midnight": {
+      "pre_gate": null,
+      "eff50_accept": [
+        false,
+        "accept",
+        true,
+        false
+      ],
+      "eff50_reject": [
+        false,
+        "reject",
+        false,
+        false
+      ],
+      "eff80_accept": [
+        false,
+        "accept",
+        true,
+        false
+      ],
+      "eff80_reject": [
+        false,
+        "reject",
+        false,
+        false
+      ]
+    },
+    "greedy_daytime": {
+      "pre_gate": null,
+      "eff50_accept": [
+        false,
+        "reject",
+        false,
+        true
+      ],
+      "eff50_reject": [
+        false,
+        "reject",
+        false,
+        true
+      ],
+      "eff80_accept": [
+        false,
+        "reject",
+        false,
+        true
+      ],
+      "eff80_reject": [
+        false,
+        "reject",
+        false,
+        true
+      ]
+    },
+    "sleeps_four_of_six": {
+      "pre_gate": 4
+    }
+  },
+  "parse_fenced_json": {
+    "windows": [
+      {
+        "cell": 2,
+        "start_hour": 1,
+        "end_hour": 4
+      }
+    ]
+  },
+  "thresholds": {
+    "MIN_SAVINGS_PCT": 3.0,
+    "MAX_QOS_DROP_PCT": 0.5,
+    "MIN_EFFICIENCY": 60.0,
+    "CELLS": 6,
+    "HARD_QOS_FLOOR_PCT": 2.0
+  }
+}

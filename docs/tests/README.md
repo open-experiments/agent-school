@@ -6,7 +6,7 @@ born out of the July 2026 QA rounds, moved to the Rome (RHOAI 3.6) tapes in Dece
 
 ## On every push
 
-[`.github/workflows/evidence-gate.yml`](../../.github/workflows/evidence-gate.yml) runs this suite, the secret scan, and `shared/ci/replay.py`, which replays the offline episodes of 101, 201 and 202 against the golden traces in `shared/ci/golden/`. After a reviewed behavior change, refresh the goldens with `python3 shared/ci/replay.py --update` (201 needs its knowledge service running; see the script header).
+[`.github/workflows/evidence-gate.yml`](../../.github/workflows/evidence-gate.yml) runs this suite, the secret scan, `shared/ci/replay.py`, which replays the offline episodes of 101, 201 and 202 against the golden traces in `shared/ci/golden/`, and `shared/ci/rails.py`, which checks the safety rails of 301 and 302 (arbiters, gates, rollback verdict, cell-sleep simulation) against their goldens without a cluster. After a reviewed behavior change, refresh the goldens with `--update` on either script (201 needs its knowledge service running; see the script header; `rails.py` needs `jax[cpu]`).
 
 ## Run everything
 

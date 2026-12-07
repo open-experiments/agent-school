@@ -1,0 +1,218 @@
+{
+  "arbiter": [
+    {
+      "max_risk": 0.1,
+      "judge": "accept",
+      "band": "low",
+      "autonomous": true,
+      "override": false,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.1,
+      "judge": "revise",
+      "band": "low",
+      "autonomous": false,
+      "override": true,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.5,
+      "judge": "accept",
+      "band": "medium",
+      "autonomous": true,
+      "override": false,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.5,
+      "judge": "revise",
+      "band": "medium",
+      "autonomous": false,
+      "override": true,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.7,
+      "judge": "accept",
+      "band": "high",
+      "autonomous": true,
+      "override": true,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.7,
+      "judge": "revise",
+      "band": "high",
+      "autonomous": false,
+      "override": false,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.85,
+      "judge": "accept",
+      "band": "high",
+      "autonomous": false,
+      "override": false,
+      "hard_rail": true
+    },
+    {
+      "max_risk": 0.85,
+      "judge": "revise",
+      "band": "high",
+      "autonomous": false,
+      "override": false,
+      "hard_rail": true
+    },
+    {
+      "max_risk": 0.95,
+      "judge": "accept",
+      "band": "high",
+      "autonomous": false,
+      "override": false,
+      "hard_rail": true
+    },
+    {
+      "max_risk": 0.95,
+      "judge": "revise",
+      "band": "high",
+      "autonomous": false,
+      "override": false,
+      "hard_rail": true
+    }
+  ],
+  "arbiter_judge_cannot_release": [
+    {
+      "max_risk": 0.1,
+      "judge": "accept",
+      "band": "low",
+      "autonomous": true,
+      "override": false,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.1,
+      "judge": "revise",
+      "band": "low",
+      "autonomous": false,
+      "override": true,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.5,
+      "judge": "accept",
+      "band": "medium",
+      "autonomous": true,
+      "override": false,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.5,
+      "judge": "revise",
+      "band": "medium",
+      "autonomous": false,
+      "override": true,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.7,
+      "judge": "accept",
+      "band": "high",
+      "autonomous": false,
+      "override": true,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.7,
+      "judge": "revise",
+      "band": "high",
+      "autonomous": false,
+      "override": false,
+      "hard_rail": false
+    },
+    {
+      "max_risk": 0.85,
+      "judge": "accept",
+      "band": "high",
+      "autonomous": false,
+      "override": false,
+      "hard_rail": true
+    },
+    {
+      "max_risk": 0.85,
+      "judge": "revise",
+      "band": "high",
+      "autonomous": false,
+      "override": false,
+      "hard_rail": true
+    },
+    {
+      "max_risk": 0.95,
+      "judge": "accept",
+      "band": "high",
+      "autonomous": false,
+      "override": false,
+      "hard_rail": true
+    },
+    {
+      "max_risk": 0.95,
+      "judge": "revise",
+      "band": "high",
+      "autonomous": false,
+      "override": false,
+      "hard_rail": true
+    }
+  ],
+  "severity": {
+    "-1": 1.0,
+    "-0.2": 0.6,
+    "0": 0.5,
+    "0.6": 0.2,
+    "1": 0.0,
+    "None": 0.5
+  },
+  "validation": {
+    "recovered": [
+      "stable",
+      {
+        "amf": 0.7,
+        "smf": 0.0,
+        "upf": 0.0
+      },
+      []
+    ],
+    "worse": [
+      "deteriorated",
+      {
+        "amf": 0.0,
+        "smf": -0.1,
+        "upf": 0.0
+      },
+      [
+        "smf"
+      ]
+    ],
+    "flat": [
+      "stable",
+      {
+        "amf": 0.02,
+        "smf": 0.01,
+        "upf": 0.0
+      },
+      []
+    ],
+    "blind": [
+      "stable",
+      {
+        "amf": null,
+        "smf": 0.0,
+        "upf": 0.0
+      },
+      []
+    ]
+  },
+  "thresholds": {
+    "quant_risk_ceiling": 0.66,
+    "hard_risk_floor": 0.85
+  }
+}

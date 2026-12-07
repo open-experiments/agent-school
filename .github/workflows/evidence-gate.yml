@@ -1,6 +1,7 @@
 # Evidence gate (discussion #21): what a push or pull request must keep true.
 #   1. no credentials or personal data in what git would commit
-#   2. the offline episodes of 101, 201 and 202 still behave as their golden traces
+#   2. the offline episodes of 101, 201 and 202 still behave as their golden traces,
+#      and the safety rails of 301 and 302 still decide as their goldens say
 #   3. the site and the interactive labs still work, and the tapes still regenerate
 # CodeQL security and code-quality scans run separately (GitHub default setup).
 name: Evidence gate
@@ -23,22 +24,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: {persist-credentials: false}
       - run: bash shared/scan-secrets.sh
 
   episodes:
-    name: Offline episodes vs golden traces
+    name: Offline episodes and safety rails vs goldens
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: {persist-credentials: false}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12", cache: pip}
-      - name: Install the three courses' requirements
+      - name: Install the courses' requirements
         run: |
-          pip install -r 101-noc-assistant/requirements.txt \
+          pip install "jax[cpu]" \
+                      -r 101-noc-assistant/requirements.txt \
                       -r 201-rca-investigator/requirements.txt \
                       -r 202-fraud-triage/agent/requirements.txt
       - name: Start 201's knowledge service
@@ -48,18 +50,19 @@ jobs:
           for i in $(seq 1 60); do curl -sf localhost:8201/healthz && exit 0; sleep 2; done
           cat /tmp/rag.log; exit 1
       - run: python shared/ci/replay.py
+      - run: python shared/ci/rails.py
 
   site:
     name: Site, labs and tape regeneration
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with: {persist-credentials: false}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
-      - uses: actions/setup-node@v4
-        with: {node-version: "20"}
+      - uses: actions/setup-node@v5
+        with: {node-version: "22"}
       - name: Install Playwright and Chromium
         run: npm i --no-save playwright && npx playwright install --with-deps chromium
       - run: bash docs/tests/run.sh

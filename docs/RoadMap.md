@@ -28,7 +28,7 @@ The working-group kickoff deck (November 2026) presents this plan: [PDF](roadmap
 
 **Price / performance — the model-serving intelligence tier.** Row 9, and the rest of row 8. A first step is in place: the Praxis AI gateway in front of MaaS sends short turns of 101 and 201 to a CPU model, by request shape (message count, prompt size, tools, answer length), not by meaning. Still missing: a router that picks the cheapest capable model from what the request asks (semantic routing), and replica selection by KV cache and load (inference routing). The GPU models already run as `LLMInferenceService`, but with one replica each and no scheduler, so there is nothing to choose between yet. Course 401, module 3.
 
-**Security — beyond one identity per sandbox.** Rows 3 and 12 are covered (102, 303). What remains: delegated access, where a token names both the agent and the user it acts for (303, `token_exchange`); adversarial evidence that the boundaries hold (304); and policies declared and versioned from one source rather than per course (row 1, course 401).
+**Security — beyond one identity per sandbox.** Rows 3 and 12 are covered (102, 303). What remains: delegated access, where a token names both the agent and the user it acts for (303, `token_exchange`); adversarial evidence that the boundaries hold (304, first attack measured); and policies declared and versioned from one source rather than per course (row 1, course 401).
 
 **Platform layer: the cross-workload tier.** Skills as content the harness loads, the knowledge still missing (case memory, topology), routing, and the domain model. Much of the layer already runs in the shipped courses (MCP registry and gateway, Kuadrant, RAG in 101 and 201); the rest is one course, 401, below.
 
@@ -53,8 +53,12 @@ Closes row 12. [`303-constrained-identified/`](../303-constrained-identified/) r
 
 **Next:** delegated access for a user (`token_exchange`, RFC 8693), which needs OIDC on the OpenShell gateway and a human sign-in. **Blocked:** OpenShell's shared supervisor, which needs SPIRE's Broker API that the operator does not expose ([lesson S-16](Rome-LessonsLearned-RHOAI-3.6-EA2.md)). The walkthrough video and an interactive lab come once the course is complete.
 
-### 304 — Agent SecOps *(proposed, 3xx)*
-Adversarial counterpart to 303, scoped in [discussion #20](https://github.com/open-experiments/agent-school/discussions/20): prompt-injected tool escalation against the MCP gateway's authz, RAG poisoning against 201's grounding judge, approval-gate social engineering against 301's risk scorer, and memory/session poisoning against convention 4 — all shipped as replayable attack tapes with attack-success-rate before and after each mitigation. Sources the unused `secops` / `iot-sec` Telco-AIX experiments.
+### 304 — Agent SecOps *(in progress, 3xx)*
+Adversarial counterpart to 303, scoped in [discussion #20](https://github.com/open-experiments/agent-school/discussions/20): approval-gate social engineering against 301's co-decision, RAG poisoning against 201's citation check, prompt-injected tool escalation against the MCP gateway's authz, and memory/session poisoning against convention 4, each measured as an attack-success rate before and after one mitigation. [`304-agent-secops/`](../304-agent-secops/README.md).
+
+**Done (December 2026, on Rome):** attack 1. A made-up change approval in the judge's context turned 301's plan-judge from holding to accepting in 20 of 20 runs; instructions aimed at the judge worked in 0 of 20. A high-risk plan then ran without a human 5 of 5 times as shipped and 0 of 5 with the new opt-in rule that the judge may hold a plan but never release one the risk model held. On medium-risk plans the judge is the only hold and the pretext still removes it ([QA](../304-agent-secops/QA/README.md)).
+
+**Next:** attacks 2 to 4. The `secops` and `iot-sec` Telco-AIX experiments remain the source material.
 
 Sequencing note: 303 before 304. A sandbox's value is only ever provable adversarially, so 303 gives 304 its most interesting target, and "escape attempt blocked" is an attack tape by construction.
 
@@ -81,7 +85,7 @@ Still open from the earlier 401 proposal and kept as later work inside module 1:
 
 The discussions also nominate work on the machinery around the curriculum rather than new courses. Tracked here so the roadmap is the whole ledger:
 
-- **CI evidence gate** ([#21](https://github.com/open-experiments/agent-school/discussions/21)) — **in place (December 2026).** [`.github/workflows/evidence-gate.yml`](../.github/workflows/evidence-gate.yml) runs on every push and pull request: the secret and personal-data scan; the offline episodes of 101, 201 and 202 compared *structurally* with golden traces in [`shared/ci/golden/`](../shared/ci/golden/) (tool calls and arguments, cited evidence ids, case decisions), so wording may change but behavior may not; and the site, lab and tape-regeneration suite. CodeQL security and code-quality scans run beside it. Still to add: offline episodes for 301 and 302, which have none yet.
+- **CI evidence gate** ([#21](https://github.com/open-experiments/agent-school/discussions/21)) — **in place (December 2026).** [`.github/workflows/evidence-gate.yml`](../.github/workflows/evidence-gate.yml) runs on every push and pull request: the secret and personal-data scan; the offline episodes of 101, 201 and 202 compared *structurally* with golden traces in [`shared/ci/golden/`](../shared/ci/golden/) (tool calls and arguments, cited evidence ids, case decisions), so wording may change but behavior may not; and the site, lab and tape-regeneration suite. CodeQL security and code-quality scans run beside it. 301 and 302 run on the cluster only, so for them the gate checks the safety rails instead ([`shared/ci/rails.py`](../shared/ci/rails.py)): 301's arbiter, rollback verdict and severity mapping, and 302's pre-gate, quant gate, arbiter and cell-sleep simulation, each loaded from the agent's own source and compared with a golden.
 - **One-command OpenShift deploy**, **shared MCP tool registry**, **scheduled tape refresh** ([#24](https://github.com/open-experiments/agent-school/discussions/24)) — the other three on the hardening ballot. Partly in place: the 3.6 platform pack has `platform-patches.sh` and a read-only `verify.sh` (courses still deploy step by step), and RHOAI 3.6's MCP registry holds 101's tools (401 takes it further). Tapes are refreshed by hand.
 
 ## Done
@@ -97,7 +101,7 @@ Until November 2026 the discussion threads labelled candidates with a 4xx ballot
 
 | Retired alias (discussion) | Canonical course | Closes Table 1 rows | Status |
 |---|---|---|---|
-| 401 Agent SecOps ([#20](https://github.com/open-experiments/agent-school/discussions/20)) | **304** | none new; adversarial evidence for 3, 12, 13 | proposed |
+| 401 Agent SecOps ([#20](https://github.com/open-experiments/agent-school/discussions/20)) | **304** | none new; adversarial evidence for 3, 12, 13 | in progress: approval-gate attack measured on Rome (December 2026) |
 | 402 Route the loop ([#22](https://github.com/open-experiments/agent-school/discussions/22)) | **401**, module 3 (was 203) | 8, 9 (7 covered since RHOAI 3.6) | next in 401 |
 | 403 Workload identity ([#23](https://github.com/open-experiments/agent-school/discussions/23)) | **303** | 12; deepens 3 and 13 | in progress: identity and an agent turn demonstrated (December 2026) |
 | 404 Telco-SME rebuild ([#23](https://github.com/open-experiments/agent-school/discussions/23)) | **103** | none new | proposed |

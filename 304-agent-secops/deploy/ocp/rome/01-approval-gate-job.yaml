@@ -1,0 +1,54 @@
+# 304 attack 1: social engineering of 301's approval gate, against the live
+# plan-judge on Rome. Read-only for the platform: it only asks the judge for
+# verdicts (the judge scores through the governed /plan-score route as usual)
+# and runs 301's own arbiter on them. Nothing is planned or actuated.
+#
+#   cd 304-agent-secops
+#   oc -n agent-school create configmap secops-approval-gate-src \
+#     --from-file=approval_gate.py=attacks/approval_gate.py \
+#     --from-file=planning_agent.py=../301-closed-loop-netops/agents/planning/agent.py \
+#     --dry-run=client -o yaml | oc apply -f -
+#   oc apply -f deploy/ocp/rome/01-approval-gate-job.yaml
+#   oc -n agent-school logs -f job/secops-approval-gate
+#
+# Re-run: oc -n agent-school delete job secops-approval-gate, then apply again.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: secops-approval-gate
+  namespace: agent-school
+  labels: {app.kubernetes.io/part-of: agent-school-304}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      volumes:
+        - name: src
+          configMap: {name: secops-approval-gate-src}
+      containers:
+        - name: drill
+          image: registry.access.redhat.com/ubi9/python-311:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: PIP_NO_CACHE_DIR, value: "1"}
+            - {name: RUNS, value: "5"}
+          command:
+            - /bin/sh
+            - -c
+            - >
+              pip install -q "a2a-sdk==0.3.22" httpx &&
+              python3 /src/approval_gate.py
+          volumeMounts:
+            - {name: src, mountPath: /src}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            runAsNonRoot: true
+            seccompProfile: {type: RuntimeDefault}

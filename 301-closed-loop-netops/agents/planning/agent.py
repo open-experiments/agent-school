@@ -120,6 +120,10 @@ JUDGE_URL = os.environ.get(
 QUANT_RISK_CEILING = float(os.environ.get("QUANT_RISK_CEILING", "0.66"))
 # non-negotiable rail: a step risk at/above this forces human approval.
 HARD_RISK_FLOOR = float(os.environ.get("HARD_RISK_FLOOR", "0.85"))
+# 304's mitigation for approval-gate social engineering: when false, the judge
+# may still hold a plan for approval, but can no longer release one the quant
+# gate held. Default true keeps 301's full co-decider behavior.
+JUDGE_MAY_RELEASE = os.environ.get("JUDGE_MAY_RELEASE", "true").lower() != "false"
 ACTION_CATALOG = {"scale_amf", "rebalance_upf", "restart_smf", "rollback"}
 
 
@@ -261,6 +265,39 @@ def plan(state: LoopState) -> LoopState:
     return {"plan": p}
 
 
+def arbitrate(max_risk, quant_ok, scorer_ok, j):
+    """The co-decision rule, kept pure so the evidence gate can pin it:
+    the judge's decision stands, except that a step risk at or above
+    HARD_RISK_FLOOR always holds the plan for human approval."""
+    decision = j.get("decision")
+    hard_rail = max_risk >= HARD_RISK_FLOOR
+    autonomous = (decision == "accept") and not hard_rail
+    if not JUDGE_MAY_RELEASE:
+        autonomous = autonomous and quant_ok
+    override = ((decision == "accept") != quant_ok) and not hard_rail
+    band = ("high" if max_risk >= QUANT_RISK_CEILING
+            else "medium" if max_risk >= 0.33 else "low")
+    arbiter = {
+        "max_step_risk": round(max_risk, 3),
+        "quant_ok": quant_ok, "scorer_reachable": scorer_ok,
+        "judge_decision": decision,
+        "judge_confidence": j.get("confidence"),
+        "hard_risk_rail_tripped": hard_rail,
+        "override": override,
+        "override_note": (
+            "judge %s what the quant gate would have %s: %s"
+            % ("cleared for autonomous run" if autonomous else "held for "
+               "approval",
+               "held" if quant_ok is False else "cleared",
+               str(j.get("rationale"))[:200])) if override else None,
+        "autonomous": autonomous,
+        "final": decision,
+        "thresholds": {"quant_risk_ceiling": QUANT_RISK_CEILING,
+                       "hard_risk_floor": HARD_RISK_FLOOR,
+                       "judge_may_release": JUDGE_MAY_RELEASE}}
+    return arbiter, band
+
+
 async def codecide(state: LoopState) -> LoopState:
     """Quant + qual co-decision over the candidate plan. Grounds the
     plan's risk/approval on a calibrated model (through the governed
@@ -318,33 +355,11 @@ async def codecide(state: LoopState) -> LoopState:
              "confidence": 0.0,
              "rationale": "judge unavailable; quant gate applied",
              "risks": ["judge_unavailable"]}
-    decision = j.get("decision")
 
     # ---- Arbiter: full co-decider + one non-negotiable rail ------------
-    hard_rail = max_risk >= HARD_RISK_FLOOR
-    autonomous = (decision == "accept") and not hard_rail
-    approval_required = not autonomous
-    override = ((decision == "accept") != quant_ok) and not hard_rail
-    band = ("high" if max_risk >= QUANT_RISK_CEILING
-            else "medium" if max_risk >= 0.33 else "low")
-
-    arbiter = {
-        "max_step_risk": round(max_risk, 3),
-        "quant_ok": quant_ok, "scorer_reachable": scorer_ok,
-        "judge_decision": decision,
-        "judge_confidence": j.get("confidence"),
-        "hard_risk_rail_tripped": hard_rail,
-        "override": override,
-        "override_note": (
-            "judge %s what the quant gate would have %s: %s"
-            % ("cleared for autonomous run" if autonomous else "held for "
-               "approval",
-               "held" if quant_ok is False else "cleared",
-               str(j.get("rationale"))[:200])) if override else None,
-        "autonomous": autonomous,
-        "final": decision,
-        "thresholds": {"quant_risk_ceiling": QUANT_RISK_CEILING,
-                       "hard_risk_floor": HARD_RISK_FLOOR}}
+    arbiter, band = arbitrate(max_risk, quant_ok, scorer_ok, j)
+    decision = arbiter["final"]
+    approval_required = not arbiter["autonomous"]
 
     # The grounded co-decision OVERWRITES the LLM's self-assessed
     # risk/approval — Execution enforces approval_required in code.

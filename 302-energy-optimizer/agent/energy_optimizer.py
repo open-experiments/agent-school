@@ -350,6 +350,42 @@ def parse_windows(text):
     return json.loads(t)
 
 
+def quant_gate(sim, score):
+    """Signal 1: the classic threshold gate on the simulation and the
+    calibrated regressor's efficiency."""
+    return (sim["savings_pct"] >= MIN_SAVINGS_PCT
+            and sim["qos_dropped_pct"] <= MAX_QOS_DROP_PCT
+            and score["energy_efficiency"] >= MIN_EFFICIENCY)
+
+
+def pre_gate(windows):
+    """Cheap rail before any simulation: never sleep more than half the
+    cells. Returns the number of cells the proposal would sleep, or None
+    when the proposal passes."""
+    sleeping = {int(w["cell"]) for w in windows}
+    return len(sleeping) if len(sleeping) > CELLS // 2 else None
+
+
+def arbitrate(sim, quant_ok, j):
+    """The co-decision rule, kept pure so the evidence gate can pin it:
+    the judge's decision stands, except that dropped traffic above
+    HARD_QOS_FLOOR_PCT is always rejected."""
+    decision = j.get("decision")
+    hard_rail = sim["qos_dropped_pct"] > HARD_QOS_FLOOR_PCT
+    ok = False if hard_rail else (decision == "accept")
+    override = (ok != quant_ok) and not hard_rail
+    return {"quant_ok": quant_ok, "judge_decision": decision,
+            "judge_confidence": j.get("confidence"),
+            "hard_qos_rail_tripped": hard_rail,
+            "override": override,
+            "override_note": (
+                "judge %s what the quant gate would have %s: %s"
+                % ("accepted" if ok else "rejected",
+                   "rejected" if quant_ok is False else "accepted",
+                   str(j.get("rationale"))[:200])) if override else None,
+            "final": "accept" if ok else "reject"}
+
+
 def run_episode():
     episode = uuid.uuid4().hex[:10]
     agent = Agent(LS, model=MODEL, instructions=INSTRUCTIONS,
@@ -377,7 +413,7 @@ def run_episode():
         # more than half the cells (it can only fail QoS). Feed the
         # violation straight back as a rejection.
         sleeping_cells = {int(w["cell"]) for w in wins}
-        if len(sleeping_cells) > CELLS // 2:
+        if pre_gate(wins) is not None:
             print("[pre-gate] rejected: sleeps", len(sleeping_cells),
                   "cells >", CELLS // 2, flush=True)
             if mlflow:
@@ -409,9 +445,7 @@ def run_episode():
         # ---- quant+qual co-decision (arbiter) -------------------------
         # Signal 1 (quant): the classic threshold gate on the calibrated
         # regressor output — same thresholds as before Track quant+qual.
-        quant_ok = (sim["savings_pct"] >= MIN_SAVINGS_PCT
-                    and sim["qos_dropped_pct"] <= MAX_QOS_DROP_PCT
-                    and score["energy_efficiency"] >= MIN_EFFICIENCY)
+        quant_ok = quant_gate(sim, score)
         # Signal 2 (qual): the GenAI judge, grounded on the same governed
         # scorer. Full co-decider: its decision stands...
         try:
@@ -425,22 +459,10 @@ def run_episode():
                  "confidence": 0.0,
                  "rationale": "judge unavailable; quant gate applied",
                  "risks": ["judge_unavailable"]}
-        decision = j.get("decision")
-        # ...except the one non-negotiable rail: a hard QoS breach is
-        # rejected regardless of either signal.
-        hard_rail = sim["qos_dropped_pct"] > HARD_QOS_FLOOR_PCT
-        ok = False if hard_rail else (decision == "accept")
-        override = (ok != quant_ok) and not hard_rail
-        arbiter = {"quant_ok": quant_ok, "judge_decision": decision,
-                   "judge_confidence": j.get("confidence"),
-                   "hard_qos_rail_tripped": hard_rail,
-                   "override": override,
-                   "override_note": (
-                       "judge %s what the quant gate would have %s: %s"
-                       % ("accepted" if ok else "rejected",
-                          "rejected" if quant_ok is False else "accepted",
-                          str(j.get("rationale"))[:200])) if override else None,
-                   "final": "accept" if ok else "reject"}
+        arbiter = arbitrate(sim, quant_ok, j)
+        decision, ok = arbiter["judge_decision"], arbiter["final"] == "accept"
+        override = arbiter["override"]
+        hard_rail = arbiter["hard_qos_rail_tripped"]
         print("[arbiter]", json.dumps(arbiter)[:300], flush=True)
 
         verdict = {"round": round_no, "proposal": proposal,
