@@ -113,7 +113,9 @@ def _make_client():
     if not wire_path:
         return OpenAI(http_client=httpx.Client(verify=verify), **base)
 
-    wire = open(wire_path, "a", encoding="utf-8")
+    def _append(record: dict) -> None:
+        with open(wire_path, "a", encoding="utf-8") as wire:
+            wire.write(json.dumps(record) + "\n")
 
     def _redact(headers):
         return {
@@ -126,13 +128,12 @@ def _make_client():
             body = json.loads(request.content) if request.content else None
         except Exception:
             body = "<non-json>"
-        wire.write(json.dumps({
+        _append({
             "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "direction": "request", "method": request.method,
             "url": str(request.url), "headers": _redact(request.headers),
             "body": body,
-        }) + "\n")
-        wire.flush()
+        })
 
     def on_response(response: "httpx.Response") -> None:
         response.read()
@@ -140,12 +141,11 @@ def _make_client():
             body = json.loads(response.content)
         except Exception:
             body = "<non-json>"
-        wire.write(json.dumps({
+        _append({
             "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "direction": "response", "status": response.status_code,
             "body": body,
-        }) + "\n")
-        wire.flush()
+        })
 
     http_client = httpx.Client(
         verify=verify, event_hooks={"request": [on_request], "response": [on_response]}
@@ -214,7 +214,7 @@ def run_offline(question: str) -> str:
     component = lead["component"].lower()
 
     anomalies = json.loads(run_tool("detect_anomalies", {"nf": component}))["anomalies"]
-    summary = json.loads(run_tool("get_kpi_summary", {"nf": component, "window_minutes": 60}))
+    run_tool("get_kpi_summary", {"nf": component, "window_minutes": 60})  # traced; the answer points to it
     guidance = json.loads(run_tool("search_runbooks", {"query": lead["type"].replace("_", " ").lower()}))
     runbook = guidance["results"][0]["runbook"] if guidance["results"] else "none found"
 

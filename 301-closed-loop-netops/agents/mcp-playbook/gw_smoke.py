@@ -20,7 +20,6 @@ Runs against the NetOps gateway
 """
 import json
 import os
-import time
 import urllib.request
 from pathlib import Path
 
@@ -100,7 +99,7 @@ assert rec.get("rc") == 0, "playbook failed through gateway"
 # Each status() call is a single raw request, so burst above the
 # actuation cap (30/60s) to force Limitador to throttle the tail.
 codes = []
-for i in range(40):
+for _ in range(40):
     codes.append(status(with_token=True))
 n429 = sum(1 for c in codes if c == 429)
 print("RATE burst codes:", codes, flush=True)

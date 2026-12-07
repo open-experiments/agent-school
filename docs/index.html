@@ -76,6 +76,16 @@
   .sec-head{margin:0 0 6px;font-size:13px;font-family:var(--mono);letter-spacing:.08em;
     text-transform:uppercase;color:var(--accent);font-weight:700}
   h2.big{font-size:30px;margin:0 0 8px;letter-spacing:-.01em;font-weight:800}
+  details.fold>summary{list-style:none;cursor:pointer;position:relative;padding-right:150px}
+  details.fold>summary::-webkit-details-marker{display:none}
+  details.fold>summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px;border-radius:6px}
+  details.fold>summary h2.big{margin:0}
+  details.fold .toggle{position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:14px;font-weight:700;
+    color:var(--accent);border:1px solid var(--line);border-radius:999px;padding:6px 14px;background:var(--card)}
+  details.fold .toggle::after{content:"Show what's new ▾"}
+  details.fold[open] .toggle::after{content:"Hide ▴"}
+  details.fold[open]>summary{margin-bottom:8px}
+  @media (max-width:640px){details.fold>summary{padding-right:0}details.fold .toggle{position:static;transform:none;display:inline-block;margin-top:10px}}
   .sub{color:var(--muted);margin:0 0 30px;max-width:720px}
 
   /* course grid */
@@ -210,7 +220,7 @@
         what the agent may touch.</p>
       <div class="cta">
         <a class="btn primary" href="#courselist" onclick="show('courses')">Explore courses ↓</a>
-        <a class="btn ghost" href="#rhoai36">What RHOAI 3.6 adds</a>
+        <a class="btn ghost" href="#rhoai36" onclick="document.getElementById('rhoai36fold').open=true">What RHOAI 3.6 adds</a>
         <a class="btn ghost" href="https://github.com/open-experiments/agent-school/blob/main/docs/RHOAI-3.6-Quickstart.md" target="_blank" rel="noopener">Quickstart on 3.6 ↗</a>
       </div>
       <div class="metrics">
@@ -222,9 +232,12 @@
   </div>
 
   <section class="pad" id="rhoai36" style="border-bottom:1px solid var(--line);background:var(--bg-alt)">
-    <div class="wrap">
-      <p class="sec-head">New on Red Hat OpenShift AI 3.6</p>
-      <h2 class="big">The platform now does the agent plumbing</h2>
+    <details class="wrap fold" id="rhoai36fold">
+      <summary>
+        <p class="sec-head">New on Red Hat OpenShift AI 3.6</p>
+        <h2 class="big">The platform now does the agent plumbing</h2>
+        <span class="toggle" aria-hidden="true"></span>
+      </summary>
       <p class="sub">Every course was re-run on 3.6. The agents got smaller, because keys, tools, sandboxes and
         traces moved into the platform. Each tile links to the files that prove it.</p>
       <figure class="plat">
@@ -264,7 +277,7 @@
         </svg>
       </figure>
       <div class="ngrid" id="newgrid"></div>
-    </div>
+    </details>
   </section>
 
   <section class="pad" id="courselist">
@@ -604,6 +617,7 @@ document.getElementById('steps').innerHTML=`<span class="k">Five gated steps</sp
 document.getElementById('later').innerHTML=ROADMAP.later.map(l=>`<li><span class="badge prop">${l.id}</span><span><a href="${BLOB}/docs/RoadMap.md#${l.anchor}" target="_blank" rel="noopener">${l.t}</a> · ${l.s}</span></li>`).join('');
 slideShow();
 if(location.hash==='#roadmap'){show('roadmap');}
+if(location.hash==='#rhoai36'){document.getElementById('rhoai36fold').open=true;}
 document.getElementById('publist').innerHTML=PUBS.map((p,i)=>{
   var host='';try{host=new URL(p.u).hostname.replace(/^www\./,'');}catch(e){}
   return `

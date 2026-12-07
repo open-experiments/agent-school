@@ -122,13 +122,12 @@ def _make_client():
         import httpx2 as httpx
     except ImportError:
         import httpx
-    wire = open(wire_path, "a", encoding="utf-8")
 
     def dump(direction: str, **fields) -> None:
-        wire.write(json.dumps({
-            "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            "direction": direction, **fields}) + "\n")
-        wire.flush()
+        with open(wire_path, "a", encoding="utf-8") as wire:
+            wire.write(json.dumps({
+                "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                "direction": direction, **fields}) + "\n")
 
     def on_request(request: "httpx.Request") -> None:
         try:

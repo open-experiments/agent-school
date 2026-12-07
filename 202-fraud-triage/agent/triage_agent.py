@@ -47,7 +47,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import sys
 import time
 import urllib.request
 import uuid
@@ -78,7 +77,8 @@ def _enable_mlflow():
         os.environ.setdefault("MLFLOW_TRACKING_INSECURE_TLS", "true")
         tok = "/var/run/secrets/kubernetes.io/serviceaccount/token"
         if os.path.exists(tok) and not os.environ.get("MLFLOW_TRACKING_TOKEN"):
-            os.environ["MLFLOW_TRACKING_TOKEN"] = open(tok).read().strip()
+            with open(tok) as f:
+                os.environ["MLFLOW_TRACKING_TOKEN"] = f.read().strip()
         import requests as rq
         orig = rq.Session.request
 

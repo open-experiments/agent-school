@@ -1,8 +1,8 @@
 # RHOAI 3.6.0-ea.2 platform pack
 
 Everything Agent School needs on top of a base RHOAI 3.6 install to run the
-agentic features: Gen AI studio, MCP, MaaS, guardrails, and one model on one
-GPU. Built and verified on **Rome** (single-node OpenShift 4.22, 2x RTX 4090D
+agentic features: Gen AI studio, MCP, MaaS, guardrails, two GPU models, a
+small CPU model, and the AI gateway (AIGW) in front of them. Built and verified on **Rome** (single-node OpenShift 4.22, 2x RTX 4090D
 48 GB). The step-by-step newcomer path is
 [docs/RHOAI-3.6-Quickstart.md](../../../../docs/RHOAI-3.6-Quickstart.md); the
 reasons behind each file are in
@@ -10,10 +10,14 @@ reasons behind each file are in
 
 ```mermaid
 flowchart LR
-  K[maas-keys.yaml<br/>one API key per consumer] -. Secret .-> A
+  K[maas-keys.yaml<br/>one API key per consumer] -. Secret .-> A & R
   A[Agents / Playground / Llama Stack] --> M[Gateway maas-default-gateway<br/>API key + subscription + rate limit]
+  R[Agents 101, 201] --> W[AI gateway, Praxis AI<br/>short turns to CPU]
+  W -- simple request --> C[small-cpu<br/>Granite 4.0 H Tiny, CPU]
+  W -- the rest, same key --> M
   X[Laptop / external] --> M
-  M --> Q[Qwen3.6-35B-A3B<br/>1 GPU, token auth on]
+  M --> Q[Qwen3.6-35B-A3B<br/>GPU 1, token auth on]
+  M --> E[Gemma 4 26B<br/>GPU 2]
   I[Gateway openshift-ai-inference<br/>Kubernetes tokens only] --> Q
   I -. authz .-> AU[Authorino, TLS on]
   M -. authz .-> AU
@@ -29,9 +33,11 @@ sed "s/CLUSTER_DOMAIN/$D/g" maas-gateway.yaml | oc apply -f -     # skip if it e
 oc apply -f gateways.yaml -f networkpolicies.yaml -f authorino-tls.yaml
 ./platform-patches.sh          # DSC switches, dashboard flags, gateway type, Authorino TLS
 # deploy Qwen3.6-35B-A3B-FP8 from AI hub -> Models -> Catalog into project telco-aix, then:
-oc apply -f vllm-qwen36.yaml -f maas-qwen.yaml
+oc apply -f vllm-qwen36.yaml -f vllm-gemma4.yaml -f maas-qwen.yaml
 oc apply -f maas-plans.yaml -f maas-keys.yaml   # plans, then one API key per consumer into Secrets
                                # (needs projects agent-school, think-tank)
+oc apply -f vllm-small-cpu.yaml                 # the CPU model behind the AI gateway
+(cd ai-gateway && oc apply -k . && oc apply -f small-cpu-netpol.yaml)   # AIGW, see its README
 ./verify.sh                    # every line should say PASS
 ```
 
@@ -85,7 +91,8 @@ default; ask for it per request with
 
 ## The gateway as inference broker
 
-Two GPU models (Qwen on GPU 1, Gemma 4 on GPU 2), many consumers, one URL.
+Two GPU models (Qwen on GPU 1, Gemma 4 on GPU 2), a small CPU model, many
+consumers, one URL.
 MaaS decides who gets in, which model serves the request, how much each
 consumer may use, and records who used what. In front of it, the AI gateway
 ([ai-gateway/](ai-gateway/README.md)) keeps short turns on a CPU model and
@@ -93,7 +100,10 @@ sends the rest on to MaaS: two levels of control on one traffic path.
 
 ```mermaid
 flowchart LR
-  A[Course agents<br/>101 201 202 301] -- key --> P1[Plan agents-standard<br/>300k tokens/min]
+  R[Course agents<br/>101 201] -- key --> W[AI gateway, Praxis AI<br/>short turns stay on CPU]
+  W -- simple request --> C[small-cpu<br/>Granite 4.0 H Tiny, CPU]
+  W -- the rest, same key --> P1
+  A[Course agents<br/>202 301] -- key --> P1[Plan agents-standard<br/>300k tokens/min]
   T[Think-tank<br/>other trust domain] -- key --> P2[Plan external-limited<br/>60k tokens/min]
   S[Llama Stack, Playground] -- key --> P3[Plan platform-services<br/>200k tokens/min]
   D[Demo] -- key --> P4[Plan demo-throttled<br/>1k tokens/min]
@@ -121,7 +131,7 @@ plan agents-standard (300,000 tokens/min), same second, same model:
   request -> HTTP 200  tokens 109
 ```
 
-**One URL, two models.** Send every request to
+**One URL, two GPU models.** Send every request to
 `http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/v1`
 (outside the cluster: `https://maas.<cluster-domain>/v1`) and name the model
 in the body; MaaS routes on it:

@@ -48,7 +48,8 @@ def load_raw(path):
 
 def parse_manual(path):
     """[{n, title, why, do, expect}] from a MANUAL.md (## Step N: title)."""
-    text = open(path).read() + '\n## end\n'
+    with open(path, encoding='utf-8') as f:
+        text = f.read() + '\n## end\n'
     steps = []
     for m in re.finditer(r'^## Step (\d+)(?: \(optional\))?: (.+?)$(.*?)(?=^## )', text, re.M | re.S):
         n, title, body = int(m.group(1)), m.group(2).strip(), m.group(3)
@@ -177,8 +178,10 @@ def mcp_assets(raw, ns='agent-school', check_log='mcp-gateway-check'):
 def _attr(span, k):
     v = (span.get('attributes') or {}).get(k)
     if isinstance(v, str):
-        try: v = json.loads(v)
-        except ValueError: pass
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v            # not JSON: keep the raw string
     return v
 
 
@@ -887,7 +890,8 @@ def main():
             'platform': 'Red Hat OpenShift AI 3.6', 'capturedAt': raw['capturedAt'], 'steps': steps, 'assets': assets}
     tape.update(assets.pop('_tape', {}))      # tape-level fields a course sets (e.g. its project)
     s = scrub(json.dumps(tape, separators=(',', ':'), sort_keys=True))
-    open(out_path, 'w').write(s)
+    with open(out_path, 'w', encoding='utf-8') as f:
+        f.write(s)
     print(f'{out_path}: {len(s) // 1024} KB, {len(steps)} steps, {len(assets["resources"])} resources, '
           f'{sum(1 for v in assets["logs"].values() if v)} log streams')
 

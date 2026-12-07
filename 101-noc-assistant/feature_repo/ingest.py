@@ -28,7 +28,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from features import AGGS, NF_KPIS  # noqa: F401  (shared column definitions)
+from features import NF_KPIS  # shared column definitions
 
 HERE = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("FEATURE_DATA_DIR", HERE / "data"))

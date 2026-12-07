@@ -166,7 +166,7 @@ def dispatch_simulation(proposal, proposal_id):
                       "value": json.dumps(proposal)}],
                  "command": ["/bin/sh", "-c",
                              'pip install -q "jax[cpu]" mlflow==3.4.0'
-                             " && python3 /src/cell_sleep_sim.py"],
+                             + " && python3 /src/cell_sleep_sim.py"],
                  "volumeMounts": [{"name": "src",
                                    "mountPath": "/src"}],
                  "resources": {"requests": {"cpu": "1",

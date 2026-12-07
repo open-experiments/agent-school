@@ -16,6 +16,14 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
   check('six course cards', ids.join(',') === '101,102,201,202,301,302', ids.join(','));
   const tiles = await page.$$eval('#newgrid .ntile', els => els.length);
   check('RHOAI 3.6 section has six tiles', tiles === 6, `count=${tiles}`);
+  const fold0 = await page.evaluate(() => ({ open: document.getElementById('rhoai36fold').open, tileShown: document.querySelector('#newgrid .ntile').checkVisibility() }));
+  check('RHOAI 3.6 section collapsed by default', !fold0.open && !fold0.tileShown, JSON.stringify(fold0));
+  await page.click('.hero a[href="#rhoai36"]');
+  const fold1 = await page.evaluate(() => document.getElementById('rhoai36fold').open && document.querySelector('#newgrid .ntile').checkVisibility());
+  check('"What RHOAI 3.6 adds" opens the section', fold1);
+  await page.click('#rhoai36fold > summary');
+  check('summary click collapses it again', !(await page.evaluate(() => document.getElementById('rhoai36fold').open)));
+  await page.evaluate(() => window.scrollTo(0, 0));
   const kicker = await page.$eval('.hero .kicker', e => e.textContent);
   check('hero names RHOAI 3.6', kicker.includes('OpenShift AI 3.6'), kicker);
 

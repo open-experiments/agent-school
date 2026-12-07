@@ -38,7 +38,8 @@ spec.loader.exec_module(m)
 compiler.Compiler().compile(m.fraud_train_pipeline, "/tmp/p.yaml")
 print("compiled ok", flush=True)
 
-tok = open("/var/run/secrets/kubernetes.io/serviceaccount/token").read().strip()
+with open("/var/run/secrets/kubernetes.io/serviceaccount/token") as f:
+    tok = f.read().strip()
 ca = "/var/run/secrets/kubernetes.io/serviceaccount/service-ca.crt"
 c = kfp.Client(
     host="https://ds-pipeline-dspa.agent-school.svc.cluster.local:8443",

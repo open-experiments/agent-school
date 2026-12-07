@@ -128,7 +128,7 @@ const IDS = ['101','102','201','202','301','302'];
     check('X2 all target=_blank carry noopener', blank === 0, `missing=${blank}`);
     // publications
     const pubs = await page.evaluate(() => { show('pubs'); const items = [...document.querySelectorAll('.pub')]; return { n: items.length, hosts: [...document.querySelectorAll('.pub .read')].map(a => a.textContent) }; });
-    check('X2 publications render 8 with hosts', pubs.n === 8 && pubs.hosts.every(h => h.includes('developers.redhat.com') || h.includes('medium.com')), JSON.stringify(pubs.hosts.slice(0, 2)));
+    check('X2 publications render 8 with hosts', pubs.n === 8 && pubs.hosts.every(h => /^Read on (developers\.redhat\.com|medium\.com) ↗$/.test(h)), JSON.stringify(pubs.hosts.slice(0, 2)));
     // view switch restores course grid
     const restore = await page.evaluate(() => { show('courses'); return document.getElementById('courselist').style.display !== 'none'; });
     check('X2 pubs->courses restores grid', restore);
