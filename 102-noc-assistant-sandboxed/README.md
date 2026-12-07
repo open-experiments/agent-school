@@ -23,7 +23,7 @@ flowchart LR
 
 ## Walkthrough video
 
-A narrated walkthrough (2:52) — the problem, the sandbox design, and the
+A narrated walkthrough (3:03) — the problem, the sandbox design, and the
 captured results, on our reference cluster Rome, on Red Hat OpenShift AI 3.6.
 Click the poster to play or download:
 
