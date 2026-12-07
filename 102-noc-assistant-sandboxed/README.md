@@ -37,7 +37,7 @@ answering the same question — inside a sandbox that decides what it may touch.
 misbehaves, and that is a different claim needing different evidence.
 
 **Harness:** [OpenClaw](https://github.com/openclaw/openclaw) (product harness)
-running in an [NVIDIA OpenShell](https://github.com/NVIDIA/openshell) sandbox,
+running in an [NVIDIA OpenShell](https://github.com/ai-openshell/openshell) sandbox,
 created on OpenShift through the Agent Sandbox operator. ([NemoClaw](https://github.com/NVIDIA/NemoClaw)
 packages the same pair for a workstation; this course does not need it.) No
 agent code is written in this course — that is the point. 101's skills are

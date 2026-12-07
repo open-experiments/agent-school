@@ -171,7 +171,7 @@ documentation and the Rome objects (`rome36-tape-102.json.gz`).
   `openshell-sandbox` itself. It forwards lookups to the supervisor's policy
   DNS, which answers an allowed host with a stand-in address from
   `198.18.0.0/15` and keeps the mapping for 1 to 30 seconds
-  ([OpenShell #4674](https://github.com/NVIDIA/OpenShell/issues/4674)).
+  ([OpenShell #4674](https://github.com/ai-openshell/openshell/issues/4674)).
 - `transparent_tcp_mapping_denied` means a `connect()` reached the
   supervisor for a stand-in address with no live mapping: either the
   mapping had expired, or no rule covers that port.
