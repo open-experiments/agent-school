@@ -14,16 +14,16 @@
   {
    "type": "title",
    "title": "Inside the machine: sandbox, policy, a key the agent never holds",
-   "subtitle": "The same NOC assistant runs under the OpenClaw product harness inside an NVIDIA OpenShell sandbox. Landlock confines files, seccomp confines syscalls, a network namespace and a policy decide every outbound call, and the MaaS key is added at the boundary — never inside.",
-   "say": "Here is the idea. The same NOC assistant, with the same tools, runs under the OpenClaw product harness, inside an NVIDIA OpenShell sandbox. Landlock confines what it can read and write. Seccomp confines its system calls. A network namespace and a policy file decide every outbound connection. And the models-as-a-service key is added at the boundary, on the way out, so the agent never holds it."
+   "subtitle": "The same NOC assistant runs under the OpenClaw product harness inside an NVIDIA OpenShell sandbox, built as two pods. Landlock and seccomp confine the agent's pod, which has no way out of its own; a supervisor pod in its own network namespace decides every outbound call under a policy, and adds the MaaS key on the way out.",
+   "say": "Here is the idea. The same NOC assistant, with the same tools, runs under the OpenClaw product harness, inside an NVIDIA OpenShell sandbox. On OpenShift, that sandbox is two pods. Landlock confines what the agent can read and write, and seccomp confines its system calls. The agent's pod has no network route out at all. A second pod, the supervisor, in its own network namespace, decides every outbound connection under a policy file, and adds the models-as-a-service key on the way out, so the agent never holds it."
   },
   {
    "type": "tab",
    "step": 1,
-   "tab": "Solution shape — every call leaves through the boundary",
+   "tab": "Solution shape — every call leaves through the supervisor pod",
    "image": "102-noc-assistant-sandboxed/images/architecture.png",
-   "caption": "Allowed: the model, with the key added at egress, and the 101 MCP tools. Everything else is refused at the boundary.",
-   "say": "Every call the agent makes leaves through the OpenShell boundary. Two destinations are allowed: the model, through the models-as-a-service gateway, with the real key added right there, and the course one-oh-one M C P tools. Anything else is refused at the boundary, not politely declined by the model. Inside the sandbox, the agent holds a placeholder instead of the key.",
+   "caption": "Allowed: the model, with the key added by the supervisor, and the 101 MCP tools. Everything else is refused. The agent's pod has no egress of its own.",
+   "say": "Every call the agent makes leaves through the supervisor pod, the OpenShell boundary in a pod of its own. Two destinations are allowed: the model, through the models-as-a-service gateway, with the real key added right there, and the course one-oh-one M C P tools. Anything else is refused at the boundary, not politely declined by the model. Inside its own pod, the agent holds a placeholder instead of the key.",
    "cuts": [
     {
      "at": "Two destinations are allowed",
