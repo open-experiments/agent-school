@@ -19,6 +19,10 @@ _to_delete/
 # roadmap deck build (fonts pulled by npm; rendered outputs live one level up)
 docs/roadmap/deck/node_modules/
 
+# local test runs: Playwright install, and 201's offline report (the evidence copies are tracked)
+node_modules/
+201-rca-investigator/reports/rca_2*.md
+
 # AI assistant workspaces and outputs: never commit
 .claude/
 CLAUDE.md

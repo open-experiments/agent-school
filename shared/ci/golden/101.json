@@ -1,0 +1,32 @@
+{
+  "tool_calls": [
+    [
+      "get_active_alerts",
+      {
+        "component": "all"
+      }
+    ],
+    [
+      "detect_anomalies",
+      {
+        "nf": "amf"
+      }
+    ],
+    [
+      "get_kpi_summary",
+      {
+        "nf": "amf",
+        "window_minutes": 60
+      }
+    ],
+    [
+      "search_runbooks",
+      {
+        "query": "registration storm"
+      }
+    ]
+  ],
+  "runbook": [
+    "registration-storm.md"
+  ]
+}

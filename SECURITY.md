@@ -37,5 +37,7 @@ shared/scan-secrets.sh
 ```
 
 It checks the files git would commit for forbidden paths, credentials and
-personal e-mail addresses, and exits non-zero on any finding. `.gitignore`
+personal e-mail addresses, and exits non-zero on any finding. The same scan
+runs on every push and pull request in the
+[evidence gate](./.github/workflows/evidence-gate.yml), and `.gitignore`
 blocks the common credential files as a second line.

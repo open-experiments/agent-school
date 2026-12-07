@@ -1,0 +1,34 @@
+{
+  "tool_calls": [
+    [
+      "get_incident",
+      {
+        "component": "all"
+      }
+    ],
+    [
+      "retrieve_evidence",
+      {
+        "query": "registration storm",
+        "nf": "amf",
+        "k": 3
+      }
+    ],
+    [
+      "retrieve_evidence",
+      {
+        "query": "amf 2025-01-16 16:37",
+        "nf": "amf",
+        "k": 3
+      }
+    ]
+  ],
+  "cited_ids": [
+    "alert-0",
+    "alert-5",
+    "amf-240",
+    "amf-769",
+    "amf-796"
+  ],
+  "title": "# RCA: REGISTRATION_STORM on AMF"
+}
