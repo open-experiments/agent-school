@@ -21,11 +21,7 @@ for t in site portal-core extended; do
 done
 
 echo "=== duration sync (site / tests / READMEs vs mp4s)"
-if command -v ffprobe >/dev/null 2>&1; then
-  python3 video/sync-durations.py --check
-else
-  echo "SKIP | ffprobe not installed — duration drift not checked"
-fi
+python3 video/sync-durations.py --check   # ffprobe if installed, else the mp4 header
 
 echo "=== tape regeneration stability"
 # Each tape = the base capture + its course capture + the 3.6 platform refresh

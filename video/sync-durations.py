@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Sync course walkthrough durations after (re)producing the mp4s.
 
-Reads each course mp4 with ffprobe and rewrites:
+Reads each course mp4's duration (ffprobe if installed, else the mp4's own
+moov/mvhd header, so CI needs no ffmpeg) and rewrites:
   - docs/index.html      COURSES[].len values (card badge + walkthrough button)
   - docs/tests/site.test.js   expected-duration map
   - <course>/README.md   the "A narrated walkthrough (M:SS)" line
@@ -10,16 +11,50 @@ Run from the repo root after `python3 video/produce.py video/specs/<c>.json`:
   python3 video/sync-durations.py          # apply
   python3 video/sync-durations.py --check  # verify only (exit 1 on drift)
 """
-import json, re, subprocess, sys
+import json, re, shutil, subprocess, sys
 from pathlib import Path
 
 DIRS = {'101': '101-noc-assistant', '102': '102-noc-assistant-sandboxed', '201': '201-rca-investigator', '202': '202-fraud-triage',
         '301': '301-closed-loop-netops', '302': '302-energy-optimizer'}
 
+def mvhd_seconds(path):
+    """Duration from the MP4's own movie header (moov/mvhd), no ffprobe needed."""
+    import struct
+    with open(path, 'rb') as f:
+        data = f.read()
+    def boxes(buf, start, end):
+        i = start
+        while i + 8 <= end:
+            size, kind = struct.unpack('>I4s', buf[i:i + 8])
+            head = 8
+            if size == 1:
+                size = struct.unpack('>Q', buf[i + 8:i + 16])[0]; head = 16
+            elif size == 0:
+                size = end - i
+            if size < head:
+                break
+            yield kind, i + head, i + size
+            i += size
+    for kind, s0, e0 in boxes(data, 0, len(data)):
+        if kind == b'moov':
+            for k, s1, _ in boxes(data, s0, e0):
+                if k == b'mvhd':
+                    if data[s1] == 1:   # version 1: 64-bit times
+                        scale, dur = struct.unpack('>IQ', data[s1 + 20:s1 + 32])
+                    else:
+                        scale, dur = struct.unpack('>II', data[s1 + 12:s1 + 20])
+                    return dur / scale
+    raise SystemExit(f'FATAL: no moov/mvhd box in {path}')
+
+def seconds(path):
+    if shutil.which('ffprobe'):
+        out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                              '-of', 'json', path], capture_output=True, text=True, check=True)
+        return float(json.loads(out.stdout)['format']['duration'])
+    return mvhd_seconds(path)
+
 def mmss(path):
-    out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
-                          '-of', 'json', path], capture_output=True, text=True, check=True)
-    sec = float(json.loads(out.stdout)['format']['duration'])
+    sec = seconds(path)
     return f"{int(sec // 60)}:{int(sec % 60):02d}"
 
 def read(p):
