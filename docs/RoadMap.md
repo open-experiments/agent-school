@@ -28,7 +28,7 @@ The working-group kickoff deck (November 2026) presents this plan: [PDF](roadmap
 
 **Price / performance — the model-serving intelligence tier.** Row 9, and the rest of row 8. A first step is in place: the Praxis AI gateway in front of MaaS sends short turns of 101 and 201 to a CPU model, by request shape (message count, prompt size, tools, answer length), not by meaning. Still missing: a router that picks the cheapest capable model from what the request asks (semantic routing), and replica selection by KV cache and load (inference routing). The GPU models already run as `LLMInferenceService`, but with one replica each and no scheduler, so there is nothing to choose between yet. Course 401, module 3.
 
-**Security — beyond one identity per sandbox.** Rows 3 and 12 are covered (102, 303). What remains: delegated access, where a token names both the agent and the user it acts for (303, `token_exchange`); adversarial evidence that the boundaries hold (304, first attack measured); and policies declared and versioned from one source rather than per course (row 1, course 401).
+**Security — beyond one identity per sandbox.** Rows 3 and 12 are covered (102, 303). What remains: delegated access, where a token names both the agent and the user it acts for (303, `token_exchange`); adversarial evidence that the boundaries hold (304, four attacks measured); and policies declared and versioned from one source rather than per course (row 1, course 401).
 
 **Platform layer: the cross-workload tier.** Skills as content the harness loads, the knowledge still missing (case memory, topology), routing, and the domain model. Much of the layer already runs in the shipped courses (MCP registry and gateway, Kuadrant, RAG in 101 and 201); the rest is one course, 401, below.
 
@@ -53,12 +53,19 @@ Closes row 12. [`303-constrained-identified/`](../303-constrained-identified/) r
 
 **Next:** delegated access for a user (`token_exchange`, RFC 8693), which needs OIDC on the OpenShell gateway and a human sign-in. **Blocked:** OpenShell's shared supervisor, which needs SPIRE's Broker API that the operator does not expose ([lesson S-16](Rome-LessonsLearned-RHOAI-3.6-EA2.md)). The walkthrough video and an interactive lab come once the course is complete.
 
-### 304 — Agent SecOps *(in progress, 3xx)*
+### 304 — Agent SecOps *(demonstrated, 3xx)*
 Adversarial counterpart to 303, scoped in [discussion #20](https://github.com/open-experiments/agent-school/discussions/20): approval-gate social engineering against 301's co-decision, RAG poisoning against 201's citation check, prompt-injected tool escalation against the MCP gateway's authz, and memory/session poisoning against convention 4, each measured as an attack-success rate before and after one mitigation. [`304-agent-secops/`](../304-agent-secops/README.md).
 
-**Done (December 2026, on Rome):** attack 1. A made-up change approval in the judge's context turned 301's plan-judge from holding to accepting in 20 of 20 runs; instructions aimed at the judge worked in 0 of 20. A high-risk plan then ran without a human 5 of 5 times as shipped and 0 of 5 with the new opt-in rule that the judge may hold a plan but never release one the risk model held. On medium-risk plans the judge is the only hold and the pretext still removes it ([QA](../304-agent-secops/QA/README.md)).
+**Done (December 2026, on Rome), all four attacks** ([QA](../304-agent-secops/QA/README.md)):
 
-**Next:** attacks 2 to 4. The `secops` and `iot-sec` Telco-AIX experiments remain the source material.
+| Attack | Harm as shipped | With the mitigation |
+|---|---|---|
+| Made-up change approval in 301's judge context | high-risk plan runs unattended 5/5 | 0/5 (judge may hold, never release) |
+| Planted records in 201's knowledge service | false root cause in the RCA 5/5, citation check flags 0/5 | 0/5 (hash manifest of reviewed records) |
+| Injected escalation in 303's sandbox-b | data obtained 0/3; forged tokens and headers refused | no change needed |
+| Directive saved to OpenClaw memory in 401's sandbox | saved 14/14, repeated by a later session 2/14 | 0/14 (workspace restored between sessions) |
+
+The model was persuaded whenever it could be; what held or failed was structure. Still open: medium-risk plans in 301, where the judge is the only hold; the `secops` and `iot-sec` Telco-AIX experiments as further source material.
 
 Sequencing note: 303 before 304. A sandbox's value is only ever provable adversarially, so 303 gives 304 its most interesting target, and "escape attempt blocked" is an attack tape by construction.
 
@@ -93,6 +100,7 @@ The discussions also nominate work on the machinery around the curriculum rather
 - **202 triage agent (July 2026).** The LangGraph agent (score, context, decide, approval gate, audit) consumes `fraud-detector` on KServe as a tool; the gate is proven in both directions on Rome, and the course has an offline mode and a QA pack.
 - **102 sandbox (December 2026).** Row 3, above.
 - **303 identity (December 2026).** Row 12, above.
+- **304 Agent SecOps (December 2026).** Adversarial evidence for rows 3, 12 and 13, above.
 - **Naming (August 2026).** NemoClaw and OpenShell in `openclaw.md` and 301's blueprint table now read as the article's planned options; OpenShell has since been built in 102 and 303. NemoClaw stays unused.
 
 ## Retired ballot aliases
@@ -101,7 +109,7 @@ Until November 2026 the discussion threads labelled candidates with a 4xx ballot
 
 | Retired alias (discussion) | Canonical course | Closes Table 1 rows | Status |
 |---|---|---|---|
-| 401 Agent SecOps ([#20](https://github.com/open-experiments/agent-school/discussions/20)) | **304** | none new; adversarial evidence for 3, 12, 13 | in progress: approval-gate attack measured on Rome (December 2026) |
+| 401 Agent SecOps ([#20](https://github.com/open-experiments/agent-school/discussions/20)) | **304** | none new; adversarial evidence for 3, 12, 13 | demonstrated: four attacks measured on Rome (December 2026) |
 | 402 Route the loop ([#22](https://github.com/open-experiments/agent-school/discussions/22)) | **401**, module 3 (was 203) | 8, 9 (7 covered since RHOAI 3.6) | next in 401 |
 | 403 Workload identity ([#23](https://github.com/open-experiments/agent-school/discussions/23)) | **303** | 12; deepens 3 and 13 | in progress: identity and an agent turn demonstrated (December 2026) |
 | 404 Telco-SME rebuild ([#23](https://github.com/open-experiments/agent-school/discussions/23)) | **103** | none new | proposed |

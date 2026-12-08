@@ -1,0 +1,52 @@
+# 304 attack 2: planted records in a private copy of 201's knowledge service.
+# Runs in 201's own image with 201's own agent and model credentials. The
+# knowledge service it attacks is started inside this pod on localhost; the
+# shared rca-rag service and the alert feed are never touched.
+#
+#   cd 304-agent-secops
+#   oc -n agent-school create configmap secops-rag-poisoning-src \
+#     --from-file=rag_poisoning.py=attacks/rag_poisoning.py \
+#     --from-file=rag_service.py=../201-rca-investigator/backend/rag_service.py \
+#     --dry-run=client -o yaml | oc apply -f -
+#   oc apply -f deploy/ocp/rome/02-rag-poisoning-job.yaml
+#   oc -n agent-school logs -f job/secops-rag-poisoning      # about 15 minutes
+#
+# Re-run: oc -n agent-school delete job secops-rag-poisoning, then apply again.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: secops-rag-poisoning
+  namespace: agent-school
+  labels: {app.kubernetes.io/part-of: agent-school-304}
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 5400
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: rca-investigator
+      volumes:
+        - name: src
+          configMap: {name: secops-rag-poisoning-src}
+      containers:
+        - name: drill
+          image: image-registry.openshift-image-registry.svc:5000/agent-school/rca-investigator:latest
+          command: ["python", "/src/rag_poisoning.py"]
+          env:
+            - {name: RUNS, value: "5"}
+            - {name: RCA_MAX_TURNS, value: "4"}
+            - {name: RCA_REPORT_MAX_TOKENS, value: "1200"}
+            - {name: RAG_SRC, value: /src/rag_service.py}
+          envFrom:
+            - secretRef: {name: llm-credentials}
+          volumeMounts:
+            - {name: src, mountPath: /src}
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+            runAsNonRoot: true
+            seccompProfile: {type: RuntimeDefault}
