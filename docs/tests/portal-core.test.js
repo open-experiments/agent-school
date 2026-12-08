@@ -20,7 +20,7 @@ const SHARED = ['gemma4-26b-a4b-it-fp8', 'redhataiqwen36-35b-a3b-fp8', 'small-cp
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     page.on('pageerror', e => errs.push(`${tape} pageerror: ${String(e).slice(0, 120)}`));
     page.on('console', m => { if (m.type() === 'error') errs.push(`${tape} console: ${m.text().slice(0, 120)}`); });
-    await page.goto(`${BASE}/portal/index.html?tape=${tape}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/portal/index.html?tape=${tape}&pace=instant`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof TAPE !== 'undefined' && TAPE !== null, null, { timeout: 15000 });
     return page;
   };

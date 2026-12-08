@@ -24,7 +24,7 @@ const IDS = ['101','102','201','202','301','302'];
     return page;
   };
   const loadTape = async (page, tape) => {
-    await goRetry(page, `${BASE}/portal/index.html?tape=${tape}`, { waitUntil: 'domcontentloaded' });
+    await goRetry(page, `${BASE}/portal/index.html?tape=${tape}&pace=instant`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => typeof TAPE !== 'undefined' && TAPE !== null, null, { timeout: 20000 });
   };
   const runCur = async (page) => {

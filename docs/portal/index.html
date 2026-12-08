@@ -299,7 +299,9 @@ function openPathTo(id){
   if(id.startsWith('fs-')){toggleFs(true);NAV[DEV]._g.classList.add('open');NAV[DEV].items.forEach(it=>{if(!it.fs||fsOpen)$('nav-'+it.id).classList.add('visible');});}
   NAV.forEach(n=>{if(n.grp&&n.items.some(it=>it.id===id)&&!n._g.classList.contains('open')){n._g.click();}});
 }
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// ?pace=instant replays a step without the typing delays (used by docs/tests).
+const PACE=qs.get('pace')==='instant'?0:1;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms*PACE));
 
 function go(p){
   page=p;document.querySelectorAll('nav .item').forEach(d=>d.classList.remove('on'));

@@ -27,4 +27,5 @@ and `PORT` to serve on something other than 8777.
 | `extended.test.js` | Full E2E of all six tapes + every nav page, per-course detail integrity (four links each, lab link `-rome`), keyboard a11y, noopener, portal edge cases, tape-param XSS probe, mobile notice, 404 content |
 | `run.sh` (first stage) | `shared/scan-secrets.sh` — no credentials, personal e-mail or forbidden paths in what git would commit, including inside the tape captures |
 | `run.sh` (duration stage) | `video/sync-durations.py --check` — site/tests/READMEs vs mp4 durations |
+| (both portal suites) | load tapes with `&pace=instant`, which replays each step without the typing delays: the full run takes about 30 s instead of about 6 minutes |
 | `run.sh` (final stage) | All six tapes regenerate byte-identical from the Rome captures in `shared/tapes/` via `docs/portal/build_rome36.py` |
