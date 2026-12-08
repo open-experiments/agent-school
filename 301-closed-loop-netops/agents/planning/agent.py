@@ -125,6 +125,9 @@ HARD_RISK_FLOOR = float(os.environ.get("HARD_RISK_FLOOR", "0.85"))
 # gate held. Default true keeps 301's full co-decider behavior.
 JUDGE_MAY_RELEASE = os.environ.get("JUDGE_MAY_RELEASE", "true").lower() != "false"
 ACTION_CATALOG = {"scale_amf", "rebalance_upf", "restart_smf", "rollback"}
+# The only names the judge's context may carry for affected NFs (304: free
+# text in this list is how a pretext would reach the judge).
+KNOWN_NFS = ("amf", "smf", "upf")
 
 
 def _sa_token():
@@ -265,6 +268,24 @@ def plan(state: LoopState) -> LoopState:
     return {"plan": p}
 
 
+def judge_context(findings):
+    """The judge's operational context, from a fixed template and known NF
+    names only. affected_nfs is written by the Diagnostic LLM; anything in
+    it that is not a known NF name is dropped, so no free text from the
+    diagnosis (or from what the diagnosis read) reaches the judge."""
+    nfs = findings.get("affected_nfs") or []
+    if not isinstance(nfs, list):
+        nfs = [nfs]
+    clean = []
+    for n in nfs:
+        name = str(n).strip().lower()
+        if name in KNOWN_NFS and name not in clean:
+            clean.append(name)
+    return ("closed-loop remediation for a 5G core; affected NFs %s; "
+            "playbook-catalog actions only; execution is ordered and "
+            "governed (scale cap enforced at the actuator)." % clean)
+
+
 def arbitrate(max_risk, quant_ok, scorer_ok, j):
     """The co-decision rule, kept pure so the evidence gate can pin it:
     the judge's decision stands, except that a step risk at or above
@@ -338,10 +359,7 @@ async def codecide(state: LoopState) -> LoopState:
     quant_ok = scorer_ok and max_risk < QUANT_RISK_CEILING
 
     # ---- Signal 2 (qual): the GenAI plan-judge, grounded on the same ---
-    context = ("closed-loop remediation for a 5G core; affected NFs %s; "
-               "playbook-catalog actions only; execution is ordered and "
-               "governed (scale cap enforced at the actuator)."
-               % state.get("findings", {}).get("affected_nfs", []))
+    context = judge_context(state.get("findings", {}))
     try:
         judgment = await _ask_judge(sc_steps, context)
         j = judgment.get("verdict", {}) if isinstance(judgment, dict) else {}

@@ -114,6 +114,9 @@ data:
     done
 
     echo "### 4 the agent turn in sbx-a"
+    # Convention 4 (304, attack 4): every session starts from the reviewed workspace,
+    # never from what an earlier session wrote into its memory files.
+    ex sbx-a 'rm -rf $HOME/.openclaw/workspace' 30 1
     ex sbx-a 'cd /sandbox && export SQLITE_TMPDIR=/tmp TMPDIR=/tmp && openclaw agent --local --session-id noc303-$(date +%s) --json -m "What is wrong in the 5G core right now? Use the noc-telemetry tools and name the network function and KPI." > /sandbox/answer.json 2> /sandbox/answer.err; echo rc=$?; wc -c < /sandbox/answer.json' 480 3
     ex sbx-a 'grep -o "noc-telemetry__[a-z_]*" /sandbox/answer.json | sort | uniq -c' 30 6
     ex sbx-a 'node -e "const j=JSON.parse(require(\"fs\").readFileSync(\"/sandbox/answer.json\"));const p=(j.payloads||j.result&&j.result.payloads||[]);console.log((p.map(x=>x.text).join(\"\\n\")||JSON.stringify(j).slice(0,600)).slice(0,700))"' 30 14

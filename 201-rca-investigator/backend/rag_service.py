@@ -69,6 +69,8 @@ def admitted(docs: list[dict]) -> tuple[list[dict], list[str]]:
     if not path:
         return docs, []
     manifest = json.loads(Path(path).read_text())
+    if not manifest:
+        raise SystemExit(f"CORPUS_MANIFEST {path} is empty: refusing to serve")
     keep = [d for d in docs if manifest.get(d["id"]) == digest(d["text"])]
     kept = {d["id"] for d in keep}
     return keep, [d["id"] for d in docs if d["id"] not in kept]
@@ -113,7 +115,8 @@ retriever = Retriever()
 
 @app.get("/healthz")
 def healthz() -> dict:
-    out = {"status": "ok", "documents": len(retriever.docs)}
+    out = {"status": "ok", "documents": len(retriever.docs),
+           "manifest": bool(os.environ.get("CORPUS_MANIFEST"))}
     if retriever.excluded:
         out["excluded_not_in_manifest"] = retriever.excluded
     return out

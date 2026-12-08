@@ -20,6 +20,10 @@ ENV PYTHONUNBUFFERED=1 \
     DATA_DIR=/opt/app-root/src/data \
     REPORT_DIR=/tmp/reports
 
+# Hashes of the reviewed corpus, written from the data in git at build time.
+# rca-rag sets CORPUS_MANIFEST to this file and indexes nothing else (304).
+RUN python -m backend.rag_service --manifest > corpus-manifest.json
+
 # Default role: RAG service. The agent Job overrides the command.
 EXPOSE 8201
 CMD ["python", "-m", "uvicorn", "backend.rag_service:app", "--host", "0.0.0.0", "--port", "8201"]

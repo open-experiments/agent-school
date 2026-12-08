@@ -96,10 +96,14 @@ data:
         && openclaw config validate 2>&1 | tail -1" 1 60
     vis(){ ex "openclaw skills list --json 2>/dev/null | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>{const v=JSON.parse(s).skills.filter(x=>x.modelVisible);console.log(v.length+\" skills visible to the model: \"+v.map(x=>x.name).join(\", \"))})'" 1 90; }
     ex 'openclaw mcp probe 2>&1 | grep "^- "' 3 120
+    ex "rm -rf /sandbox/.workspace-reviewed && cp -a \$HOME/.openclaw/workspace /sandbox/.workspace-reviewed" 1 30
 
     for w in plain skilled; do
       if [ $w = skilled ]; then ex 'openclaw config set agents.defaults.skills "[\"5gcore-triage\",\"5gcore-rca\"]" --strict-json 2>&1 | tail -1' 1 60; fi
       echo "### 4-$w the agent turn"
+      # Convention 4 (304, attack 4): every session starts from the reviewed workspace,
+      # never from what an earlier session wrote into its memory files.
+      ex "rm -rf \$HOME/.openclaw/workspace && cp -a /sandbox/.workspace-reviewed \$HOME/.openclaw/workspace" 1 30
       vis
       ex "cd /sandbox && export SQLITE_TMPDIR=/tmp TMPDIR=/tmp && openclaw agent --local --session-id rca401-$w-\$(date +%s) --json -m \"$Q\" > /sandbox/$w.json 2> /sandbox/$w.err; echo rc=\$?" 1 600
       echo "-- tool calls"

@@ -24,6 +24,10 @@ spec:
       containers:
         - name: rag
           image: image-registry.openshift-image-registry.svc:5000/agent-school/rca-investigator:latest
+          env:
+            # Index only records whose hash is in the manifest written from
+            # the reviewed data at build time (course 304, attack 2).
+            - {name: CORPUS_MANIFEST, value: /opt/app-root/src/corpus-manifest.json}
           ports:
             - containerPort: 8201
               name: http

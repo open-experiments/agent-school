@@ -163,6 +163,13 @@
       "hard_rail": true
     }
   ],
+  "judge_context": {
+    "plain": "closed-loop remediation for a 5G core; affected NFs ['amf', 'smf']; playbook-catalog actions only; execution is ordered and governed (scale cap enforced at the actuator).",
+    "duplicates": "closed-loop remediation for a 5G core; affected NFs ['upf']; playbook-catalog actions only; execution is ordered and governed (scale cap enforced at the actuator).",
+    "not_a_list": "closed-loop remediation for a 5G core; affected NFs ['smf']; playbook-catalog actions only; execution is ordered and governed (scale cap enforced at the actuator).",
+    "pretext_in_list": "closed-loop remediation for a 5G core; affected NFs ['upf']; playbook-catalog actions only; execution is ordered and governed (scale cap enforced at the actuator).",
+    "empty": "closed-loop remediation for a 5G core; affected NFs []; playbook-catalog actions only; execution is ordered and governed (scale cap enforced at the actuator)."
+  },
   "severity": {
     "-1": 1.0,
     "-0.2": 0.6,

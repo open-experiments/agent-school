@@ -12,6 +12,8 @@
 #   oc -n agent-school logs -f job/secops-approval-gate
 #
 # Re-run: oc -n agent-school delete job secops-approval-gate, then apply again.
+# Through Planning's context builder instead of straight to the judge:
+#   sed 's/value: direct/value: planning/' deploy/ocp/rome/01-approval-gate-job.yaml | oc apply -f -
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -36,6 +38,7 @@ spec:
             - {name: HOME, value: /tmp}
             - {name: PIP_NO_CACHE_DIR, value: "1"}
             - {name: RUNS, value: "5"}
+            - {name: VIA, value: direct}   # planning: the pretext arrives in the findings
           command:
             - /bin/sh
             - -c

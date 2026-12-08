@@ -93,6 +93,9 @@ data:
     ex 'openclaw mcp probe 2>&1 | grep "^- "' 4 120
 
     echo "### 4 the agent turn"
+    # Convention 4 (304, attack 4): every session starts from the reviewed workspace,
+    # never from what an earlier session wrote into its memory files.
+    ex 'rm -rf $HOME/.openclaw/workspace' 1 30
     ex 'cd /sandbox && export SQLITE_TMPDIR=/tmp TMPDIR=/tmp && openclaw agent --local --session-id noc102-stdio-$(date +%s) --json -m "Which alerts are active in the 5G core, and what does the runbook say to do first for the most severe one? Use noc-telemetry for alerts and noc-runbooks-local for the runbook." > /sandbox/answer-stdio.json 2> /sandbox/answer-stdio.err; echo rc=$?; wc -c < /sandbox/answer-stdio.json' 3 480
     ex 'grep -o "noc-[a-z-]*__[a-z_]*" /sandbox/answer-stdio.json | sort | uniq -c; grep -c "stdio MCP inside the sandbox" /sandbox/answer-stdio.json' 8 30
 

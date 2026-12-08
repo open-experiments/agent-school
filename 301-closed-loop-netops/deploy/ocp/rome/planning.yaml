@@ -65,6 +65,9 @@ spec:
               value: http://plan-judge-agent.agent-school.svc.cluster.local:8080
             - {name: QUANT_RISK_CEILING, value: "0.66"}
             - {name: HARD_RISK_FLOOR, value: "0.85"}
+            # 304: the judge may hold a plan but never release one the
+            # risk model held ("true" restores 301's full co-decider).
+            - {name: JUDGE_MAY_RELEASE, value: "false"}
             - name: STATE_PASSWORD
               valueFrom: {secretKeyRef: {name: loop-state-auth, key: password}}
             - name: STATE_STORE_URL

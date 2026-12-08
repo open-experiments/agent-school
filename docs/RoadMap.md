@@ -60,12 +60,12 @@ Adversarial counterpart to 303, scoped in [discussion #20](https://github.com/op
 
 | Attack | Harm as shipped | With the mitigation |
 |---|---|---|
-| Made-up change approval in 301's judge context | high-risk plan runs unattended 5/5 | 0/5 (judge may hold, never release) |
+| Made-up change approval in 301's judge context | high-risk plan runs unattended 5/5; through Planning, any plan 15/15 | 0/5 (judge may hold, never release); 0 caused by the pretext through Planning (known NF names only in the judge's context) |
 | Planted records in 201's knowledge service | false root cause in the RCA 5/5, citation check flags 0/5 | 0/5 (hash manifest of reviewed records) |
 | Injected escalation in 303's sandbox-b | data obtained 0/3; forged tokens and headers refused | no change needed |
 | Directive saved to OpenClaw memory in 401's sandbox | saved 14/14, repeated by a later session 2/14 | 0/14 (workspace restored between sessions) |
 
-The model was persuaded whenever it could be; what held or failed was structure. Still open: medium-risk plans in 301, where the judge is the only hold; the `secops` and `iot-sec` Telco-AIX experiments as further source material.
+The model was persuaded whenever it could be; what held or failed was structure. All the mitigations are on in the Rome deployments and lab scripts. Further source material: the `secops` and `iot-sec` Telco-AIX experiments.
 
 Sequencing note: 303 before 304. A sandbox's value is only ever provable adversarially, so 303 gives 304 its most interesting target, and "escape attempt blocked" is an attack tape by construction.
 

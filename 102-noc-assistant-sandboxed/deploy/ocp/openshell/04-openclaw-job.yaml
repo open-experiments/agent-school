@@ -82,6 +82,9 @@ data:
     ex 'openclaw mcp probe 2>&1 | grep "^- "' 4 120
 
     echo "### 4 the agent turn"
+    # Convention 4 (304, attack 4): every session starts from the reviewed workspace,
+    # never from what an earlier session wrote into its memory files.
+    ex 'rm -rf $HOME/.openclaw/workspace' 1 30
     # SQLITE_TMPDIR: SQLite otherwise picks /var/tmp, which looks writable but
     # is outside the sandbox policy, and OpenClaw fails with an fts5 error.
     ex 'cd /sandbox && export SQLITE_TMPDIR=/tmp TMPDIR=/tmp && openclaw agent --local --session-id noc102-$(date +%s) --json -m "What is wrong in the 5G core right now, and what does the runbook say to do first? Use the noc-telemetry and noc-runbooks tools." > /sandbox/answer.json 2> /sandbox/answer.err; echo rc=$?; wc -c < /sandbox/answer.json' 3 480
