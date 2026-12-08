@@ -56,20 +56,18 @@ jobs:
     name: Site, labs and tape regeneration
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env: {PW_VERSION: "1.65.2"}
+    # Playwright's own image carries Chromium and every system package it
+    # needs. Installing them on the runner (--with-deps) went to the Ubuntu
+    # mirror and took from 16 s to 15 min; this pull takes no mirror at all.
+    # Keep the tag in step with the npm playwright version below.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --user 1001
     steps:
       - uses: actions/checkout@v5
         with: {persist-credentials: false}
       - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
-      - uses: actions/setup-node@v5
-        with: {node-version: "22"}
-      # Chromium is cached between runs (it was the slow, variable part: 16 s
-      # to 4 min); bump PW_VERSION to move to a new Playwright and browser.
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ env.PW_VERSION }}-${{ runner.os }}
-      - name: Install Playwright and Chromium
-        run: npm i --no-save playwright@${PW_VERSION} && npx playwright install --with-deps chromium
+      - name: Install the Playwright library (browsers come with the image)
+        run: npm i --no-save playwright@1.65.2
       - run: bash docs/tests/run.sh
