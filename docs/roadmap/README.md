@@ -1,6 +1,6 @@
 # Roadmap deck
 
-The working-group kickoff deck (November 2026) on what is coming for Agent School: where the project stands, the skill / capability / role segregation, the new 4xx platform-layer series (401 Skills and capabilities, 402 Knowledge, 403 Domain model track with OTEL 2.0), the syllabus upgrade, the gated roadmap with candidate partner lanes, and the decisions the working group owns. The canonical text of the plan is [RoadMap.md](../RoadMap.md); this deck is its presentation.
+The working-group deck on what is coming for Agent School (kickoff November 2026, updated December 2026): where the project stands, the skill / capability / role segregation, the 4xx platform layer as one course, 401 Skilled and Governed, in four modules (skills, knowledge, routing, a domain model with OTEL 2.0), the syllabus upgrade, the roadmap with candidate partner lanes, and the decisions the working group owns. The canonical text of the plan is [RoadMap.md](../RoadMap.md); this deck is its presentation.
 
 ## Files
 

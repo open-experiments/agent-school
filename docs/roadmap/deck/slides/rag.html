@@ -1,5 +1,5 @@
 <section id="rag" data-transition="fade" style="background:#fbfbf9;color:#151515;font-family:'Red Hat Text', Arial, sans-serif;padding:128px;display:flex;flex-direction:column;gap:40px">
-<h2 style="font-family:'Red Hat Display', Arial, sans-serif;font-size:64px;font-weight:800;line-height:1.1;letter-spacing:-1px">402 Knowledge: RAG placed by rule</h2>
+<h2 style="font-family:'Red Hat Display', Arial, sans-serif;font-size:64px;font-weight:800;line-height:1.1;letter-spacing:-1px">401 · Module 2: Knowledge, RAG placed by rule</h2>
 <div style="display:flex;gap:40px">
 <div style="flex:1;display:flex;flex-direction:column;gap:20px">
 <div style="background:#fdecec;border:1px solid #f1b8b8;border-radius:16px;padding:28px 32px;display:flex;flex-direction:column;gap:8px">
@@ -16,15 +16,15 @@
 </div>
 </div>
 <div style="flex:1.15;display:flex;flex-direction:column;gap:16px">
-<h3 style="font-family:'Red Hat Display', Arial, sans-serif;font-size:36px;font-weight:700;line-height:1.15">What 402 builds beside the shipped courses</h3>
+<h3 style="font-family:'Red Hat Display', Arial, sans-serif;font-size:36px;font-weight:700;line-height:1.15">Where it stands, beside the shipped courses</h3>
 <table style="font-size:26px;line-height:1.3;color:#151515;border:1px solid #dfe2e6">
 <tr style="background:#f1f2f4"><th style="width:26%;text-align:left;padding:14px 20px">Beside</th><th style="width:74%;text-align:left">Retrieval, placed by the rule</th></tr>
-<tr><td>201</td><td>A knowledge service (runbooks, past RCAs, alarm dictionary) stood up next to 201 and compared with its KPI-rows-as-text corpus; 201 stays as shipped</td></tr>
-<tr><td>401</td><td>Retrieval over the capability inventory, so selection scales past a flat tool list</td></tr>
-<tr><td>301</td><td>Case memory over past loop episodes and gate decisions (feeds issue #19); topology retrieval for the blast-radius context the judge lacks; 301 untouched</td></tr>
-<tr><td>Platform</td><td>Hand-rolled FastAPI + TF-IDF, or Llama Stack vector_io as the platform-provided candidate</td></tr>
+<tr><td>201</td><td><b>Running.</b> 401’s RCA skill retrieves evidence from 201’s knowledge service, read-only by policy; since 304 the service indexes only reviewed records</td></tr>
+<tr><td>401</td><td><b>Running.</b> A case log: one line per investigated case</td></tr>
+<tr><td>301</td><td><b>Next.</b> Case memory over past loop episodes and gate decisions (feeds issue #19); topology retrieval for the blast-radius context the judge lacks; 301 untouched</td></tr>
+<tr><td>Platform</td><td><b>Next.</b> Hand-rolled FastAPI + TF-IDF today, or Llama Stack vector_io as the platform-provided candidate</td></tr>
 </table>
 </div>
 </div>
-<aside>201’s corpus is the wrong shape for retrieval: per-minute KPI rows under TF-IDF. The pattern-2 lesson, the citations and the judge all hold, and the placement rule was missing. Retrieval holds knowledge the domain owns, tools carry state, and a procedure the role owns is a skill. 402 makes that rule a platform service and proves it beside 201 and 301 without modifying either.</aside>
+<aside>201’s corpus is the wrong shape for retrieval: per-minute KPI rows under TF-IDF. The pattern-2 lesson, the citations and the judge all hold, and the placement rule was missing. Retrieval holds knowledge the domain owns, tools carry state, and a procedure the role owns is a skill. Module 2 makes that rule a platform service and proves it beside 201 and 301 without modifying either. Its first half runs already: the RCA skill retrieves from 201’s knowledge service and keeps a case log.</aside>
 </section>
