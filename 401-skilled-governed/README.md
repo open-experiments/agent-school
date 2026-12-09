@@ -27,6 +27,19 @@ flowchart LR
   P["sandbox policy"] -. "allows exactly these, by binary" .-> SB
 ```
 
+## Walkthrough video
+
+A narrated walkthrough (2:15) — the two skills, the policy that bounds them, and the two turns compared, replayed from our reference cluster
+Rome, on Red Hat OpenShift AI 3.6. Click the poster to play or download:
+
+[![401 · Skilled and Governed — narrated walkthrough](./images/walkthrough-poster.png)](./images/401-skilled-governed.mp4)
+
+![401 architecture](./images/architecture.png)
+
+The same steps, with every command and its captured output, are in the
+[execution manual](./MANUAL.md) and in the course's interactive lab on the
+[course site](https://open-experiments.github.io/agent-school/).
+
 ## The four modules
 
 | Module | What it builds | Status |

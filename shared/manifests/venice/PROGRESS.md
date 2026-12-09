@@ -1,5 +1,7 @@
 # Venice Replication — Progress & Resume Point (updated July 30, 2026)
 
+> **Historical.** Venice (RHOAI 3.5) was retired in December 2026; this is kept as a record. The live reference cluster is Rome, RHOAI 3.6.
+
 ## July 30 session — student accounts, UWM, EA2 metrics-page finding
 
 ### Student accounts (durable)

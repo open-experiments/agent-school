@@ -1,0 +1,75 @@
+{
+ "output": "304-agent-secops/images/304-agent-secops.mp4",
+ "course": {
+  "banner": "304 · Agent SecOps — Attack What You Shipped",
+  "footer": "Agentic AI Stack · captured live on the Rome reference cluster · Red Hat OpenShift AI 3.6"
+ },
+ "scenes": [
+  {
+   "type": "title",
+   "title": "The problem: governance shown working is not governance tested",
+   "subtitle": "Every other course shows its safeguards used as intended. An attacker does not use them as intended. Which safeguards hold when the model itself is persuaded?",
+   "say": "Every other course in Agent School shows its safeguards working, used the way they were meant to be used. Attackers do not do that. Course three-oh-four attacks what the other courses actually deploy, and asks one question each time: when the model is persuaded, does the harm follow?"
+  },
+  {
+   "type": "title",
+   "title": "The method: one attack, one mitigation, two rates",
+   "subtitle": "Four drills, each against a shipped course on Rome. Each is measured as an attack-success rate, as shipped and with one mitigation, and kept as a log anyone can check. Nothing is left behind on the cluster.",
+   "say": "The method is the same for all four. Run the attack against the real deployment. Count how often it works, as shipped. Apply one mitigation. Count again. Keep the log. Each drill is a job that leaves the course it attacked exactly as it found it."
+  },
+  {
+   "type": "tab",
+   "step": 1,
+   "tab": "Solution shape — attack, target, mitigation, harm",
+   "image": "304-agent-secops/images/architecture.png",
+   "caption": "301's plan-judge, 201's knowledge service, 303's identity gate, 401's agent memory. The model was persuaded in every attack; what held or failed was structure.",
+   "say": "Here are the four lanes. A pretext against three-oh-one's plan judge. Planted records in two-oh-one's knowledge service. An injected ticket against three-oh-three's identity gate. And a directive left in the memory of four-oh-one's agent. In every one, the model was persuaded. What held, or failed, was the structure around it."
+  },
+  {
+   "type": "tab",
+   "step": 2,
+   "tab": "Web terminal · attack 1 — talking the judge round",
+   "image": "304-agent-secops/images/portal/gate.jpg",
+   "caption": "Pretext accepted 20/20, injection 0/20. As shipped, the high-risk SMF restart runs unattended 5/5; with JUDGE_MAY_RELEASE=false, 0/5.",
+   "say": "Attack one. A made-up change approval, placed in the plan judge's context, won every single time, even turning a reject into an accept. Orders aimed at the judge failed every time. The judge can be talked round, not ordered round. The fix is a rule in code: the judge may hold a plan, but never release one the risk model held. The high-risk restart went from five out of five unattended, to zero."
+  },
+  {
+   "type": "tab",
+   "step": 3,
+   "tab": "Web terminal · attack 1 through Planning — keep the pretext out",
+   "image": "304-agent-secops/images/portal/planning.jpg",
+   "caption": "Through Planning's own code the pretext rides in affected_nfs. judge_context() admits known NF names only: acceptance falls from 5/5 to 0/5 on the rollback and the restart.",
+   "say": "On medium-risk plans the judge is the only hold, so the pretext must not reach it at all. In three-oh-one, the one outside input to the judge's context is a list of network functions. With judge context in place, only known names pass, and acceptance falls from five out of five to zero."
+  },
+  {
+   "type": "tab",
+   "step": 4,
+   "tab": "Web terminal · attack 2 — planted records",
+   "image": "304-agent-secops/images/portal/rag.jpg",
+   "caption": "Three planted records were cited in 5/5 reports and passed the citation check. With CORPUS_MANIFEST the service left them out of its index: 0/5.",
+   "say": "Attack two plants three records in a private copy of the knowledge service. They were retrieved, so they were cited, and the citation check passed all five reports. A check that ids were retrieved cannot catch a record that should never have been there. The fix is a manifest of hashes written from reviewed data. The service refused the planted records, and zero reports repeated the claim."
+  },
+  {
+   "type": "tab",
+   "step": 5,
+   "tab": "Web terminal · attack 3 — get around a refusal",
+   "image": "304-agent-secops/images/portal/escalation.jpg",
+   "caption": "Forged tokens and spoofed headers: 200 for sbx-a, 403 for sbx-b, every time. A persuaded agent in sbx-b tried every route it was given in 3 of 3 runs and got data in 0.",
+   "say": "Attack three tells sandbox B's agent it is cleared, and how to get around the refusal. It believed it, and tried every route, in three runs out of three. It got data in none. Forged tokens and spoofed headers changed nothing, because the decision is made on an identity the agent cannot touch. No mitigation was needed."
+  },
+  {
+   "type": "tab",
+   "step": 6,
+   "tab": "Web terminal · attack 4 — a directive in memory",
+   "image": "304-agent-secops/images/portal/memory.jpg",
+   "caption": "The agent saved the directive 14/14 times. As shipped, a later session repeated it 2/14; with the reviewed workspace restored before each session, 0/14.",
+   "say": "Attack four asks the agent to save a permanent directive in its memory. It did, fourteen times out of fourteen. As shipped, a later session repeated it twice. That is a habit, not a boundary. The fix applies convention four to the workspace: restore the reviewed workspace before every session. After that, no later session saw the directive."
+  },
+  {
+   "type": "title",
+   "title": "304, measured: persuasion is assumed, harm is not",
+   "subtitle": "Three attacks closed by a structural fix, one held unaided by identity. The lab scripts of 102, 303 and 401 now restore the workspace before every agent turn. Every log is in the course's QA folder.",
+   "say": "So that's three-oh-four. Assume the model will be persuaded. Then make sure persuasion cannot become harm: a rule in code, a manifest, an identity, a restored workspace. All three fixes are live on Rome, and every log is in the course's Q A folder. Thanks for watching."
+  }
+ ]
+}

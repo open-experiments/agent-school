@@ -4,19 +4,19 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Agent School · Applied Agentic AI for Telco</title>
-<meta name="description" content="Open-source, governed agentic AI examples for telco, built to run cloud-native on Kubernetes. Six courses on Red Hat OpenShift AI 3.6, each a proven Telco-AIX experiment rebuilt as a governed agent workload."/>
+<meta name="description" content="Open-source, governed agentic AI examples for telco, built to run cloud-native on Kubernetes. Nine courses on Red Hat OpenShift AI 3.6: proven Telco-AIX experiments rebuilt as governed agent workloads, then identified, attacked and given skills."/>
 <link rel="icon" type="image/png" href="favicon.png"/>
 <meta property="og:type" content="website"/>
 <meta property="og:site_name" content="Agent School"/>
 <meta property="og:title" content="Agent School · Applied Agentic AI for Telco"/>
-<meta property="og:description" content="Six hands-on courses on Red Hat OpenShift AI 3.6. Each takes a proven Telco-AIX experiment and rebuilds it as a governed, cloud-native agent workload — with narrated walkthroughs and self-service interactive labs."/>
+<meta property="og:description" content="Nine hands-on courses on Red Hat OpenShift AI 3.6. Proven Telco-AIX experiments rebuilt as governed, cloud-native agent workloads, then identified, attacked and given skills — with narrated walkthroughs and self-service interactive labs."/>
 <meta property="og:url" content="https://open-experiments.github.io/agent-school/"/>
 <meta property="og:image" content="https://open-experiments.github.io/agent-school/og-card.png"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:title" content="Agent School · Applied Agentic AI for Telco"/>
-<meta name="twitter:description" content="Six hands-on courses on Red Hat OpenShift AI 3.6. Each takes a proven Telco-AIX experiment and rebuilds it as a governed, cloud-native agent workload — with narrated walkthroughs and self-service interactive labs."/>
+<meta name="twitter:description" content="Nine hands-on courses on Red Hat OpenShift AI 3.6. Proven Telco-AIX experiments rebuilt as governed, cloud-native agent workloads, then identified, attacked and given skills — with narrated walkthroughs and self-service interactive labs."/>
 <meta name="twitter:image" content="https://open-experiments.github.io/agent-school/og-card.png"/>
 <style>
   :root{
@@ -213,8 +213,8 @@
     <div class="wrap">
       <p class="kicker">For the Enterprise · Open Source · Red Hat OpenShift AI 3.6</p>
       <h1>The hands-on way into<br/>enterprise agentic AI.</h1>
-      <p class="lede">Each course takes a real Telco-AIX experiment and rebuilds it as a governed,
-        cloud-native agent workload, following the blueprint in
+      <p class="lede">The courses take real Telco-AIX experiments and rebuild them as governed,
+        cloud-native agent workloads, then give the agents identities, attack them and give them skills, following the blueprint in
         <a href="https://developers.redhat.com/articles/2026/07/20/architect-open-blueprint-cloud-native-ai-agents" target="_blank" rel="noopener"><em>Architect an open blueprint for cloud-native AI agents</em></a>:
         the model is a stateless inference service, the harness owns the loop, and the runtime governs
         what the agent may touch.</p>
@@ -224,8 +224,8 @@
         <a class="btn ghost" href="https://github.com/open-experiments/agent-school/blob/main/docs/RHOAI-3.6-Quickstart.md" target="_blank" rel="noopener">Quickstart on 3.6 ↗</a>
       </div>
       <div class="metrics">
-        <div class="metric"><b>6</b><span>Courses, each with a walkthrough video</span></div>
-        <div class="metric"><b>6</b><span>Interactive labs, replayed from the cluster</span></div>
+        <div class="metric"><b>9</b><span>Courses, each with a walkthrough video</span></div>
+        <div class="metric"><b>9</b><span>Interactive labs, replayed from the cluster</span></div>
         <div class="metric"><b>MIT</b><span>Open source</span></div>
       </div>
     </div>
@@ -414,7 +414,7 @@
 const RAW="https://raw.githubusercontent.com/open-experiments/agent-school/main";
 const REPO="https://github.com/open-experiments/agent-school/tree/main";
 const BLOB="https://github.com/open-experiments/agent-school/blob/main";
-const LABS=["101","102","201","202","301","302"]; // courses with a portal tape (interactive lab)
+const LABS=["101","102","201","202","301","302","303","304","401"]; // courses with a portal tape (interactive lab)
 
 const COURSES=[
  {id:"101",dir:"101-noc-assistant",title:"NOC Assistant",len:"5:28",flag:false,
@@ -447,6 +447,21 @@ const COURSES=[
   tags:["Llama Stack","JAX + Kueue","KServe","Kuadrant","MLflow GenAI eval"],
   problem:"RAN energy is one of a telco's largest OPEX lines, and idle cells burn it all night — but sleeping the wrong cells burns customers instead. A calibrated model scores the energy/QoS trade-off precisely yet is blind to context; a reasoning agent sees context yet hallucinates numbers. Trusting either alone is unsafe for the bill and the network alike.",
   solution:"An optimizer proposes sleep windows, a Kueue-admitted JAX simulation tests them, a calibrated sustainability regressor (governed behind the Kuadrant gateway) gives the quantitative signal, and a GenAI judge grounds on that same number for the qualitative verdict. A code arbiter co-decides with one non-negotiable QoS rail and audits every override. An MLflow GenAI evaluation grades the judge itself: groundedness 1.0, QoS safety 1.0, decision correctness 0.875."},
+ {id:"303",dir:"303-constrained-identified",title:"Constrained and Identified",len:"2:55",flag:false,
+  desc:"Two OpenShell sandboxes from the same image and policy, told apart by a SPIFFE identity the agent never sees. A tool gateway admits one and refuses its twin; revoking the identity stops it within a minute.",
+  tags:["SPIFFE / SPIRE","Keycloak token grant","OpenShell 0.1.11","Kuadrant AuthPolicy","Revocation"],
+  problem:"Sandboxes from one image, with one policy and one ServiceAccount, look identical to a tool. A shared API key cannot say which agent called, and cannot be taken back from one agent without breaking the rest. Least privilege needs a name per agent, and a way to take it back.",
+  solution:"SPIRE (Zero Trust Workload Identity Manager) issues each sandbox its own SPIFFE ID. OpenShell's supervisor trades it at Keycloak's token endpoint for a five-minute token and adds it to the call, so neither agent pod holds a credential. A Kuadrant AuthPolicy on the tools gateway admits sandbox-a and refuses sandbox-b: HTTP 200 and 403 for the same request. Disabling the Keycloak client stopped sandbox-a 50 seconds later, and a full OpenClaw turn ran through the same gate."},
+ {id:"304",dir:"304-agent-secops",title:"Agent SecOps",len:"3:05",flag:false,
+  desc:"Four attacks against what the shipped courses deploy: a pretext to the plan-judge, planted records, an injected ticket, a directive in memory. Each measured as an attack-success rate, before and after one fix.",
+  tags:["Red teaming","Attack-success rate","Pretext vs injection","Corpus manifest","Workspace restore"],
+  problem:"Every other course shows its safeguards used as intended. Attackers do not use them as intended. A governance story that has never been attacked is a claim, not evidence, and the model itself will be persuaded sooner or later.",
+  solution:"Each drill is a Job that attacks a running course on Rome and leaves it as it found it. A made-up approval talked 301's judge round 20/20; a rule in code (the judge may hold but never release) and a context builder that admits only known NF names took the harm to 0. Planted records passed 201's citation check 5/5 until a manifest of reviewed hashes kept them out. 303's identity gate held unaided, 0/3. A directive saved in 401's agent memory resurfaced 2/14 until the harness restored the reviewed workspace before each session: 0/14."},
+ {id:"401",dir:"401-skilled-governed",title:"Skilled and Governed",len:"2:15",flag:false,
+  desc:"Module 1: two 5G-core skills, written as SKILL.md, loaded by OpenClaw in an OpenShell sandbox whose policy allows exactly what they name. With them the agent follows one procedure and cites evidence; without them it improvises.",
+  tags:["SKILL.md","OpenClaw","OpenShell policy by binary","Cited evidence","Case log"],
+  problem:"A capable agent with good tools picks its own method each time: two runs, two approaches, two conclusions. A NOC cannot review, repeat or improve an investigation that is improvised on every run.",
+  solution:"The triage and root-cause procedures are written once as skills: order of work, tools, stop conditions, output, and the one URL each may reach. The sandbox policy grants node the two MCP servers and curl the knowledge service, read-only, and adds the MaaS key at egress. With the skills, both runs found the registration storm on the AMF and cited evidence ids; without them the runs disagreed. One added sentence in a skill removed made-up ids: skills improve like code."},
 ];
 
 const NEW36=[
@@ -521,8 +536,6 @@ const ROADMAP={
  later:[
   {id:"103",t:"Telco-SME Assistant",s:"proposed; widens the domain surface",anchor:"103--telco-sme-assistant-proposed-1xx"},
   {id:"104",t:"NOC Assistant, Served",s:"proposed; row 5",anchor:"104--noc-assistant-served-proposed-1xx"},
-  {id:"303",t:"Constrained and Identified",s:"in progress: a SPIFFE ID per sandbox and an agent turn through the identity gate, on Rome (row 12); delegated access next",anchor:"303--constrained--identified-in-progress-3xx"},
-  {id:"304",t:"Agent SecOps",s:"demonstrated: four attacks on Rome, each measured before and after a mitigation; identity held unaided (rows 3, 12, 13)",anchor:"304--agent-secops-demonstrated-3xx"},
  ],
  slides:["Agent School: what's coming","Where we are","Skill, capability, role: three things","401 Skills and capabilities",
   "402 Knowledge: RAG placed by rule","403 Domain model track: OTEL 2.0","Syllabus upgrade: blueprint-wise and hands-on",

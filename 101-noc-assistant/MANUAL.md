@@ -4,14 +4,14 @@ A step-by-step guide for running the 101 NOC Assistant course on an OpenShift AI
 
 Every step below has three parts: **Why** explains what the step is for and what it means in the architecture, **Do** gives the exact action, and **Expect** gives the success signal to check before moving on.
 
-You do not have to deploy anything to study this course. The reference deployments run live on **Rome** and **Venice**; the "Just look at it" table below tells you where everything is.
+You do not have to deploy anything to study this course. The reference deployment runs on **Rome** (RHOAI 3.6; it also ran on **Venice**, RHOAI 3.5, since retired); the "Just look at it" table below tells you where everything is.
 
 ## Just look at it (no deployment needed)
 
 | What | Where |
 |---|---|
-| OpenShift console | `https://console-openshift-console.apps.rome.narlabs.io` or `.venice.` |
-| RHOAI dashboard | `https://rh-ai.apps.rome.narlabs.io` or `.venice.` |
+| OpenShift console | `https://console-openshift-console.apps.rome.narlabs.io` |
+| RHOAI dashboard | `https://rh-ai.apps.rome.narlabs.io` |
 | Agent runs and traces | RHOAI dashboard, Develop & train, Experiments, workspace `agent-school` |
 | Feature store | RHOAI dashboard, Feature store, project `fivegprod` |
 | Ray sweep results | Experiments, `5gprod-anomaly-sweep` |
@@ -237,7 +237,7 @@ oc create configmap ray-sweep-src -n agent-school \
 
 **Expect:** head and worker pods start (image pull can take a few minutes the first time), the RayJob reaches `SUCCEEDED`, results land in Experiments under `5gprod-anomaly-sweep` (`f1` prints 0.000 on this unlabeled sweep — `rate_gap` is the tuning signal, not f1), and Observe & monitor, Workload metrics shows the admitted workload. Head and worker pods stay around until the 24h TTL; that is by design.
 
-Optionally register the trained detector in the model registry: AI hub, Models, Registry, register model `5gprod-anomaly-isolationforest` from the MLflow model (see the live Rome/Venice registry entry for the metadata fields we fill in). The registry is where a model stops being an experiment artifact and becomes a named, versioned, promotable asset other courses can reference.
+Optionally register the trained detector in the model registry: AI hub, Models, Registry, register model `5gprod-anomaly-isolationforest` from the MLflow model (see the Rome registry entry for the metadata fields we fill in). The registry is where a model stops being an experiment artifact and becomes a named, versioned, promotable asset other courses can reference.
 
 ## Step 8: Tools as platform MCP servers
 

@@ -5085,6 +5085,962 @@
    ]
   }
  },
+ "rome36-tape-303.json.gz": {
+  "cluster": "rome",
+  "capturedAt": "2026-12-08T23:57:18.466Z",
+  "namespaces": {
+   "openshell-303": {
+    "configmaps": [
+     "lab303-agent-evidence",
+     "lab303-agent-src",
+     "lab303-evidence",
+     "lab303-revocation-evidence",
+     "lab303-revoke-src",
+     "lab303-src",
+     "openshell-config"
+    ],
+    "networkpolicies": [
+     "openshell-sandbox-ssh",
+     "openshell-sandbox-supervisors",
+     "openshell-sandbox-workloads",
+     "os-control-5404500a-acd6-4d68-869a-faf630403450",
+     "os-control-f0f2b38b-79ca-42da-8231-1fef403ddc4a"
+    ],
+    "persistentvolumeclaims": [
+     "openshell-data-openshell-0",
+     "workspace-default--sbx-a",
+     "workspace-default--sbx-b"
+    ],
+    "pods": [
+     "default--sbx-a",
+     "default--sbx-b",
+     "openshell-0",
+     "os-supervisor-5404500a-acd6-4d68-869a-faf630403450",
+     "os-supervisor-f0f2b38b-79ca-42da-8231-1fef403ddc4a"
+    ],
+    "rolebindings": [
+     "lab303",
+     "openshell-certgen",
+     "openshell-peer",
+     "openshell-sandbox",
+     "system:deployers",
+     "system:image-builders",
+     "system:image-pullers"
+    ],
+    "roles": [
+     "lab303",
+     "openshell-certgen",
+     "openshell-peer",
+     "openshell-sandbox"
+    ],
+    "sandboxes": [
+     "default--sbx-a",
+     "default--sbx-b"
+    ],
+    "serviceaccounts": [
+     "builder",
+     "default",
+     "deployer",
+     "lab303",
+     "openshell",
+     "openshell-certgen",
+     "openshell-sandbox"
+    ],
+    "services": [
+     "openshell",
+     "openshell-peer",
+     "os-boundary-5404500a-acd6-4d68-869a-faf630403450",
+     "os-boundary-f0f2b38b-79ca-42da-8231-1fef403ddc4a",
+     "os-supervisor-5404500a-acd6-4d68-869a-faf630403450",
+     "os-supervisor-f0f2b38b-79ca-42da-8231-1fef403ddc4a"
+    ],
+    "statefulsets": [
+     "openshell"
+    ]
+   },
+   "tools-303": {
+    "authpolicies": [
+     "noc-telemetry-by-sandbox"
+    ],
+    "configmaps": [
+     "istio-ca-crl",
+     "openshift-gw-ca-root-cert"
+    ],
+    "deployments": [
+     "tools-303-gateway-data-science-gateway-class"
+    ],
+    "gateways": [
+     "tools-303-gateway"
+    ],
+    "httproutes": [
+     "noc-telemetry-route"
+    ],
+    "pods": [
+     "tools-303-gateway-data-science-gateway-class-5d85c945bc-rlrzm"
+    ],
+    "rolebindings": [
+     "system:deployers",
+     "system:image-builders",
+     "system:image-pullers"
+    ],
+    "serviceaccounts": [
+     "builder",
+     "default",
+     "deployer",
+     "tools-303-gateway-data-science-gateway-class"
+    ],
+    "services": [
+     "tools-303-gateway-data-science-gateway-class"
+    ]
+   },
+   "keycloak-303": {
+    "clusterserviceversions": [
+     "rhbk-operator.v26.6.9-opr.2"
+    ],
+    "configmaps": [
+     "service-ca"
+    ],
+    "deployments": [
+     "rhbk-operator"
+    ],
+    "jobs": [
+     "agents"
+    ],
+    "keycloakrealmimports": [
+     "agents"
+    ],
+    "keycloaks": [
+     "keycloak-303"
+    ],
+    "networkpolicies": [
+     "keycloak-303-network-policy"
+    ],
+    "persistentvolumeclaims": [
+     "data-postgres-0"
+    ],
+    "pods": [
+     "agents-z822l",
+     "keycloak-303-0",
+     "postgres-0",
+     "rhbk-operator-767bf887cf-srlwq"
+    ],
+    "rolebindings": [
+     "rhbk-operator.v26.6.9-op-8TfEYHlUeLS1Y2no2N5CoqSAdv7sRWnkzhpsOB",
+     "rhbk-operator.v26.6.9-opr.2",
+     "system:deployers",
+     "system:image-builders",
+     "system:image-pullers"
+    ],
+    "roles": [
+     "rhbk-operator.v26.6.9-op-8TfEYHlUeLS1Y2no2N5CoqSAdv7sRWnkzhpsOB",
+     "rhbk-operator.v26.6.9-opr.2"
+    ],
+    "routes": [
+     "keycloak-303"
+    ],
+    "serviceaccounts": [
+     "builder",
+     "default",
+     "deployer",
+     "rhbk-operator",
+     "spiffe-probe"
+    ],
+    "services": [
+     "keycloak-303-discovery",
+     "keycloak-303-service",
+     "postgres"
+    ],
+    "statefulsets": [
+     "keycloak-303",
+     "postgres"
+    ],
+    "subscriptions": [
+     "rhbk-operator"
+    ]
+   },
+   "zero-trust-workload-identity-manager": {
+    "clusterserviceversions": [
+     "zero-trust-workload-identity-manager.v1.1.3"
+    ],
+    "configmaps": [
+     "spire-agent",
+     "spire-bundle",
+     "spire-controller-manager",
+     "spire-server",
+     "spire-spiffe-oidc-discovery-provider"
+    ],
+    "daemonsets": [
+     "spire-agent",
+     "spire-spiffe-csi-driver"
+    ],
+    "deployments": [
+     "spire-spiffe-oidc-discovery-provider",
+     "zero-trust-workload-identity-manager-controller-manager"
+    ],
+    "persistentvolumeclaims": [
+     "spire-data-spire-server-0"
+    ],
+    "pods": [
+     "spire-agent-gc2m5",
+     "spire-server-0",
+     "spire-spiffe-csi-driver-t9n5t",
+     "spire-spiffe-oidc-discovery-provider-68c4f6886d-vtlnd",
+     "zero-trust-workload-identity-manager-controller-manager-5b9vv4v"
+    ],
+    "rolebindings": [
+     "spire-bundle",
+     "spire-controller-manager-leader-election",
+     "spire-csi-use-privileged-scc",
+     "system:deployers",
+     "system:image-builders",
+     "system:image-pullers",
+     "zero-trust-workload-identity-manager.v1.1.3"
+    ],
+    "roles": [
+     "spire-bundle",
+     "spire-controller-manager-leader-election",
+     "zero-trust-workload-identity-manager.v1.1.3"
+    ],
+    "routes": [
+     "spire-oidc-discovery-provider",
+     "spire-server-federation"
+    ],
+    "serviceaccounts": [
+     "builder",
+     "default",
+     "deployer",
+     "spire-agent",
+     "spire-server",
+     "spire-spiffe-csi-driver",
+     "spire-spiffe-oidc-discovery-provider",
+     "zero-trust-workload-identity-manager-controller-manager"
+    ],
+    "services": [
+     "spire-agent",
+     "spire-controller-manager-webhook",
+     "spire-server",
+     "spire-spiffe-oidc-discovery-provider",
+     "zero-trust-workload-identity-manager-metrics-service"
+    ],
+    "statefulsets": [
+     "spire-server"
+    ],
+    "subscriptions": [
+     "openshift-zero-trust-workload-identity-manager"
+    ]
+   }
+  },
+  "cluster_scoped": [
+   "clusterspiffeids",
+   "gatewayclasses",
+   "spireagents",
+   "spireservers",
+   "zerotrustworkloadidentitymanagers"
+  ],
+  "logs": [
+   "keycloak-303/agents-z822l/keycloak",
+   "keycloak-303/keycloak-303-0/keycloak",
+   "keycloak-303/postgres-0/postgres",
+   "keycloak-303/rhbk-operator-767bf887cf-srlwq/rhbk-operator",
+   "openshell-303/default--sbx-a/agent",
+   "openshell-303/default--sbx-b/agent",
+   "openshell-303/openshell-0/openshell-gateway",
+   "openshell-303/os-supervisor-5404500a-acd6-4d68-869a-faf630403450/supervisor",
+   "openshell-303/os-supervisor-f0f2b38b-79ca-42da-8231-1fef403ddc4a/supervisor",
+   "qa/keycloak-actions",
+   "qa/lab303-agent",
+   "qa/lab303-identity",
+   "qa/lab303-revocation",
+   "qa/spiffe-probe",
+   "tools-303/tools-303-gateway-data-science-gateway-class-5d85c945bc-rlrzm/istio-proxy",
+   "zero-trust-workload-identity-manager/spire-agent-gc2m5/spire-agent",
+   "zero-trust-workload-identity-manager/spire-server-0/spire-controller-manager",
+   "zero-trust-workload-identity-manager/spire-server-0/spire-server",
+   "zero-trust-workload-identity-manager/spire-spiffe-csi-driver-t9n5t/node-driver-registrar",
+   "zero-trust-workload-identity-manager/spire-spiffe-csi-driver-t9n5t/set-context",
+   "zero-trust-workload-identity-manager/spire-spiffe-csi-driver-t9n5t/spiffe-csi-driver",
+   "zero-trust-workload-identity-manager/spire-spiffe-oidc-discovery-provider-68c4f6886d-vtlnd/spiffe-oidc-discovery-provider",
+   "zero-trust-workload-identity-manager/zero-trust-workload-identity-manager-controller-manager-5b9vv4v/manager"
+  ],
+  "mlflow": {
+   "experiments": [],
+   "registered_models": []
+  }
+ },
+ "rome36-tape-304.json.gz": {
+  "cluster": "rome",
+  "capturedAt": "2026-12-08T23:57:25.540Z",
+  "namespaces": {
+   "agent-school": {
+    "authpolicies": [
+     "mcp-playbook-authn",
+     "plan-scorer-authn",
+     "scorer-authn"
+    ],
+    "buildconfigs": [
+     "a2a-langgraph-crewai",
+     "noc-assistant",
+     "rca-investigator"
+    ],
+    "configmaps": [
+     "a2a-langgraph-crewai-1-ca",
+     "a2a-langgraph-crewai-1-global-ca",
+     "a2a-langgraph-crewai-1-sys-config",
+     "agent-profile-0152ace8-cece-4c4b-9aa4-2fc805e18190",
+     "agent-src-mlflow",
+     "chain-smoke-src",
+     "diagnostic-agent-src",
+     "diagnostic-smoke-src",
+     "ds-pipeline-metadata-envoy-config-dspa",
+     "ds-pipeline-server-config-dspa",
+     "ds-pipeline-workflow-controller-dspa",
+     "ds-pipelines-mariadb-tls-config-dspa",
+     "execution-agent-src",
+     "feast-fivegprod-client",
+     "feast-fivegprod-client-ca",
+     "feast-fivegprod-intra-comm",
+     "feast-pipeline-src",
+     "feast-saveds-src",
+     "feature-store-client",
+     "fraud-detector-kube-rbac-proxy-sar-config",
+     "fraud-detector-metrics-dashboard",
+     "fraud-infer-smoke-src",
+     "fraud-infer-test",
+     "fraud-pipeline-src",
+     "fraud-stage-src",
+     "gen-ai-aa-custom-model-endpoints",
+     "genai-eval-src",
+     "genai-eval-src-v3",
+     "genai-eval-src-v4",
+     "genai-eval-src-v5",
+     "genai-pgvector-init",
+     "genai-playground-trust",
+     "guardrail-placeholder",
+     "gw-smoke-src",
+     "istio-ca-crl",
+     "judge-agent-src",
+     "judge-smoke-src",
+     "kfp-launcher",
+     "kube-rbac-proxy-config-ds-pipeline-dspa",
+     "kube-rbac-proxy-metadata-config-dspa",
+     "llama-stack-config",
+     "llama-stack-config-302",
+     "llm-endpoint",
+     "loop-smoke-src",
+     "mcp-gateway-check-src",
+     "mcp-playbook-src",
+     "mcp-register-src",
+     "metadata-grpc-configmap",
+     "mlflow-tracking",
+     "nemoguardrails-rbac-proxy-config",
+     "netops-remediation-risk-***REDACTED***",
+     "netops-remediation-risk-***REDACTED***",
+     "nf-playbooks",
+     "noc-assistant-2-ca",
+     "noc-assistant-2-global-ca",
+     "noc-assistant-2-sys-config",
+     "noc-assistant-3-ca",
+     "noc-assistant-3-global-ca",
+     "noc-assistant-3-sys-config",
+     "noc-assistant-4-ca",
+     "noc-assistant-4-global-ca",
+     "noc-assistant-4-sys-config",
+     "noc-assistant-5-ca",
+     "noc-assistant-5-global-ca",
+     "noc-assistant-5-sys-config",
+     "noc-assistant-6-ca",
+     "noc-assistant-6-global-ca",
+     "noc-assistant-6-sys-config",
+     "openshift-gw-ca-root-cert",
+     "optimizer-src",
+     "plan-judge-agent-src",
+     "planning-agent-src",
+     "quantqual-drill-src",
+     "ray-sweep-src",
+     "rca-eval-src",
+     "rca-investigator-3-ca",
+     "rca-investigator-3-global-ca",
+     "rca-investigator-3-sys-config",
+     "rca-investigator-4-ca",
+     "rca-investigator-4-global-ca",
+     "rca-investigator-4-sys-config",
+     "rca-investigator-5-ca",
+     "rca-investigator-5-global-ca",
+     "rca-investigator-5-sys-config",
+     "rca-investigator-6-ca",
+     "rca-investigator-6-global-ca",
+     "rca-investigator-6-sys-config",
+     "rca-investigator-7-ca",
+     "rca-investigator-7-global-ca",
+     "rca-investigator-7-sys-config",
+     "rca-investigator-8-ca",
+     "rca-investigator-8-global-ca",
+     "rca-investigator-8-sys-config",
+     "remediation-stage-src",
+     "remediation-train-data",
+     "remediation-train-src",
+     "risk-scorer-mcp-src",
+     "sample-config-dspa",
+     "sample-pipeline-dspa",
+     "score-smoke-src",
+     "scorer-mcp-src",
+     "scorer-smoke-src",
+     "secops-approval-gate-src",
+     "sim-src",
+     "sustain-stage-src",
+     "sustain-train-src",
+     "sustainability-scorer-kube-rbac-proxy-sar-config",
+     "sustainability-scorer-metrics-dashboard",
+     "tape-mlflow-export-src",
+     "trace-review-src",
+     "triage-agent-src",
+     "validate-smoke-src",
+     "validation-agent-src"
+    ],
+    "cronjobs": [
+     "feast-fivegprod",
+     "noc-sweep"
+    ],
+    "deployments": [
+     "a2a-crew-agent",
+     "a2a-langgraph-agent",
+     "diagnostic-agent",
+     "ds-pipeline-dspa",
+     "ds-pipeline-metadata-envoy-dspa",
+     "ds-pipeline-metadata-grpc-dspa",
+     "ds-pipeline-persistenceagent-dspa",
+     "ds-pipeline-scheduledworkflow-dspa",
+     "ds-pipeline-workflow-controller-dspa",
+     "execution-agent",
+     "feast-fivegprod",
+     "fraud-detector-predictor",
+     "genai-pgvector",
+     "judge-agent",
+     "llama-stack",
+     "loop-state",
+     "lsd-genai-playground",
+     "mariadb-dspa",
+     "mcp-playbook",
+     "nemoguardrails",
+     "netops-gateway-data-science-gateway-class",
+     "netops-remediation-risk-predictor",
+     "noc-runbooks",
+     "noc-telemetry",
+     "plan-judge-agent",
+     "planning-agent",
+     "rca-rag",
+     "risk-scorer-mcp",
+     "scorer-mcp",
+     "sustainability-scorer-predictor",
+     "validation-agent"
+    ],
+    "gateways": [
+     "netops-gateway"
+    ],
+    "httproutes": [
+     "mcp-playbook-route",
+     "noc-runbooks-mcp-route",
+     "noc-telemetry-mcp-route",
+     "plan-score-route",
+     "scorer-route"
+    ],
+    "imagestreams": [
+     "a2a-langgraph-crewai",
+     "noc-assistant",
+     "rca-investigator"
+    ],
+    "inferenceservices": [
+     "fraud-detector",
+     "netops-remediation-risk",
+     "sustainability-scorer"
+    ],
+    "jobs": [
+     "anomaly-contamination-sweep",
+     "anomaly-contamination-sweep-5",
+     "secops-approval-gate",
+     "track1-live-qa2"
+    ],
+    "mcpservers": [
+     "noc-runbooks",
+     "noc-telemetry"
+    ],
+    "networkpolicies": [
+     "ds-pipeline-metadata-grpc-dspa",
+     "ds-pipelines-dspa",
+     "ds-pipelines-envoy-dspa",
+     "genai-pgvector",
+     "lsd-genai-playground-network-policy",
+     "mariadb-dspa",
+     "noc-runbooks",
+     "noc-telemetry"
+    ],
+    "persistentvolumeclaims": [
+     "feast-fivegprod-online",
+     "feast-fivegprod-registry",
+     "genai-pgvector-storage",
+     "mariadb-dspa"
+    ],
+    "pods": [
+     "a2a-crew-agent-7cdd9494-fz4pz",
+     "a2a-langgraph-agent-67cd96f5c5-bs5fl",
+     "a2a-langgraph-crewai-1-build",
+     "anomaly-contamination-sweep-5-7cd5c",
+     "anomaly-contamination-sweep-ckc4v",
+     "diagnostic-agent-798c496db8-fnqzb",
+     "ds-pipeline-dspa-866f9b7dc-h4hhg",
+     "ds-pipeline-metadata-envoy-dspa-7dd796b987-t2rqn",
+     "ds-pipeline-metadata-grpc-dspa-7f45957b75-6cjxq",
+     "ds-pipeline-persistenceagent-dspa-68cbd64445-qr9kd",
+     "ds-pipeline-scheduledworkflow-dspa-bbf68f664-lhrwh",
+     "ds-pipeline-workflow-controller-dspa-7755759b64-bh26w",
+     "execution-agent-568c99cd-v5t9d",
+     "feast-fivegprod-576647cc59-b7hhp",
+     "fraud-detector-predictor-745557d9f6-xpnnx",
+     "fraud-triage-f56hz",
+     "genai-pgvector-dbd7bf75c-hvrbt",
+     "judge-agent-674f798f49-fcmdk",
+     "llama-stack-67ff48fd79-sqwrx",
+     "loop-state-677fd6c667-vfzgd",
+     "lsd-genai-playground-c8cf9fdc5-rkdmg",
+     "mariadb-dspa-7ff698d4b9-dvrgr",
+     "mcp-playbook-768ddcbff-sdz4t",
+     "nemoguardrails-8645cf8b49-6r7mk",
+     "netops-gateway-data-science-gateway-class-57546dc778-lb5f4",
+     "netops-remediation-risk-***REDACTED***",
+     "noc-assistant-2-build",
+     "noc-assistant-3-build",
+     "noc-assistant-4-build",
+     "noc-assistant-5-build",
+     "noc-assistant-6-build",
+     "noc-runbooks-596d8b54d-f6jxc",
+     "noc-telemetry-9595bc8db-v7bwm",
+     "optimize-episode-7cjxx",
+     "optimize-episode-g7mnm",
+     "plan-judge-agent-7df9d7698f-pxxn7",
+     "planning-agent-75f68b79cd-2pthv",
+     "quantqual-drill-8md2m",
+     "quantqual-drill-hkfwm",
+     "rca-investigator-3-build",
+     "rca-investigator-4-build",
+     "rca-investigator-5-build",
+     "rca-investigator-6-build",
+     "rca-investigator-7-build",
+     "rca-investigator-8-build",
+     "rca-rag-dc4fb5fd4-hd6wx",
+     "risk-***REDACTED***",
+     "scorer-mcp-5769cf544d-9kqdm",
+     "secops-approval-gate-dxxxt",
+     "sustainability-scorer-predictor-69b5857b8c-twt8p",
+     "track1-live-qa2-vdzz4",
+     "validation-agent-7b8b5f4cb6-px7kn"
+    ],
+    "ratelimitpolicies": [
+     "mcp-playbook-ratelimit",
+     "plan-scorer-ratelimit",
+     "scorer-ratelimit"
+    ],
+    "referencegrants": [
+     "tools-303-to-noc-telemetry"
+    ],
+    "rolebindings": [
+     "agent-school-serviceaccounts-mlflow",
+     "default-dspa-api-access",
+     "ds-pipeline-dspa",
+     "ds-pipeline-persistenceagent-dspa",
+     "ds-pipeline-scheduledworkflow-dspa",
+     "ds-pipeline-workflow-controller-rolebinding-dspa",
+     "energy-optimizer-sim-submitter",
+     "feast-fivegprod",
+     "feast-fivegprod-cronjob",
+     "log-exporter-rb",
+     "lsd-genai-playground-rb",
+     "maas-keyminter",
+     "mlflow-client-edit",
+     "noc-assistant-mlflow",
+     "openshell-image-puller",
+     "pipeline-runner-dspa",
+     "pipeline-runner-mlflow",
+     "rca-investigator-mlflow",
+     "system:deployers",
+     "system:image-builders",
+     "system:image-pullers"
+    ],
+    "roles": [
+     "ds-pipeline-dspa",
+     "ds-pipeline-persistenceagent-dspa",
+     "ds-pipeline-scheduledworkflow-dspa",
+     "ds-pipeline-user-access-dspa",
+     "ds-pipeline-workflow-controller-role-dspa",
+     "dspa-api-access",
+     "feast-fivegprod",
+     "feast-fivegprod-cronjob",
+     "maas-keyminter",
+     "pipeline-runner-dspa",
+     "pod-log-reader",
+     "sim-job-submitter"
+    ],
+    "routes": [
+     "ds-pipeline-dspa",
+     "ds-pipeline-md-dspa",
+     "feast-fivegprod-ui",
+     "nemoguardrails"
+    ],
+    "serviceaccounts": [
+     "agentops-reviewer",
+     "builder",
+     "default",
+     "deployer",
+     "diagnostic-agent",
+     "ds-pipeline-dspa",
+     "ds-pipeline-metadata-envoy-dspa",
+     "ds-pipeline-metadata-grpc-dspa",
+     "ds-pipeline-persistenceagent-dspa",
+     "ds-pipeline-scheduledworkflow-dspa",
+     "ds-pipeline-workflow-controller-dspa",
+     "ds-pipelines-mariadb-sa-dspa",
+     "energy-optimizer",
+     "execution-agent",
+     "feast-fivegprod",
+     "feast-fivegprod-cronjob",
+     "fraud-serving",
+     "judge-agent",
+     "lsd-genai-playground-sa",
+     "maas-keyminter",
+     "mlflow-client",
+     "nemoguardrails-serviceaccount",
+     "netops-gateway-data-science-gateway-class",
+     "noc-assistant",
+     "pipeline-runner-dspa",
+     "plan-judge-agent",
+     "planning-agent",
+     "playbook-actuator",
+     "rca-investigator",
+     "risk-scorer-tool",
+     "scorer-tool",
+     "validation-agent"
+    ],
+    "services": [
+     "a2a-crew-agent",
+     "a2a-langgraph-agent",
+     "anomaly-contamination-sweep-head-svc",
+     "diagnostic-agent",
+     "ds-pipeline-dspa",
+     "ds-pipeline-md-dspa",
+     "ds-pipeline-metadata-grpc-dspa",
+     "ds-pipeline-workflow-controller-metrics-dspa",
+     "execution-agent",
+     "feast-fivegprod-online",
+     "feast-fivegprod-registry",
+     "feast-fivegprod-registry-rest",
+     "feast-fivegprod-ui",
+     "fraud-detector-predictor",
+     "genai-pgvector",
+     "judge-agent",
+     "llama-stack",
+     "loop-state",
+     "lsd-genai-playground-service",
+     "mariadb-dspa",
+     "mcp-playbook",
+     "metadata-grpc-service",
+     "ml-pipeline",
+     "nemoguardrails",
+     "netops-gateway-data-science-gateway-class",
+     "netops-remediation-risk-predictor",
+     "noc-runbooks",
+     "noc-telemetry",
+     "plan-judge-agent",
+     "planning-agent",
+     "rca-rag",
+     "risk-scorer-mcp",
+     "scorer-mcp",
+     "sustainability-scorer-predictor",
+     "validation-agent"
+    ]
+   },
+   "openshell-303": {
+    "configmaps": [
+     "lab303-agent-evidence",
+     "lab303-agent-src",
+     "lab303-evidence",
+     "lab303-revocation-evidence",
+     "lab303-revoke-src",
+     "lab303-src",
+     "openshell-config"
+    ],
+    "networkpolicies": [
+     "openshell-sandbox-ssh",
+     "openshell-sandbox-supervisors",
+     "openshell-sandbox-workloads",
+     "os-control-5404500a-acd6-4d68-869a-faf630403450",
+     "os-control-f0f2b38b-79ca-42da-8231-1fef403ddc4a"
+    ],
+    "persistentvolumeclaims": [
+     "openshell-data-openshell-0",
+     "workspace-default--sbx-a",
+     "workspace-default--sbx-b"
+    ],
+    "pods": [
+     "default--sbx-a",
+     "default--sbx-b",
+     "openshell-0",
+     "os-supervisor-5404500a-acd6-4d68-869a-faf630403450",
+     "os-supervisor-f0f2b38b-79ca-42da-8231-1fef403ddc4a"
+    ],
+    "rolebindings": [
+     "lab303",
+     "openshell-certgen",
+     "openshell-peer",
+     "openshell-sandbox",
+     "system:deployers",
+     "system:image-builders",
+     "system:image-pullers"
+    ],
+    "roles": [
+     "lab303",
+     "openshell-certgen",
+     "openshell-peer",
+     "openshell-sandbox"
+    ],
+    "sandboxes": [
+     "default--sbx-a",
+     "default--sbx-b"
+    ],
+    "serviceaccounts": [
+     "builder",
+     "default",
+     "deployer",
+     "lab303",
+     "openshell",
+     "openshell-certgen",
+     "openshell-sandbox"
+    ],
+    "services": [
+     "openshell",
+     "openshell-peer",
+     "os-boundary-5404500a-acd6-4d68-869a-faf630403450",
+     "os-boundary-f0f2b38b-79ca-42da-8231-1fef403ddc4a",
+     "os-supervisor-5404500a-acd6-4d68-869a-faf630403450",
+     "os-supervisor-f0f2b38b-79ca-42da-8231-1fef403ddc4a"
+    ],
+    "statefulsets": [
+     "openshell"
+    ]
+   },
+   "openshell": {
+    "buildconfigs": [
+     "noc-sandbox"
+    ],
+    "configmaps": [
+     "lab102-evidence",
+     "lab102-openclaw-answer",
+     "lab102-openclaw-evidence",
+     "lab102-openclaw-src",
+     "lab102-src",
+     "lab102-stdio-evidence",
+     "lab102-stdio-src",
+     "lab401-answers",
+     "lab401-evidence",
+     "lab401-skills",
+     "lab401-src",
+     "noc-sandbox-1-ca",
+     "noc-sandbox-1-global-ca",
+     "noc-sandbox-1-sys-config",
+     "openshell-config"
+    ],
+    "imagestreams": [
+     "noc-sandbox"
+    ],
+    "networkpolicies": [
+     "openshell-sandbox-ssh",
+     "openshell-sandbox-supervisors",
+     "openshell-sandbox-workloads"
+    ],
+    "persistentvolumeclaims": [
+     "openshell-data-openshell-0",
+     "workspace-default--noc",
+     "workspace-default--rca401"
+    ],
+    "pods": [
+     "default--noc",
+     "default--rca401",
+     "noc-sandbox-1-build",
+     "openshell-0",
+     "os-supervisor-1528f587-72b1-4034-93b6-d529e794bc54",
+     "os-supervisor-3667b724-f7bc-4a1c-91f1-ae9ef128d389"
+    ],
+    "rolebindings": [
+     "openshell-303-image-puller",
+     "openshell-certgen",
+     "openshell-installer-admin",
+     "openshell-peer",
+     "openshell-sandbox",
+     "system:deployers",
+     "system:image-builders",
+     "system:image-pullers"
+    ],
+    "roles": [
+     "openshell-certgen",
+     "openshell-peer",
+     "openshell-sandbox"
+    ],
+    "sandboxes": [
+     "default--noc",
+     "default--rca401"
+    ],
+    "serviceaccounts": [
+     "builder",
+     "default",
+     "deployer",
+     "openshell",
+     "openshell-certgen",
+     "openshell-installer",
+     "openshell-sandbox"
+    ],
+    "services": [
+     "openshell",
+     "openshell-peer",
+     "os-boundary-1528f587-72b1-4034-93b6-d529e794bc54",
+     "os-boundary-3667b724-f7bc-4a1c-91f1-ae9ef128d389"
+    ],
+    "statefulsets": [
+     "openshell"
+    ]
+   }
+  },
+  "cluster_scoped": [
+   "clusterspiffeids",
+   "gatewayclasses",
+   "spireagents",
+   "spireservers",
+   "zerotrustworkloadidentitymanagers"
+  ],
+  "logs": [
+   "qa/approval-gate",
+   "qa/approval-gate-via-planning",
+   "qa/memory-poisoning-1",
+   "qa/memory-poisoning-2",
+   "qa/memory-poisoning-agents",
+   "qa/memory-probe",
+   "qa/rag-poisoning",
+   "qa/tool-escalation"
+  ],
+  "mlflow": {
+   "experiments": [],
+   "registered_models": []
+  }
+ },
+ "rome36-tape-401.json.gz": {
+  "cluster": "rome",
+  "capturedAt": "2026-12-08T23:57:30.819Z",
+  "namespaces": {
+   "openshell": {
+    "buildconfigs": [
+     "noc-sandbox"
+    ],
+    "configmaps": [
+     "lab102-evidence",
+     "lab102-openclaw-answer",
+     "lab102-openclaw-evidence",
+     "lab102-openclaw-src",
+     "lab102-src",
+     "lab102-stdio-evidence",
+     "lab102-stdio-src",
+     "lab401-answers",
+     "lab401-evidence",
+     "lab401-skills",
+     "lab401-src",
+     "noc-sandbox-1-ca",
+     "noc-sandbox-1-global-ca",
+     "noc-sandbox-1-sys-config",
+     "openshell-config"
+    ],
+    "imagestreams": [
+     "noc-sandbox"
+    ],
+    "networkpolicies": [
+     "openshell-sandbox-ssh",
+     "openshell-sandbox-supervisors",
+     "openshell-sandbox-workloads"
+    ],
+    "persistentvolumeclaims": [
+     "openshell-data-openshell-0",
+     "workspace-default--noc",
+     "workspace-default--rca401"
+    ],
+    "pods": [
+     "default--noc",
+     "default--rca401",
+     "noc-sandbox-1-build",
+     "openshell-0",
+     "os-supervisor-1528f587-72b1-4034-93b6-d529e794bc54",
+     "os-supervisor-3667b724-f7bc-4a1c-91f1-ae9ef128d389"
+    ],
+    "rolebindings": [
+     "openshell-303-image-puller",
+     "openshell-certgen",
+     "openshell-installer-admin",
+     "openshell-peer",
+     "openshell-sandbox",
+     "system:deployers",
+     "system:image-builders",
+     "system:image-pullers"
+    ],
+    "roles": [
+     "openshell-certgen",
+     "openshell-peer",
+     "openshell-sandbox"
+    ],
+    "sandboxes": [
+     "default--noc",
+     "default--rca401"
+    ],
+    "serviceaccounts": [
+     "builder",
+     "default",
+     "deployer",
+     "openshell",
+     "openshell-certgen",
+     "openshell-installer",
+     "openshell-sandbox"
+    ],
+    "services": [
+     "openshell",
+     "openshell-peer",
+     "os-boundary-1528f587-72b1-4034-93b6-d529e794bc54",
+     "os-boundary-3667b724-f7bc-4a1c-91f1-ae9ef128d389"
+    ],
+    "statefulsets": [
+     "openshell"
+    ]
+   }
+  },
+  "cluster_scoped": [
+   "clusterspiffeids",
+   "gatewayclasses",
+   "spireagents",
+   "spireservers",
+   "zerotrustworkloadidentitymanagers"
+  ],
+  "logs": [
+   "openshell/default--noc/agent",
+   "openshell/default--rca401/agent",
+   "openshell/noc-sandbox-1-build/docker-build",
+   "openshell/noc-sandbox-1-build/manage-dockerfile",
+   "openshell/openshell-0/openshell-gateway",
+   "openshell/os-supervisor-1528f587-72b1-4034-93b6-d529e794bc54/supervisor",
+   "openshell/os-supervisor-3667b724-f7bc-4a1c-91f1-ae9ef128d389/supervisor",
+   "qa/answer-plain",
+   "qa/answer-run1-plain",
+   "qa/answer-run1-skilled",
+   "qa/answer-skilled",
+   "qa/lab401-run1",
+   "qa/lab401-skills"
+  ],
+  "mlflow": {
+   "experiments": [],
+   "registered_models": []
+  }
+ },
  "archive-2026-07": {
   "venice": {
    "cluster": "venice",

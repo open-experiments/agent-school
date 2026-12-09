@@ -75,15 +75,19 @@ Still at the repository root, with the virtualenv active:
 python video/produce.py video/specs/101.json
 ```
 
-The five specs:
+The specs:
 
 | Spec | MP4 written (overwrites the file if it exists) |
 |------|------------------------------------------------|
 | `video/specs/101.json` | `101-noc-assistant/images/101-noc-assistant.mp4` |
+| `video/specs/102.json` | `102-noc-assistant-sandboxed/images/102-noc-assistant-sandboxed.mp4` |
 | `video/specs/201.json` | `201-rca-investigator/images/201-rca-investigator.mp4` |
 | `video/specs/202.json` | `202-fraud-triage/images/202-fraud-triage.mp4` |
 | `video/specs/301.json` | `301-closed-loop-netops/images/301-closed-loop-netops.mp4` |
 | `video/specs/302.json` | `302-energy-optimizer/images/302-energy-optimizer.mp4` |
+| `video/specs/303.json` | `303-constrained-identified/images/303-constrained-identified.mp4` |
+| `video/specs/304.json` | `304-agent-secops/images/304-agent-secops.mp4` |
+| `video/specs/401.json` | `401-skilled-governed/images/401-skilled-governed.mp4` |
 
 The script checks the spec before it synthesizes anything. The file has to be valid JSON, each scene needs the fields that scene type uses, every `cuts` phrase has to occur in that scene's `say`, and every screenshot path has to be a readable image. Paths are relative to the current directory, so run it from the repository root. A problem prints every finding and exits without writing a video. When the spec is fine it prints `spec ok` and then builds.
 
@@ -128,8 +132,8 @@ KOKORO_VOICE=af_heart BUILD_DIR=/tmp/vidbuild-101 \
 `produce.py` leaves the durations on the site, in the course READMEs, and in `docs/tests/site.test.js` as they are. From the repository root, with ffmpeg still on `PATH` (no extra Python packages):
 
 ```bash
-python3 video/sync-durations.py          # rewrite those durations from the five MP4s
+python3 video/sync-durations.py          # rewrite those durations from the course MP4s
 python3 video/sync-durations.py --check  # exit 1 if any of them drifted
 ```
 
-`sync-durations.py` reads all six course MP4s, so every course file has to be present before `--check` or a full sync.
+`sync-durations.py` reads all nine course MP4s, so every course file has to be present before `--check` or a full sync.

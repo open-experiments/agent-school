@@ -29,6 +29,19 @@ flowchart LR
   GW -. "403 for sandbox-b" .-> X["refused"]
 ```
 
+## Walkthrough video
+
+A narrated walkthrough (2:55) — the problem, the identity path, and the captured allow, refuse and revoke, replayed from our reference cluster
+Rome, on Red Hat OpenShift AI 3.6. Click the poster to play or download:
+
+[![303 · Constrained and Identified — narrated walkthrough](./images/walkthrough-poster.png)](./images/303-constrained-identified.mp4)
+
+![303 architecture](./images/architecture.png)
+
+The same steps, with every command and its captured output, are in the
+[execution manual](./MANUAL.md) and in the course's interactive lab on the
+[course site](https://open-experiments.github.io/agent-school/).
+
 ## What it teaches
 
 1. **A ServiceAccount is not an agent identity.** OpenShell runs every

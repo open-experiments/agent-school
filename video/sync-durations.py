@@ -15,7 +15,8 @@ import json, re, shutil, subprocess, sys
 from pathlib import Path
 
 DIRS = {'101': '101-noc-assistant', '102': '102-noc-assistant-sandboxed', '201': '201-rca-investigator', '202': '202-fraud-triage',
-        '301': '301-closed-loop-netops', '302': '302-energy-optimizer'}
+        '301': '301-closed-loop-netops', '302': '302-energy-optimizer',
+        '303': '303-constrained-identified', '304': '304-agent-secops', '401': '401-skilled-governed'}
 
 def mvhd_seconds(path):
     """Duration from the MP4's own movie header (moov/mvhd), no ffprobe needed."""

@@ -61,7 +61,7 @@ Models carry an optional `reveal` too (shown only after that key is revealed) an
 ## Rebuild and verify
 
 ```bash
-docs/tests/run.sh     # Playwright suites, then rebuilds all six tapes and diffs them byte for byte
+docs/tests/run.sh     # Playwright suites, then rebuilds all nine tapes and diffs them byte for byte
 ```
 
 The exact capture inputs for each course are in `run.sh` and in this folder's `README.md`.

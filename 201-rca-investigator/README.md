@@ -14,8 +14,8 @@ over them, and writes an RCA where every claim cites a retrieved record.
 5gprod dataset and the per-NF vector stores its `preprocess_data.py` builds.
 
 **Harness:** custom two-phase loop (teaching; same OpenAI-compatible client
-101 uses, here split into investigate and write phases); Hermes Agent track
-planned (product harness over the same MCP skills).
+101 uses, here split into investigate and write phases). A product harness
+can drive the same skills over MCP (see below).
 
 ## Walkthrough video
 
@@ -46,7 +46,10 @@ path, and the offline laptop mode.
    evidence it still lacks.
 3. The retrieval MCP tool queries the RAG service backend, a separately
    deployed FAISS vector-store service (pattern 2); the index never lives
-   inside the agent pod.
+   inside the agent pod. It indexes only the records listed in a manifest
+   of hashes written from the reviewed data at build time
+   (`CORPUS_MANIFEST`): course [304](../304-agent-secops/) showed planted
+   records otherwise pass the citation check.
 4. Inference is routed at two levels: an AI gateway keeps short turns on a
    small CPU model, and in MaaS the agent names its model per phase
    (Gemma 4 investigates, Qwen3.6 writes the causal analysis).
@@ -126,7 +129,7 @@ The retriever is TF-IDF for dependency-light classrooms; the source llm-rca
 experiment used OpenAI embeddings + FAISS, and swapping the `Retriever`
 class is a backend-only change, which is the pattern-2 lesson.
 
-For MCP-native harnesses (the Hermes track, or a gateway in front), the same
+For MCP-native harnesses (a product harness such as OpenClaw, as in [401](../401-skilled-governed/), or a gateway in front), the same
 skills are exposed as a stdio MCP server:
 
 ```bash

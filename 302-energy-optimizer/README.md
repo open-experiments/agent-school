@@ -1,5 +1,11 @@
 # 302 · Energy Optimizer
 
+> **Status: live on Rome (RHOAI 3.6).** The optimizer, the Kueue-admitted
+> simulation, the governed sustainability scorer and the GenAI judge run on
+> Rome, and the judge itself is measured by an MLflow GenAI evaluation. The
+> safety rails are checked on every push by the evidence gate. Evidence:
+> [QA/](./QA/README.md).
+
 An agent that proposes RAN cell-sleep windows, simulates them before acting,
 and emits a change plan only when the simulated outcome clears an
 efficiency threshold. Simulate-before-act as a first-class pattern.

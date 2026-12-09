@@ -223,9 +223,9 @@ The remaining smoke Jobs (`job-smoke-diagnostic.yaml`, `job-smoke-loop.yaml`, `j
 **Why:** clean telemetry proves the loop is honest, but not that the co-decision works. The drill Job seeds a synthetic diagnosed record (an AMF registration storm, marked `synthetic_drill=true`) and drives Planning over A2A, so the whole co-decision runs for real: the think-tank proposes a flow, every step is scored through the governed `/plan-score` route, the judge rules, and the arbiter records the episode in MLflow. The arbiter's rules are four lines of code in [`agents/planning/agent.py`](./agents/planning/agent.py):
 
 - `quant_ok` = the riskiest step scores below `QUANT_RISK_CEILING` (default 0.66);
-- `autonomous` = the judge accepts **and** no step reaches `HARD_RISK_FLOOR` (0.85), the rail nothing overrides;
+- `autonomous` = the judge accepts **and** no step reaches `HARD_RISK_FLOOR` (0.85), the rail nothing overrides; with `JUDGE_MAY_RELEASE=false` (Rome's setting since course 304) also `quant_ok`, so the judge can hold a plan but never release one the quant gate held;
 - `override` = the judge and the quant gate disagree; the plan is then held for a human and the disagreement is written down;
-- the judge's decision is `final`.
+- the judge's decision is `final`, and the judge reads a context built by `judge_context()`, which admits only known NF names from the diagnosis.
 
 The ceiling is a parameter, so the drill moves it to show both outcomes.
 

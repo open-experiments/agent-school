@@ -16,10 +16,10 @@ flowchart LR
 | File | What it is |
 |---|---|
 | `rome36-tape-raw.json.gz` | Base capture, Dec 5 2026: all course namespaces plus the platform (AI gateway, MaaS, MCP, registry, MinIO) |
-| `rome36-tape-<course>.json.gz` | One capture per course, taken right after that course's run. The 101 capture (evening, Dec 5) also holds the 302 eval re-run after the judge fix |
+| `rome36-tape-<course>.json.gz` | One capture per course, taken right after that course's run. The 101 capture (evening, Dec 5) also holds the 302 eval re-run after the judge fix. 303, 304 and 401 (Dec 8) are oc captures that also carry each course's `QA/` logs, since their lab Jobs had expired |
 | `MANIFEST.json` | Index of every capture: objects by namespace and kind, log streams, MLflow experiments, registered models |
 | `TAPE-SCHEMA.md` | The course-tape format the player reads |
-| `capture/` | The capture scripts (`capture.js`, `console-helpers.js`, `mlflow_export.py`) |
+| `capture/` | The capture scripts: `capture.js`, `console-helpers.js` and `mlflow_export.py` for the console capture; `capture-oc.py` and `capture-303-304-401.sh` for the oc capture |
 | `venice-tape-raw.json.gz`, `rome-tape-raw.json.gz` | July 2026 captures (RHOAI EA), kept for history; no current tape uses them |
 
 ## Build a course tape
@@ -36,7 +36,7 @@ python3 docs/portal/build_rome36.py 202 \
 ```
 
 Append `:mlflow` to a capture to take only its MLflow export (302 uses this for its
-eval re-run). `docs/tests/run.sh` lists the exact inputs for all six courses and
+eval re-run). `docs/tests/run.sh` lists the exact inputs for all nine courses and
 checks that every shipped tape rebuilds byte-identical.
 
 ## Sanitization
@@ -60,3 +60,18 @@ await tapeDownload(cap.text, 'rome36-tape-<course>.json.gz');   // to Downloads;
 ```
 
 No token leaves the cluster: MLflow data arrives through the export Job's log.
+
+### With the oc CLI (303, 304, 401)
+
+These courses run their labs as Jobs that expire, and keep the transcripts in
+`QA/`. `capture/capture-oc.py` reads the same kinds through `oc get --raw` under
+your login, with the same scrub rules as `capture.js`, skips the CA bundles and
+copied CSVs every namespace carries, and adds each `--qa-log name=path` as the
+log stream `qa/<name>`. From the repo root, logged in to Rome:
+
+```bash
+bash shared/tapes/capture/capture-303-304-401.sh
+```
+
+Their tapes are built from the base capture, the course capture and the platform
+refresh, like 102's.

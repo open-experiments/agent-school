@@ -1,0 +1,67 @@
+{
+ "output": "303-constrained-identified/images/303-constrained-identified.mp4",
+ "course": {
+  "banner": "303 · Constrained and Identified — Who Is Calling, Proven",
+  "footer": "Agentic AI Stack · captured live on the Rome reference cluster · Red Hat OpenShift AI 3.6"
+ },
+ "scenes": [
+  {
+   "type": "title",
+   "title": "The problem: two agents, one key, no way to tell them apart",
+   "subtitle": "Sandboxes from the same image, with the same policy and the same ServiceAccount, look identical to a tool. A shared API key cannot say which agent called, and cannot be taken back from one agent without breaking the others.",
+   "say": "Course one-oh-two put an agent in a sandbox. Now run two of them, from the same image, with the same policy and the same service account. To a tool, they look identical. A shared A P I key cannot say which agent is calling, and you cannot take it back from one agent without breaking the other. Course three-oh-three gives every sandbox an identity of its own."
+  },
+  {
+   "type": "title",
+   "title": "Inside the machine: SPIFFE identity, a token grant, a gateway that decides",
+   "subtitle": "SPIRE issues each sandbox its own SPIFFE ID. OpenShell's supervisor trades it at Keycloak for a five-minute token and adds it to the call. A Kuadrant AuthPolicy on the tool gateway admits sandbox-a and refuses sandbox-b. The agent never holds a credential.",
+   "say": "Here is the idea. SPIRE, shipped on OpenShift as the zero trust workload identity manager, issues each sandbox its own SPIFFE I D. The OpenShell supervisor trades that identity at Keycloak for a token that lives five minutes, and adds it to the call on the way out. At the tool gateway, a Kuadrant auth policy lets sandbox A in, and refuses sandbox B. The agent itself never holds a credential."
+  },
+  {
+   "type": "tab",
+   "step": 1,
+   "tab": "Solution shape — identity issued, traded and checked outside the agent",
+   "image": "303-constrained-identified/images/architecture.png",
+   "caption": "SPIRE (ZTWIM 1.1.3) issues the SVID; Keycloak 26.6 trades it for a token; the OpenShell 0.1.11 supervisor injects it; the tools-303 gateway answers 200 or 403.",
+   "say": "Follow the numbers. One, SPIRE issues the sandbox an S V I D. Two, the supervisor trades it at Keycloak's token endpoint, with no client secret anywhere. Three, the supervisor adds the token to the agent's request. Four, the gateway checks who the token belongs to, and answers two hundred for sandbox A, and four oh three for its twin."
+  },
+  {
+   "type": "tab",
+   "step": 2,
+   "tab": "Web terminal · lab303 — the same request, two answers",
+   "image": "303-constrained-identified/images/portal/identity.jpg",
+   "caption": "No token: 401. sbx-a: 200 with the MCP initialize result. sbx-b, same request: 403. Zero token variables and no SPIFFE socket in either agent pod.",
+   "say": "This is the evidence, replayed from Rome. With no token, the tool route answers four oh one. From sandbox A, two hundred, and the M C P server's first answer. From sandbox B, the very same request gets four oh three. And inside both agent pods: zero token variables, and no SPIFFE socket. Only the supervisor pods can reach the identity."
+  },
+  {
+   "type": "tab",
+   "step": 3,
+   "tab": "AI hub · Agents — two sandboxes the platform lists",
+   "image": "303-constrained-identified/images/portal/agents.jpg",
+   "caption": "sbx-a and sbx-b run side by side in openshell-303 on OpenShell 0.1.11. They differ only in their SPIFFE ID.",
+   "say": "The platform lists both sandboxes as agents, side by side in project openshell three oh three. Same runtime, same image. The only difference between them is the identity SPIRE gave each one."
+  },
+  {
+   "type": "tab",
+   "step": 4,
+   "tab": "Web terminal · lab303-revoke — taking an identity back",
+   "image": "303-constrained-identified/images/portal/revocation.jpg",
+   "caption": "Client sandbox-a disabled at 18:20:09. Calls keep their 200 until the cached token is due, then 502: the token grant is refused and the request is denied, never forwarded without a token.",
+   "say": "An identity you cannot take back is a liability. Here the Keycloak client for sandbox A is switched off while the sandbox calls the tool every ten seconds. The calls keep working until the cached token is due, then they fail with five oh two: the grant is refused, and the request is denied at the boundary. It is never sent on without a token. On Rome, the gap was fifty seconds."
+  },
+  {
+   "type": "tab",
+   "step": 5,
+   "tab": "Web terminal · lab303-agent — a real agent turn through the gate",
+   "image": "303-constrained-identified/images/portal/agent.jpg",
+   "caption": "OpenClaw in sbx-a discovers noc-telemetry's 3 tools, calls them and answers. In sbx-b discovery fails: the gateway refuses its token. No Authorization header is configured anywhere.",
+   "say": "Last, a real agent. OpenClaw runs in both sandboxes, with no authorization header anywhere in its configuration. In sandbox A it discovers the three telemetry tools, calls them, and answers the NOC question. In sandbox B, discovery fails, because the gateway refuses that sandbox's token. The model never took part in the decision."
+  },
+  {
+   "type": "title",
+   "title": "303, solved: every sandbox has a name, and the tool checks it",
+   "subtitle": "Two identical sandboxes, told apart by a SPIFFE ID the agent never sees. Allowed, refused, revoked in under a minute, and an agent turn through the gate. Every result is in the course's QA folder.",
+   "say": "So that's three-oh-three. Two identical sandboxes, told apart by an identity the agent never sees. One allowed, one refused, one revoked in under a minute, and a real agent turn through the gate. Every result is in the course's Q A folder, with the commands that produced it. Thanks for watching."
+  }
+ ]
+}

@@ -117,8 +117,9 @@ COURSE_NS=agent-school ../shared/manifests/rome/rhoai-3.6/verify.sh
 
 ## Where each course stands on 3.6
 
-All of these were re-run on Rome with token auth on and every caller using
-its own MaaS key (2026-12-03).
+Courses 101 to 302 were re-run on Rome with token auth on and every caller
+using its own MaaS key (2026-12-03); 303, 304 and 401 first ran there on
+2026-12-07.
 
 | Course | On RHOAI 3.6 | Notes |
 |---|---|---|
@@ -129,6 +130,9 @@ its own MaaS key (2026-12-03).
 | 301 Closed-Loop NetOps | **Working** (plus `template-track/`: the Red Hat A2A agent template running unmodified through the gateway) — full loop smoke and the quant + qual planning drill pass on Qwen | governed scorer route and judge both exercised; see lessons C-1 for the think-tank secret |
 | AgentOps (all courses) | **Working** — one trace per agent run (101, 201) and a review Job that scores traces into MLflow's Quality tab | `shared/agentops/` |
 | 302 Energy Optimizer | **Working** — one optimize episode passes on Qwen (propose, simulate, score, judge, accept) | ConfigMap renamed to `llama-stack-config-302`; GenAI eval Job runs natively (lessons E-1); LLM judge fixed (lessons A-4) |
+| 303 Constrained and Identified | **Working** (2026-12-07) — a SPIFFE ID per OpenShell sandbox from ZTWIM 1.1.3, traded at Keycloak 26.6 for a token; the tools gateway answers 200 for sandbox-a and 403 for its twin; revocation took 50 s | OpenShell 0.1.11 in its own namespace; see `303-constrained-identified/MANUAL.md` |
+| 304 Agent SecOps | **Working** (2026-12-07) — four attacks on 301, 201, 303 and 401, each measured as shipped and mitigated; the three fixes are on in Rome's deployments | drill Jobs only; see `304-agent-secops/MANUAL.md` |
+| 401 Skilled and Governed | **Module 1 working** (2026-12-07) — two 5G-core skills in an OpenShell sandbox; with them the agent follows one procedure and cites evidence | 102's gateway and image; see `401-skilled-governed/MANUAL.md` |
 
 ## If something breaks
 

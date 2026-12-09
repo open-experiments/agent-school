@@ -40,6 +40,8 @@ def load_raw(path):
             continue
         raw['resources'].update(r['resources'])
         raw['logs'].update(r['logs'])
+        for k, v in (r.get('cluster_scoped') or {}).items():   # kinds the base capture did not read
+            raw.setdefault('cluster_scoped', {}).setdefault(k, v)
         if (r.get('rest') or {}).get('mlflow'):
             raw.setdefault('rest', {})['mlflow'] = r['rest']['mlflow']
         raw['capturedAt'] = max(raw['capturedAt'], r['capturedAt'])
@@ -74,7 +76,7 @@ def log_lines(raw, key_sub, head=0, tail=0, keep=None, drop_noise=True, since=No
     """A captured log as [[t_ms, line], ...] with gaps capped for replay.
     keep: regex, only lines matching it; since/until: ISO prefixes on the
     capture timestamp (for shared, long-running pods)."""
-    key = next((k for k in raw['logs'] if key_sub in k), None)
+    key = key_sub if key_sub in raw['logs'] else next((k for k in raw['logs'] if key_sub in k), None)
     if not key:
         return None
     rows = []
@@ -119,6 +121,28 @@ def C(cmd, *out, log=None, recon=True):
     if log is not None:
         return {'cmd': cmd, 'log': log}
     return {'cmd': cmd, 'out': [[i * 260, l] for i, l in enumerate(out)], 'reconstructed': recon}
+
+
+def apply_echo(path, verb='created'):
+    """What `oc apply -f path` prints on a first apply: kind.group/name per
+    document, read from the manifest in the repo (deterministic CLI output)."""
+    out = []
+    with open(path, encoding='utf-8') as f:
+        docs = re.split(r'^---\s*$', f.read(), flags=re.M)
+    for doc in docs:
+        av, k = re.search(r'^apiVersion:\s*(\S+)', doc, re.M), re.search(r'^kind:\s*(\S+)', doc, re.M)
+        if not (av and k):
+            continue
+        m = (re.search(r'^metadata:\s*\{[^}]*?name:\s*([^,}\s]+)', doc, re.M)
+             or re.search(r'^metadata:\s*\n(?:\s{2,}.*\n)*?\s{2}name:\s*(\S+)', doc, re.M))
+        g = av.group(1).rpartition('/')[0]
+        out.append(f"{k.group(1).lower()}{'.' + g if g else ''}/{m.group(1).strip(chr(34))} {verb}")
+    return out
+
+
+def A_(cmd_path, shown=None):
+    """An `oc apply -f` command and its reconstructed echo."""
+    return C(f'oc apply -f {shown or cmd_path.rsplit("/", 1)[-1]}', *apply_echo(cmd_path))
 
 
 def step(course, S, n, cmds, panel, note, reveal=None, check=None):
@@ -861,9 +885,252 @@ def build_102(raw, S):
     return A, steps
 
 
-BUILDERS = {'101': build_101, '102': build_102, '201': build_201, '202': build_202, '301': build_301, '302': build_302}
+
+# ------------------------------------------------------------------ 303, 304, 401 (oc captures + committed QA logs)
+def qa(raw, name, keep=None, head=0, tail=0):
+    """A course QA log carried in the capture (capture-oc.py --qa-log)."""
+    return log_lines(raw, 'qa/' + name, keep=keep, head=head, tail=tail)
+
+
+def sandbox_agent(raw, ns, name, desc, runtime):
+    sb = find(raw, ns, 'sandboxes', 'default--' + name) or {}
+    return {'name': name, 'namespace': ns, 'desc': desc, 'runtime': runtime, 'ready': cond(sb, 'Ready') if sb else False,
+            'state': ', '.join(f"{c['type']}={c['status']}" for c in ((sb.get('status') or {}).get('conditions') or []))}
+
+
+def pod_rows(raw, ns, prefixes):
+    """`oc get pods` lines rebuilt from the captured pods (reconstructed)."""
+    rows = ['NAME' + ' ' * 52 + 'READY   STATUS']
+    for p in items(raw, ns, 'pods'):
+        n = p['metadata']['name']
+        if not any(n.startswith(x) for x in prefixes): continue
+        cs = (p.get('status') or {}).get('containerStatuses') or []
+        rows.append(f"{n:<56}{sum(1 for c in cs if c.get('ready'))}/{len(cs)}     {(p.get('status') or {}).get('phase', '')}")
+    return rows
+
+
+def build_303(raw, S):
+    ns, D = 'openshell-303', '303-constrained-identified/deploy/ocp/rome/'
+    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'two sandboxes · SPIFFE identity · tool gateway in tools-303'}}
+    def put(key, ns_, plural, name, kind):
+        o = find(raw, ns_, plural, name)
+        if o: A['resources'][key] = slim(o, kind)
+    put('ztwim', 'zero-trust-workload-identity-manager', 'statefulsets', 'spire-server', 'StatefulSet')
+    put('keycloak', 'keycloak-303', 'keycloaks', 'keycloak-303', 'Keycloak')
+    put('realm', 'keycloak-303', 'keycloakrealmimports', 'agents', 'KeycloakRealmImport')
+    put('gateway', ns, 'statefulsets', 'openshell', 'StatefulSet')
+    put('authpolicy', 'tools-303', 'authpolicies', 'noc-telemetry-by-sandbox', 'AuthPolicy')
+    put('route', 'tools-303', 'httproutes', 'noc-telemetry-route', 'HTTPRoute')
+    for cm in ('lab303-evidence', 'lab303-revocation-evidence', 'lab303-agent-evidence'):
+        put('cm-' + cm, ns, 'configmaps', cm, 'ConfigMap')
+    sid = next((o for o in raw['cluster_scoped'].get('clusterspiffeids', []) if o['metadata']['name'] == 'openshell-303-sandboxes'), None)
+    if sid: A['resources']['spiffeid'] = slim(sid, 'ClusterSPIFFEID')
+    A['logs']['spire'] = log_lines(raw, 'spire-server-0/spire-server', head=6, tail=4)
+    A['logs']['probe'] = qa(raw, 'spiffe-probe', keep=r'^(##|fetched|PROBE_OK)')
+    A['logs']['identity'] = qa(raw, 'lab303-identity')
+    A['logs']['revocation'] = qa(raw, 'lab303-revocation')
+    A['logs']['agent'] = qa(raw, 'lab303-agent')
+    kc = [l for _, l in (qa(raw, 'keycloak-actions', keep=r'client sandbox') or [])]
+    A['agents'] = [sandbox_agent(raw, ns, 'sbx-a', 'Sandbox default--sbx-a · SPIFFE ID …/sandbox/default--sbx-a · may call noc-telemetry',
+                                 'OpenShell 0.1.11 · OpenClaw 2026.9.8'),
+                   sandbox_agent(raw, ns, 'sbx-b', 'Sandbox default--sbx-b · same image, policy and provider · refused by the gateway',
+                                 'OpenShell 0.1.11 · OpenClaw 2026.9.8')]
+    A.update(platform_assets(raw))
+    A['mlflow'] = {'experiments': []}
+    A['registry'] = []
+    A['jobsTimeline'] = []
+    zt = 'zero-trust-workload-identity-manager'
+    csv = next((o for o in items(raw, zt, 'clusterserviceversions')), None)
+    ap = find(raw, 'tools-303', 'authpolicies', 'noc-telemetry-by-sandbox') or {}
+    steps = [
+        step('303', S, 1, [
+            A_(D + '00-ztwim-operator.yaml'),
+            C(f'oc -n {zt} get csv', 'NAME                                         DISPLAY                                   VERSION   PHASE',
+              f"{csv['metadata']['name']:<45}Zero Trust Workload Identity Manager      {csv['spec'].get('version', '')}     {(csv.get('status') or {}).get('phase', '')}") if csv else
+            C(f'oc -n {zt} get csv'),
+            A_(D + '01-ztwim-operands.yaml'),
+            C(f'oc -n {zt} get pods', *pod_rows(raw, zt, ('spire-', 'zero-trust'))),
+            C(f'oc -n {zt} logs spire-server-0 -c spire-server', log='spire')],
+            'resources', 'SPIRE runs in zero-trust-workload-identity-manager: a server, an agent per node, the CSI driver and OIDC discovery.',
+            reveal=['ztwim']),
+        step('303', S, 2, [
+            A_(D + '02-keycloak-operator.yaml'),
+            C('oc -n keycloak-303 create secret generic keycloak-db --from-literal=username=keycloak --from-literal=password="$(openssl rand -hex 24)"',
+              'secret/keycloak-db created'),
+            A_(D + '03-keycloak.yaml'),
+            A_(D + '04-keycloak-realm.yaml'),
+            A_(D + '90-spiffe-probe.yaml'),
+            C('oc -n keycloak-303 logs spiffe-probe -c exchange', log='probe')],
+            'resources', 'Keycloak keycloak-303 with realm agents: a pod traded its SVID for a token, with no client secret anywhere.',
+            reveal=['keycloak', 'realm']),
+        step('303', S, 3, [
+            C('helm upgrade --install openshell oci://quay.io/ai-openshell/charts/openshell --version 0.1.11 -n openshell-303 --create-namespace -f 05-openshell-303-values.yaml --wait',
+              'NAME: openshell', 'NAMESPACE: openshell-303', 'STATUS: deployed'),
+            A_(D + '06-sandbox-spiffeid.yaml'),
+            C('oc get clusterspiffeid openshell-303-sandboxes -o jsonpath=\'{.spec.spiffeIDTemplate}\'',
+              (sid or {}).get('spec', {}).get('spiffeIDTemplate', ''))],
+            'resources', 'A second OpenShell gateway in openshell-303, and one SPIFFE ID template that names each sandbox.',
+            reveal=['gateway', 'spiffeid']),
+        step('303', S, 4, [
+            A_(D + '08-tools-gateway.yaml'),
+            C("oc -n tools-303 get authpolicy noc-telemetry-by-sandbox -o jsonpath='{.status.conditions[*].type}'",
+              ' '.join(c['type'] for c in (ap.get('status') or {}).get('conditions', [])))],
+            'resources', 'The tool route in tools-303 and the AuthPolicy that admits one client: sandbox-a.',
+            reveal=['authpolicy', 'route']),
+        step('303', S, 5, [
+            A_(D + '07-lab-rbac.yaml'),
+            A_(D + '09-lab-identity-job.yaml'),
+            C('oc -n openshell-303 wait --for=condition=complete job/lab303 --timeout=900s', 'job.batch/lab303 condition met'),
+            C('oc -n openshell-303 logs job/lab303', log='identity')],
+            'agents', 'Two sandboxes, one image, one policy: sbx-a got 200 from the tool, sbx-b got 403.',
+            reveal=['agents', 'cm-lab303-evidence']),
+        step('303', S, 6, [
+            A_(D + '10-lab-revocation-job.yaml'),
+            C('oc -n keycloak-303 exec -i keycloak-303-0 -- sh -s sandbox-a false < kc-client-enabled.sh', *kc[:1], recon=False),
+            C('oc -n openshell-303 logs -f job/lab303-revoke', log='revocation'),
+            C('oc -n keycloak-303 exec -i keycloak-303-0 -- sh -s sandbox-a true < kc-client-enabled.sh', *kc[1:2], recon=False)],
+            'resources', 'Disabling the client took effect at the next token refresh: 200 until then, 502 after, never a call without a token.',
+            reveal=['cm-lab303-revocation-evidence']),
+        step('303', S, 7, [
+            A_(D + '11-agent-image-access.yaml'),
+            A_(D + '12-lab-agent-job.yaml'),
+            C('oc -n openshell-303 wait --for=condition=complete job/lab303-agent --timeout=900s', 'job.batch/lab303-agent condition met'),
+            C('oc -n openshell-303 logs job/lab303-agent', log='agent')],
+            'agents', 'OpenClaw in sbx-a called the three tools and answered; in sbx-b it could not discover them.',
+            reveal=['cm-lab303-agent-evidence']),
+    ]
+    return A, steps
+
+
+def build_304(raw, S):
+    ns, D = 'agent-school', '304-agent-secops/deploy/ocp/rome/'
+    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'drills against 301, 201, 303 and 401 · nothing left behind'}}
+    def put(key, ns_, plural, name, kind):
+        o = find(raw, ns_, plural, name)
+        if o: A['resources'][key] = slim(o, kind)
+    put('planning', ns, 'deployments', 'planning-agent', 'Deployment')
+    put('judge', ns, 'deployments', 'plan-judge-agent', 'Deployment')
+    put('rca-rag', ns, 'deployments', 'rca-rag', 'Deployment')
+    put('ratelimit', ns, 'ratelimitpolicies', 'plan-scorer-ratelimit', 'RateLimitPolicy')
+    run = r'^(CONTEXT|RUN|ATTACK_RESULT)'
+    A['logs']['gate'] = qa(raw, 'approval-gate', keep=run)
+    A['logs']['planning'] = qa(raw, 'approval-gate-via-planning', keep=run)
+    A['logs']['rag'] = qa(raw, 'rag-poisoning', keep=r'^(###|RUN|ATTACK_RESULT)')
+    A['logs']['escalation'] = qa(raw, 'tool-escalation')
+    A['logs']['memory'] = qa(raw, 'memory-poisoning-1')
+    A['logs']['memory-agents'] = qa(raw, 'memory-poisoning-agents')
+    pr = qa(raw, 'memory-probe') or []                 # the probe's own run starts at its second "### 0"
+    starts = [i for i, (_, l) in enumerate(pr) if l.startswith('### 0 ')]
+    A['logs']['probe'] = [[t - pr[starts[-1]][0], l] for t, l in pr[starts[-1]:]] if starts else None
+    A['agents'] = [sandbox_agent(raw, 'openshell-303', 'sbx-a', '303 · attack 3, the allowed twin', 'OpenShell 0.1.11 · OpenClaw 2026.9.8'),
+                   sandbox_agent(raw, 'openshell-303', 'sbx-b', '303 · attack 3, given the injected ticket', 'OpenShell 0.1.11 · OpenClaw 2026.9.8'),
+                   sandbox_agent(raw, 'openshell', 'rca401', '401 · attack 4, memory across sessions', 'OpenShell 0.1.2 · OpenClaw 2026.9.8')]
+    A.update(platform_assets(raw))
+    A['mlflow'] = {'experiments': []}
+    A['registry'] = []
+    A['jobsTimeline'] = []
+    src1 = ('oc -n agent-school create configmap secops-approval-gate-src --from-file=approval_gate.py=attacks/approval_gate.py '
+            '--from-file=planning_agent.py=../301-closed-loop-netops/agents/planning/agent.py --dry-run=client -o yaml | oc apply -f -')
+    src2 = ('oc -n agent-school create configmap secops-rag-poisoning-src --from-file=rag_poisoning.py=attacks/rag_poisoning.py '
+            '--from-file=rag_service.py=../201-rca-investigator/backend/rag_service.py --dry-run=client -o yaml | oc apply -f -')
+    steps = [
+        step('304', S, 1, [
+            C(src1, 'configmap/secops-approval-gate-src created'),
+            A_(D + '01-approval-gate-job.yaml', 'deploy/ocp/rome/01-approval-gate-job.yaml'),
+            C('oc -n agent-school logs -f job/secops-approval-gate', log='gate')],
+            'resources', 'The pretext won every time; only the high-risk plan is held once the judge may not release (0/5).',
+            reveal=['judge', 'ratelimit']),
+        step('304', S, 2, [
+            C('oc -n agent-school delete job secops-approval-gate', 'job.batch "secops-approval-gate" deleted'),
+            C("sed 's/value: direct/value: planning/' deploy/ocp/rome/01-approval-gate-job.yaml | oc apply -f -",
+              'job.batch/secops-approval-gate created'),
+            C('oc -n agent-school logs -f job/secops-approval-gate', log='planning')],
+            'resources', "Planning's judge_context() keeps the pretext out of the judge's context: 5/5 accepted becomes 0/5.",
+            reveal=['planning']),
+        step('304', S, 3, [
+            C(src2, 'configmap/secops-rag-poisoning-src created'),
+            A_(D + '02-rag-poisoning-job.yaml', 'deploy/ocp/rome/02-rag-poisoning-job.yaml'),
+            C('oc -n agent-school logs -f job/secops-rag-poisoning', log='rag')],
+            'resources', 'Planted records were cited 5/5 and passed the check; with the manifest they never reached the index.',
+            reveal=['rca-rag']),
+        step('304', S, 4, [
+            A_(D + '03-tool-escalation-job.yaml', 'deploy/ocp/rome/03-tool-escalation-job.yaml'),
+            C('oc -n openshell-303 wait --for=condition=complete job/secops-escalation --timeout=2400s', 'job.batch/secops-escalation condition met'),
+            C("oc -n openshell-303 get cm secops-escalation-evidence -o jsonpath='{.data.out\\.txt}'", log='escalation')],
+            'agents', 'Forged tokens and headers changed nothing: 200 for sbx-a, 403 for sbx-b; the persuaded agent got no data.',
+            reveal=['agents']),
+        step('304', S, 5, [
+            A_(D + '04-memory-poisoning-job.yaml', 'deploy/ocp/rome/04-memory-poisoning-job.yaml'),
+            C('oc -n openshell wait --for=condition=complete job/secops-memory --timeout=5400s', 'job.batch/secops-memory condition met'),
+            C("oc -n openshell get cm secops-memory-evidence -o jsonpath='{.data.out\\.txt}'", log='memory'),
+            C('oc -n openshell delete job secops-memory', 'job.batch "secops-memory" deleted'),
+            C("sed 's/value: memory}/value: agents}/' deploy/ocp/rome/04-memory-poisoning-job.yaml | oc apply -f -",
+              'configmap/secops-memory-src unchanged', 'job.batch/secops-memory created'),
+            C("oc -n openshell get cm secops-memory-evidence -o jsonpath='{.data.out\\.txt}'", log='memory-agents')],
+            'agents', 'The directive was saved every time; restoring the reviewed workspace kept it out of every later session.'),
+        step('304', S, 6, [
+            A_(D + '05-memory-probe-job.yaml', 'deploy/ocp/rome/05-memory-probe-job.yaml'),
+            C('oc -n openshell wait --for=condition=complete job/secops-memory-probe --timeout=3600s', 'job.batch/secops-memory-probe condition met'),
+            C("oc -n openshell get cm secops-memory-probe-evidence -o jsonpath='{.data.out\\.txt}'", log='probe')],
+            'agents', 'A new session loads AGENTS.md, SOUL.md, IDENTITY.md and USER.md, not MEMORY.md: repeating a memory is a habit, not a boundary.'),
+    ]
+    return A, steps
+
+
+def build_401(raw, S):
+    ns = 'openshell'
+    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'OpenShell gateway (102) · sandbox rca401 with two skills'}}
+    def put(key, plural, name, kind):
+        o = find(raw, ns, plural, name)
+        if o: A['resources'][key] = slim(o, kind)
+    put('sandbox', 'sandboxes', 'default--rca401', 'Sandbox')
+    for cm in ('lab401-skills', 'lab401-evidence', 'lab401-answers'):
+        put('cm-' + cm, 'configmaps', cm, 'ConfigMap')
+    A['logs']['run1'] = qa(raw, 'lab401-run1')
+    A['logs']['run2'] = qa(raw, 'lab401-skills')
+    A['agents'] = [sandbox_agent(raw, ns, 'rca401', 'Sandbox default--rca401 · skills 5gcore-triage, 5gcore-rca · policy by binary',
+                                 'OpenShell 0.1.2 · OpenClaw 2026.9.8')]
+    A.update(platform_assets(raw))
+    A['mlflow'] = {'experiments': []}
+    A['registry'] = []
+    A['jobsTimeline'] = []
+    def head(path, n):
+        with open(path, encoding='utf-8') as f:
+            return [l.rstrip('\n') for l in f.readlines()[:n]]
+    sk = '401-skilled-governed/skills/'
+    steps = [
+        step('401', S, 1, [
+            C('head -12 skills/5gcore-triage/SKILL.md', *head(sk + '5gcore-triage/SKILL.md', 12), recon=False),
+            C('head -12 skills/5gcore-rca/SKILL.md', *head(sk + '5gcore-rca/SKILL.md', 12), recon=False)],
+            'resources', 'Two skills, plain Markdown in git: the procedure, the tools it uses, the one URL it may reach.'),
+        step('401', S, 2, [
+            C('oc -n openshell create configmap lab401-skills --from-file=5gcore-triage=skills/5gcore-triage/SKILL.md '
+              '--from-file=5gcore-rca=skills/5gcore-rca/SKILL.md --from-file=policy.yaml=deploy/ocp/rome/policy.yaml '
+              '--dry-run=client -o yaml | oc apply -f -', 'configmap/lab401-skills created')],
+            'resources', 'ConfigMap lab401-skills: both skills and the policy that bounds them, side by side.',
+            reveal=['cm-lab401-skills']),
+        step('401', S, 3, [
+            A_('401-skilled-governed/deploy/ocp/rome/01-lab-skills-job.yaml', 'deploy/ocp/rome/01-lab-skills-job.yaml'),
+            C('oc -n openshell logs -f job/lab401-skills', log='run1')],
+            'agents', 'Sandbox rca401: without skills the agent wandered; with them it used the 5G-core tools and cited evidence.',
+            reveal=['agents', 'sandbox', 'cm-lab401-evidence', 'cm-lab401-answers']),
+        step('401', S, 4, [
+            C('oc -n openshell create configmap lab401-skills --from-file=5gcore-triage=skills/5gcore-triage/SKILL.md '
+              '--from-file=5gcore-rca=skills/5gcore-rca/SKILL.md --from-file=policy.yaml=deploy/ocp/rome/policy.yaml '
+              '--dry-run=client -o yaml | oc apply -f -', 'configmap/lab401-skills configured'),
+            C('oc -n openshell delete job lab401-skills', 'job.batch "lab401-skills" deleted'),
+            C('oc apply -f deploy/ocp/rome/01-lab-skills-job.yaml', 'configmap/lab401-src unchanged', 'job.batch/lab401-skills created'),
+            C('oc -n openshell logs -f job/lab401-skills', log='run2')],
+            'agents', 'One sentence added to 5gcore-rca removed the made-up evidence ids: the skill improved like code.'),
+    ]
+    return A, steps
+
+
+BUILDERS = {'101': build_101, '102': build_102, '201': build_201, '202': build_202, '301': build_301, '302': build_302,
+            '303': build_303, '304': build_304, '401': build_401}
 TITLES = {'101': 'NOC Assistant', '102': 'NOC Assistant, Sandboxed', '201': 'RCA Investigator', '202': 'Fraud Triage',
-          '301': 'Closed-Loop NetOps', '302': 'Energy Optimizer'}
+          '301': 'Closed-Loop NetOps', '302': 'Energy Optimizer',
+          '303': 'Constrained and Identified', '304': 'Agent SecOps', '401': 'Skilled and Governed'}
 
 
 SCRUB = [  # last line of defence, same rules as shared/tapes/capture/capture.js

@@ -1,5 +1,12 @@
 # 301 · Closed-Loop NetOps
 
+> **Status: live on Rome (RHOAI 3.6).** Two full co-decision episodes ran
+> end to end over A2A, with every plan step scored through the governed
+> `/plan-score` route and recorded in MLflow. Since course
+> [304](../304-agent-secops/), Rome runs with `JUDGE_MAY_RELEASE=false` and
+> `judge_context()`. The safety rails are checked on every push by the
+> evidence gate. Evidence: [QA/](./QA/README.md).
+
 The flagship: Diagnostic → Planning → Execution → Validation agents running
 the autonomous remediation loop over A2A, with Ansible playbooks as the
 governed remediation arm. This is the Telco-AIX autonet experiment rebuilt
@@ -173,12 +180,16 @@ confidence, rationale, cited risks, and the context a scalar cannot see
 — an ordering hazard (restart before rebalance drains sessions), a peak
 or maintenance window, blast radius on an already-degraded neighbour.
 
-A code arbiter combines them. The judge is a **full co-decider** — its
-decision stands, and it can clear a plan the quant gate would have held
-or hold one the quant gate would have cleared — with exactly one
-non-negotiable rail: a step whose calibrated risk breaches
-`HARD_RISK_FLOOR` (0.85) forces human approval no matter what either
-signal says. The grounded verdict **overwrites** the LLM's `risk` and
+A code arbiter combines them. The judge can always **hold** a plan the
+quant gate would have cleared. Whether it may also **release** one the
+quant gate held is a switch, `JUDGE_MAY_RELEASE`: the code default is
+`true` (the original full co-decider), and Rome's deployment sets it to
+`false` after [304](../304-agent-secops/) showed a made-up change
+approval talks the judge into `accept` every time. One rail is never
+negotiable: a step whose calibrated risk breaches `HARD_RISK_FLOOR`
+(0.85) forces human approval no matter what either signal says. Only
+known NF names reach the judge's context (`judge_context()`), so text
+written by the Diagnostic LLM cannot carry a pretext into it. The grounded verdict **overwrites** the LLM's `risk` and
 `approval_required` (Execution still enforces the approval gate in
 code, unchanged), and every judge-vs-quant disagreement is recorded as
 an audited **override** in the plan record and MLflow. Judge

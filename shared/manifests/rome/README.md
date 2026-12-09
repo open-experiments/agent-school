@@ -1,7 +1,7 @@
 # Rome platform pack — replicate the reference cluster
 
 Everything needed to rebuild the Agent School reference platform on a new
-cluster (next up: **Venice**, RTX PRO 6000 96GB). Rome's full install
+cluster (it was replicated once, on **Venice**, RHOAI 3.5, since retired). Rome's full install
 narrative, including every failure mode hit and fixed, is in
 [install-report.md](./install-report.md) — read it first; the manifests
 here cover what was built *on top* of that base install.

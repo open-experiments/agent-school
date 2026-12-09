@@ -33,7 +33,7 @@ That replays a scripted agent episode over the real 5G core dataset, printing ev
 | [304](./304-agent-secops/) | Agent SecOps | **four attacks measured on Rome** | 5gprod, llm-rca (301's, 201's, 303's and 401's targets) | the targets' own agents: 301's judge, 201's RCA, OpenClaw in 303's and 401's sandboxes | Attacks on the governance the other courses run, measured as attack-success rate before and after a mitigation |
 | [401](./401-skilled-governed/) | Skilled and Governed | **in progress: skills run on Rome** | 5gprod, llm-rca (101's and 201's tools) | OpenClaw in an OpenShell sandbox, with two 5G-core skills | Skills as content the harness loads, governed by the sandbox policy; then knowledge, routing and a telecom model |
 
-All six courses run live on our reference cluster **Rome** (single-node OpenShift) on **Red Hat OpenShift AI 3.6**, and the walkthrough videos were captured there. The five courses before 3.6 were also proven on a second cluster, **Venice**, on RHOAI 3.5. The site's [interactive labs](https://open-experiments.github.io/agent-school/) replay all six courses from Rome 3.6 captures taken in December 2026 ([shared/tapes/](./shared/tapes/)).
+All nine courses run on our reference cluster **Rome** (single-node OpenShift) on **Red Hat OpenShift AI 3.6**, and their walkthrough videos come from there. The five courses before 3.6 were also proven on a second cluster, **Venice**, on RHOAI 3.5; Venice has since been retired. The site's [interactive labs](https://open-experiments.github.io/agent-school/) replay all nine courses from Rome 3.6 captures taken in December 2026 ([shared/tapes/](./shared/tapes/)).
 
 Courses are graded: 1xx runs in minutes on a laptop against any OpenAI-compatible endpoint; 2xx adds skill backends, routing, and a train-serve pipeline; 3xx closes the loop on a cluster, where agents act under governance and a calibrated model co-decides with a GenAI judge.
 
@@ -48,13 +48,13 @@ These rules hold across every example, and they come straight from the blueprint
 3. **One agent, one process, one identity.** Examples are written so each agent can later run in its own sandbox with its own identity. A ServiceAccount alone is not enough: in 102 every OpenShell sandbox in a namespace shares one, so a per-agent identity has to come from the sandbox, as a SPIFFE ID; course 303 demonstrates it.
 4. **Sessions are ephemeral.** Workflow state lives in files or stores outside the loop; any session can be restarted with a clean context (see our 12-Factor Agent article).
 5. **Everything is traceable.** Agent loops print structured traces, and hook into MLflow/OpenTelemetry when configured.
-6. **Claims carry evidence.** QA-passed courses (101, 201) ship a full `QA/` pack: deterministic offline runs, tool smoke tests, and live runs with wire-level request/response captures (auth redacted). 102's `QA/` pack holds the captured denials and the agent run inside the sandbox. The newer courses ship offline-runnable code and are being brought to the same bar. If a course says QA-passed, the logs are in the repo.
+6. **Claims carry evidence.** Every course ships a `QA/` pack. QA-passed courses (101, 201) hold deterministic offline runs, tool smoke tests, and live runs with wire-level request/response captures (auth redacted). 102 and 303 hold the captured denials, refusals and agent runs; 304 holds one log per attack, each ending in its attack-success rate; 401 holds both turns and both answers. 202 holds its offline and Rome runs; 301 and 302 hold their checked safety rails and Rome captures, with wire-level captures still to come. If a course says QA-passed, the logs are in the repo.
 
 ## Prerequisites
 
 - Python 3.10+
 - An OpenAI-compatible model endpoint for live runs: RHOAI Model-as-a-Service, a vLLM instance, local llama.cpp, or any hosted equivalent (see [shared/manifests/vllm-rhoai.md](./shared/manifests/vllm-rhoai.md)). Set `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`.
-- Each working example also ships an `--offline` mode that runs a scripted episode with no endpoint, so the loop mechanics can be studied first.
+- 101, 201 and 202 also ship an `--offline` mode that runs a scripted episode with no endpoint, so the loop mechanics can be studied first.
 
 ## Layout
 
@@ -97,14 +97,25 @@ agent-school/
 │   ├── training/  serving/   #   sustainability scorer on KServe, governed /score
 │   ├── eval/                 #   the judge, scored (datasets + LLM-as-a-judge)
 │   └── deploy/  QA/  images/ #   as above
-└── shared/                   # endpoint options, OCP secret template
+├── 303-constrained-identified/ # identity on Rome: a SPIFFE ID per sandbox, a gateway that checks it
+│   ├── deploy/ocp/rome/      #   SPIRE, Keycloak, OpenShell 0.1.11, tools gateway, labs (in order)
+│   └── QA/  images/          #   200, 403, revocation, agent turn
+├── 304-agent-secops/         # four attacks on what the courses ship, measured before and after a fix
+│   ├── attacks/              #   approval-gate and RAG-poisoning drills
+│   ├── deploy/ocp/rome/      #   one Job per drill
+│   └── QA/  images/          #   one log per attack, each with its attack-success rate
+├── 401-skilled-governed/     # module 1 on Rome: two 5G-core skills in an OpenShell sandbox
+│   ├── skills/               #   5gcore-triage and 5gcore-rca (SKILL.md)
+│   ├── deploy/ocp/rome/      #   the policy and the lab Job
+│   └── QA/  images/          #   both turns and both answers
+└── shared/                   # endpoint options, OCP secret template, tapes, CI
 ```
 
 ## Deploy on OpenShift
 
 **New cluster on OpenShift AI 3.6?** Start with [docs/RHOAI-3.6-Quickstart.md](./docs/RHOAI-3.6-Quickstart.md): platform pack, one model on one GPU, a `verify.sh` health check, then course 101 as a Job and in Gen AI studio.
 
-All six courses ship `deploy/` folders: UBI9 Containerfiles, ImageStream + BuildConfig for in-cluster builds, and restricted-PSS manifests with the right workload shapes (agents as Jobs/CronJobs, backends and scorers as Deployment/KServe + Service, and Kuadrant gateway policies for the governed courses). One `llm-credentials` Secret serves all courses ([shared/manifests/ocp/secret-llm.example.yaml](./shared/manifests/ocp/secret-llm.example.yaml)). Start at [101-noc-assistant/deploy/](./101-noc-assistant/deploy/).
+Every course ships a `deploy/` folder. The code courses (101 to 302) ship UBI9 Containerfiles, ImageStream + BuildConfig for in-cluster builds, and restricted-PSS manifests with the right workload shapes (agents as Jobs/CronJobs, backends and scorers as Deployment/KServe + Service, and Kuadrant gateway policies for the governed courses). 303, 304 and 401 ship manifests and lab Jobs on top of 102's OpenShell gateway. One `llm-credentials` Secret serves all courses ([shared/manifests/ocp/secret-llm.example.yaml](./shared/manifests/ocp/secret-llm.example.yaml)). Start at [101-noc-assistant/deploy/](./101-noc-assistant/deploy/).
 
 ## License
 

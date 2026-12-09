@@ -1,5 +1,7 @@
 # Venice student accounts — limited to `agent-school`
 
+> **Historical.** Venice (RHOAI 3.5) was retired in December 2026; this is kept as a record. The live reference cluster is Rome, RHOAI 3.6.
+
 Five sandboxed learner accounts (`student1..student5`) for the Venice
 reference cluster: htpasswd logins, the built-in `edit` role bound only
 inside the `agent-school` namespace, namespace guardrails so experiments

@@ -1,0 +1,59 @@
+{
+ "output": "401-skilled-governed/images/401-skilled-governed.mp4",
+ "course": {
+  "banner": "401 · Skilled and Governed — Module 1: Skills",
+  "footer": "Agentic AI Stack · captured live on the Rome reference cluster · Red Hat OpenShift AI 3.6"
+ },
+ "scenes": [
+  {
+   "type": "title",
+   "title": "The problem: an agent that improvises its method",
+   "subtitle": "Give a capable agent tools and a question, and it picks its own approach each time. Two runs, two methods, two conclusions. A NOC cannot review, repeat or improve that.",
+   "say": "Give a capable agent good tools and a hard question, and it will choose its own way to answer, a different way each time. Two runs, two methods, two conclusions. A network operations team cannot review that, repeat it, or improve it. Course four-oh-one, module one, writes the method down, as skills."
+  },
+  {
+   "type": "title",
+   "title": "Inside the machine: two skills, one sandbox, reach by binary",
+   "subtitle": "5gcore-triage and 5gcore-rca are SKILL.md files: the order of work, the tools, the one URL each may reach. OpenClaw loads them in an OpenShell sandbox whose policy allows exactly what they name.",
+   "say": "Here is the idea. Two skills, triage and root-cause analysis, written as plain markdown files: the order of work, the tools to use, when to stop, and the one address each may reach. OpenClaw loads them inside an OpenShell sandbox, and the sandbox policy allows exactly what the skills name, and nothing more."
+  },
+  {
+   "type": "tab",
+   "step": 1,
+   "tab": "Solution shape — the rca401 sandbox and what it may reach",
+   "image": "401-skilled-governed/images/architecture.png",
+   "caption": "node may reach 101's two MCP servers; curl may reach 201's knowledge service, read-only; the MaaS key is added at egress. Modules 2 to 4 come next.",
+   "say": "The policy is written per binary. Node, which runs the M C P client, may reach the telemetry and runbook servers. Curl may reach the knowledge service, read only. The model key is added at the boundary, as in one-oh-two. Knowledge, routing and a domain model are the next modules."
+  },
+  {
+   "type": "tab",
+   "step": 2,
+   "tab": "Web terminal · the plain turn — no skills",
+   "image": "401-skilled-governed/images/portal/plain.jpg",
+   "caption": "0 skills visible. No 5G-core tool calls, 0 evidence ids. Its conclusion: \"the 5G core is not present on this host\".",
+   "say": "First, the agent with no skills. It sees zero skills, makes no calls to the 5G core tools, and investigates the sandbox it runs in instead. Its conclusion: the 5G core is not present on this host. It is fluent, and it is wrong about the question."
+  },
+  {
+   "type": "tab",
+   "step": 3,
+   "tab": "Web terminal · the skilled turn — same agent, two skills",
+   "image": "401-skilled-governed/images/portal/skilled.jpg",
+   "caption": "2 skills visible. Alerts, KPI summary, anomalies and runbooks, in order; REGISTRATION_STORM on AMF, ranked causes, evidence ids, a runbook step proposed, a case line written.",
+   "say": "Now the same agent, model, tools and question, with the two skills. It calls alerts, the K P I summary, anomalies and runbooks, in order. It finds the registration storm on the A M F, ranks the causes, cites evidence ids, proposes a runbook step without running it, and writes one line to its case log."
+  },
+  {
+   "type": "tab",
+   "step": 4,
+   "tab": "Web terminal · run 2 — a skill improves like code",
+   "image": "401-skilled-governed/images/portal/boundary.jpg",
+   "caption": "Run 1 also cited made-up ids. One sentence added to 5gcore-rca removed them. No real key in the sandbox; curl to the internet refused; node to the knowledge service denied.",
+   "say": "Run one also cited some ids it had made up. One sentence added to the root-cause skill fixed that in run two: a skill is content, and it improves by review, like code. And the boundary held throughout. No real key in the sandbox, curl to the internet refused, and node refused at the knowledge service, because only curl was named."
+  },
+  {
+   "type": "title",
+   "title": "401, module 1: the method is written down, and bounded",
+   "subtitle": "The skill made the investigation repeatable; the policy made it bounded. Next: case memory and topology, routing, and a domain model. Every result is in the course's QA folder.",
+   "say": "So that's module one. The skill made the investigation repeatable, and the policy kept it bounded to exactly what the skill names. Next come knowledge, routing and a domain model. Every result is in the course's Q A folder. Thanks for watching."
+  }
+ ]
+}

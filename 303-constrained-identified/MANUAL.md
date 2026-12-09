@@ -4,6 +4,21 @@ A step-by-step guide for giving each OpenShell sandbox its own cryptographic ide
 
 Every step has three parts: **Why** explains what the step is for, **Do** gives the exact action, and **Expect** gives the success signal. Run every command from `303-constrained-identified/deploy/ocp/rome/`.
 
+## Just look at it (no deployment needed)
+
+| What | Where |
+|---|---|
+| The whole course, replayed | Course site, 303 card, **Open interactive lab** (recorded on Rome, RHOAI 3.6) |
+| The two sandboxes | RHOAI dashboard, AI hub, Agents: `sbx-a` and `sbx-b` (project `openshell-303`) |
+| Who may call the tool | AuthPolicy `noc-telemetry-by-sandbox` in `tools-303` |
+| Every lab's transcript | ConfigMaps `lab303-evidence`, `lab303-revocation-evidence`, `lab303-agent-evidence` in `openshell-303`; copies in [QA/](./QA/README.md) |
+
+## What you will build
+
+![Two sandboxes, one image and one policy, told apart by SPIFFE identity at the tool gateway](./images/architecture.png)
+
+Two sandboxes that differ only in their identity. SPIRE issues each one a SPIFFE ID, Keycloak trades it for a short-lived token, OpenShell's supervisor injects the token, and a Kuadrant AuthPolicy lets `sandbox-a` reach 101's telemetry tool and refuses `sandbox-b`. The agent never holds a credential, and the decision never consults the model.
+
 ## How a sandbox gets an identity
 
 ```mermaid

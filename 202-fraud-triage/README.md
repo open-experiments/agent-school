@@ -82,7 +82,7 @@ bridges the two: it downloads the registered version through the
 workspace-scoped tracking server (same header/token shims as every
 other Rome workload) and lands the artifact tree in the cluster MinIO.
 A custom MLServer ServingRuntime — stock UBI9 Python, pip-at-startup,
-so Venice has no custom image to mirror — loads the MLflow pyfunc and
+so a new cluster has no custom image to mirror — loads the MLflow pyfunc and
 speaks the V2 inference protocol
 ([deploy/ocp/rome/serving.yaml](./deploy/ocp/rome/serving.yaml)):
 

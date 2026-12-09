@@ -1,21 +1,14 @@
-# 302 · QA Evidence Pack (in progress)
+# 302 · QA Evidence Pack
 
-The course is working and runs live on the Rome and Venice reference
-clusters — current evidence lives outside this folder: the narrated
-walkthrough ([../images/](../images/)), the RHOAI dashboard captures
-([../images/rhoai/](../images/rhoai/)), and the time-snapshotted Venice
-lab tape ([docs/portal/tapes/302-venice.json](../../docs/portal/tapes/302-venice.json)).
-This pack collects the wire-level evidence to bring 302 to the 101/201
-QA-passed bar; the matrix follows the 101 pattern, and every live run
-added here must include wire-level evidence.
-
-## Test matrix
+302 runs on Rome (RHOAI 3.6). It is an agent system on OpenShift (models,
+Llama Stack, Kueue and the Kuadrant gateway), so it has no offline episode to replay; its evidence is the
+captured cluster run and the deterministic rails, checked on every push.
 
 | # | Test | Evidence | Status |
 |---|------|----------|--------|
-| 1 | Deterministic offline / mock-loop run | log | pending |
-| 2 | Skill servers and backends invoked directly | log | pending |
-| 3 | Live agent run vs model endpoint | trace log + wire JSONL (LLM_WIRE_LOG) | pending |
-| 4 | External tool / model call traces (request + response bodies, auth redacted) | wire JSONL | pending |
+| 1 | Safety rails, without a cluster: `pre_gate()` (never sleep more than half the cells), `quant_gate()`, `arbitrate()` (dropped traffic over 2 % always rejected), `simulate()` | [`shared/ci/rails.py`](../../shared/ci/rails.py) against [`golden/302-rails.json`](../../shared/ci/golden/302-rails.json), in the evidence gate | pass |
+| 2 | Live run on Rome, captured | raw capture [`rome36-tape-302.json.gz`](../../shared/tapes/rome36-tape-302.json.gz), replayed as the [interactive lab](../../docs/portal/tapes/302-rome.json); walkthrough in [../images/](../images/) | pass |
+| 3 | Live agent run with wire-level captures (request and response bodies, auth redacted) | wire JSONL (`LLM_WIRE_LOG`) | pending |
 
-See ../../101-noc-assistant/QA/ for the reference pack format.
+See [101's pack](../../101-noc-assistant/QA/) for the full format. The
+Venice captures (RHOAI 3.5) were retired with that cluster.

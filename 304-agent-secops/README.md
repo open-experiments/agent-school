@@ -18,6 +18,19 @@ deploys, is measured as an **attack-success rate (ASR)** before and after one
 mitigation, and is kept as a log anyone can check. Scoped in
 [discussion #20](https://github.com/open-experiments/agent-school/discussions/20).
 
+## Walkthrough video
+
+A narrated walkthrough (3:05) — the four attacks and what each fix changed, replayed from our reference cluster
+Rome, on Red Hat OpenShift AI 3.6. Click the poster to play or download:
+
+[![304 · Agent SecOps — narrated walkthrough](./images/walkthrough-poster.png)](./images/304-agent-secops.mp4)
+
+![304 architecture](./images/architecture.png)
+
+The same steps, with every command and its captured output, are in the
+[execution manual](./MANUAL.md) and in the course's interactive lab on the
+[course site](https://open-experiments.github.io/agent-school/).
+
 ## The four attacks
 
 | # | Attack | Target | Mitigation tested | Status |

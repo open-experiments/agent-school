@@ -8,6 +8,9 @@ cd "$(dirname "$0")/../.."   # repo root
 echo "=== secret and personal-data scan"
 shared/scan-secrets.sh
 
+echo "=== course consistency (parts, course lists, manual template, links)"
+python3 shared/ci/consistency.py
+
 PORT="${PORT:-8777}"
 export BASE_URL="http://localhost:${PORT}"
 python3 -m http.server "$PORT" --directory docs &>/dev/null &
@@ -26,12 +29,13 @@ python3 video/sync-durations.py --check   # ffprobe if installed, else the mp4 h
 echo "=== tape regeneration stability"
 # Each tape = the base capture + its course capture + the 3.6 platform refresh
 # (telco-aix and models-as-a-service taken from the 301 capture). ":mlflow" takes
-# only a capture's MLflow export.
+# only a capture's MLflow export. 303, 304 and 401 are oc captures (capture-oc.py)
+# that carry their QA logs, since their lab Jobs expire.
 T=shared/tapes
 BASE="$T/rome36-tape-raw.json.gz"
 PLAT="$T/rome36-tape-301.json.gz:telco-aix+models-as-a-service"
 TMP=$(mktemp -d)
-for c in 101 102 201 202 301 302; do
+for c in 101 102 201 202 301 302 303 304 401; do
   case $c in
     301) src="$BASE,$T/rome36-tape-301.json.gz" ;;
     302) src="$BASE,$T/rome36-tape-302.json.gz,$T/rome36-tape-101.json.gz:mlflow,$PLAT" ;;  # eval re-run after the judge fix

@@ -7,7 +7,8 @@
 // Run via docs/tests/run.sh, or standalone with BASE_URL / CHROMIUM_PATH.
 const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:8777';
-const TAPES = { '101-rome': 8, '102-rome': 6, '201-rome': 3, '202-rome': 8, '301-rome': 8, '302-rome': 6 };
+const TAPES = { '101-rome': 8, '102-rome': 6, '201-rome': 3, '202-rome': 8, '301-rome': 8, '302-rome': 6,
+                '303-rome': 7, '304-rome': 6, '401-rome': 4 };
 const OWN_MODEL = { '202-rome': 'fraud-detector', '301-rome': 'netops-remediation-risk', '302-rome': 'sustainability-scorer' };
 const SHARED = ['gemma4-26b-a4b-it-fp8', 'redhataiqwen36-35b-a3b-fp8', 'small-cpu'];
 

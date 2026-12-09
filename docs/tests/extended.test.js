@@ -8,8 +8,8 @@
 // Run via docs/tests/run.sh, or standalone with BASE_URL / CHROMIUM_PATH.
 const { chromium } = require('playwright');
 const BASE = process.env.BASE_URL || 'http://localhost:8777';
-const TAPES = ['101-rome','102-rome','201-rome','202-rome','301-rome','302-rome'];
-const IDS = ['101','102','201','202','301','302'];
+const TAPES = ['101-rome','102-rome','201-rome','202-rome','301-rome','302-rome','303-rome','304-rome','401-rome'];
+const IDS = ['101','102','201','202','301','302','303','304','401'];
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ['--no-sandbox'] } : {});
@@ -95,7 +95,8 @@ const IDS = ['101','102','201','202','301','302'];
           archSrc: img && img.getAttribute('src'),
         };
       }, id);
-      const dir = { '101': '101-noc-assistant', '102': '102-noc-assistant-sandboxed', '201': '201-rca-investigator', '202': '202-fraud-triage', '301': '301-closed-loop-netops', '302': '302-energy-optimizer' }[id];
+      const dir = { '101': '101-noc-assistant', '102': '102-noc-assistant-sandboxed', '201': '201-rca-investigator', '202': '202-fraud-triage', '301': '301-closed-loop-netops', '302': '302-energy-optimizer',
+                    '303': '303-constrained-identified', '304': '304-agent-secops', '401': '401-skilled-governed' }[id];
       const okLinks = st.links.length === 4
         && st.links[0].endsWith(`/tree/main/${dir}`)
         && st.links[1].includes(`${dir}.mp4`)
@@ -122,7 +123,7 @@ const IDS = ['101','102','201','202','301','302'];
       }, id);
       if (!opened) { kOk = false; kBad += id + ' '; }
     }
-    check('X2 keyboard Enter opens all 6 cards', kOk, kBad);
+    check('X2 keyboard Enter opens all 9 cards', kOk, kBad);
     // noopener discipline on all target=_blank links
     const blank = await page.evaluate(() => [...document.querySelectorAll('a[target="_blank"]')].filter(a => !(a.getAttribute('rel') || '').includes('noopener')).length);
     check('X2 all target=_blank carry noopener', blank === 0, `missing=${blank}`);

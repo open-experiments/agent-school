@@ -10,10 +10,11 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
 
   // F1: card durations
   const lens = await page.$$eval('#cardgrid .card .len', els => els.map(e => e.textContent.trim()));
-  const expect = { '101': '▶ 5:28', '102': '▶ 3:03', '201': '▶ 3:33', '202': '▶ 3:03', '301': '▶ 2:51', '302': '▶ 2:48' };
+  const expect = { '101': '▶ 5:28', '102': '▶ 3:03', '201': '▶ 3:33', '202': '▶ 3:03', '301': '▶ 2:51', '302': '▶ 2:48',
+                   '303': '▶ 2:55', '304': '▶ 3:05', '401': '▶ 2:15' };
   const ids = await page.$$eval('#cardgrid .card .badge', els => els.map(e => e.textContent.trim().split(' ')[0]));
   ids.forEach((id, i) => check(`F1 duration ${id}`, lens[i] === expect[id], `got "${lens[i]}"`));
-  check('six course cards', ids.join(',') === '101,102,201,202,301,302', ids.join(','));
+  check('nine course cards', ids.join(',') === '101,102,201,202,301,302,303,304,401', ids.join(','));
   const tiles = await page.$$eval('#newgrid .ntile', els => els.length);
   check('RHOAI 3.6 section has six tiles', tiles === 6, `count=${tiles}`);
   const fold0 = await page.evaluate(() => ({ open: document.getElementById('rhoai36fold').open, tileShown: document.querySelector('#newgrid .ntile').checkVisibility() }));
@@ -110,7 +111,7 @@ const BASE = process.env.BASE_URL || 'http://localhost:8777';
   check('R7 scoreline matches RoadMap.md ledger', tally.rows === 13
     && JSON.stringify(tally.shown) === JSON.stringify([tally.covered, tally.strong, tally.partial, tally.skipped]), JSON.stringify(tally));
   const later = await page.$$eval('#later li', els => els.length);
-  check('R6 other candidates listed', later === 4, `count=${later}`);
+  check('R6 other candidates listed', later === 2, `count=${later}`);
   const strip = await page.evaluate(() => { window.show('courses'); return document.getElementById('nextitems').textContent.includes('Skills · runs on Rome') && document.getElementById('courselist').style.display !== 'none'; });
   check('R6 courses view restored with next-strip', strip);
 
