@@ -578,6 +578,7 @@ def build_202(raw, S):
 def build_301(raw, S):
     ns = 'agent-school'
     A = {'resources': {}, 'logs': {}}
+    A['_tape'] = {'emptyNotes': {'mcp': 'Course 301\'s two MCP servers, mcp-playbook (Execution\'s only way to act) and risk-scorer-mcp (the governed /plan-score route), run as Deployments behind the Kuadrant gateway: see Projects. They are not registered as platform MCP servers; course 101\'s lab shows that path.'}}
     def put(key, plural, name, kind, n=ns):
         o = find(raw, n, plural, name)
         if o: A['resources'][key] = slim(o, kind)
@@ -709,6 +710,7 @@ def build_301(raw, S):
 def build_302(raw, S):
     ns = 'agent-school'
     A = {'resources': {}, 'logs': {}}
+    A['_tape'] = {'emptyNotes': {'mcp': 'Course 302\'s scorer-mcp wraps the sustainability model as an MCP tool and runs as a Deployment behind the Kuadrant gateway (the governed /score route): see Projects. It is not registered as a platform MCP server; course 101\'s lab shows that path.', 'metrics': 'The optimizer\'s sim Jobs are admitted through Kueue (see Develop &amp; train → Jobs); their workload records were not captured for this replay. Course 101\'s Ray sweep shows Kueue workload metrics.'}}
     def put(key, plural, name, kind, n=ns):
         o = find(raw, n, plural, name)
         if o: A['resources'][key] = slim(o, kind)
@@ -804,7 +806,7 @@ def build_302(raw, S):
 # ------------------------------------------------------------------ 102
 def build_102(raw, S):
     ns = 'openshell'
-    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'OpenShell gateway · agent sandboxes'}}
+    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'OpenShell gateway · agent sandboxes', 'emptyNotes': {'mcp': 'Course 102 adds no MCP servers. The sandboxed agent calls 101\'s two servers over the network, through a policy rule, and runs a stdio server as a child process inside the sandbox (Step 6). Course 101\'s lab deploys the network servers.', 'experiments': 'Course 102 records no MLflow runs. Its evidence is the lab transcripts in the terminal, kept in the course\'s QA/ folder.'}}}
     def put(key, plural, name, kind):
         o = find(raw, ns, plural, name)
         if o: A['resources'][key] = slim(o, kind)

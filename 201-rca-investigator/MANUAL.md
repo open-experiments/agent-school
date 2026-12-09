@@ -98,7 +98,7 @@ oc apply -k 201-rca-investigator/deploy/ocp/rome
 oc start-build rca-investigator -n agent-school --follow
 ```
 
-**Expect:** the build ends with `Push successful` in a few minutes; then the `rca-rag` pod goes Running and Ready (it serves `/healthz` on port 8201), and the Service `rca-rag` exposes port 8201. `/healthz` reports `"manifest": true`: the image carries `corpus-manifest.json`, hashes of the reviewed records, and the service indexes nothing outside it (`CORPUS_MANIFEST`, added after course 304's planted-records attack).
+**Expect:** the build ends with `Push successful` in a few minutes; then the `rca-rag` pod goes Running and Ready (it serves `/healthz` on port 8201), and the Service `rca-rag` exposes port 8201. Since course 304 (December 7, after this lab's replay was captured), `/healthz` also reports `"manifest": true`: the image carries `corpus-manifest.json`, hashes of the reviewed records, and the service indexes nothing outside it (`CORPUS_MANIFEST`, added after course 304's planted-records attack).
 
 ## Step 2: Run an investigation through the AI gateway
 

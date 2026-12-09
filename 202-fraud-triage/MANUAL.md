@@ -137,7 +137,7 @@ oc logs -f job/import-fraud-pipeline -n agent-school
 
 **Expect:** the import log prints the pipeline id, version, and `RUN_ID`. Watch the run in the dashboard: Develop & train, Pipelines, Runs. On Rome it went green (11/11 nodes) in about 6 minutes; the `evaluate` step reports fraud precision 0.996 and recall 0.999 on 300,000 held-out rows, and `register` writes a version of `revassurance-fraud-brf` (a new version on every run that trains).
 
-**Re-running?** The pipeline already exists, so the import uploads a new version named by the upload time. KFP also reuses cached step outputs when inputs are unchanged, so a re-run goes green in a minute without training. To train again, set `ENABLE_CACHING=false` in the Job's env: the script then compiles the pipeline with caching off.
+**Re-running?** The pipeline already exists, so the import uploads a new version named by the upload time. KFP also reuses cached step outputs when inputs are unchanged, so a re-run goes green in a minute without training. To train again, set `ENABLE_CACHING=false` in the Job's env: the script then compiles the pipeline with caching off. Each run's register step adds a model version (Rome's replay shows version 3); Step 5 still stages version 1, the first one registered, because [`serving/stage_model.py`](./serving/stage_model.py) pins it.
 
 ## Step 5: Stage the registered model to MinIO
 

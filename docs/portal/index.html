@@ -333,7 +333,7 @@ function render(){
       h+=names.length?names.map(esc).join('<br>'):'(objects appear as you run steps)';h+='</td></tr></table><div class="pagefoot">1 - 1 of 1</div>';}}
   if(page==='agents'){h='<h1>Agents</h1>'+crumb(page)+note(page);
     const ag=A.agents||[];
-    if(!ag.length)h+='<div class="empty">No agents are registered in this course\'s project.<br>Course 102\'s lab runs a sandboxed agent that appears here.</div>';
+    if(!ag.length)h+='<div class="empty">'+((TAPE.emptyNotes||{}).agents||'This page lists sandboxed agents. This course\'s agents run as ordinary Jobs or Deployments (see Develop &amp; train → Jobs, and Projects).<br>Course 102\'s lab runs a sandboxed agent that appears here.')+'</div>';
     else if(!vis('agents'))h+='<div class="empty">The sandboxed agent appears after its step runs.</div>';
     else{h+='<table><tr><th>Agent</th><th>Project</th><th>Runtime</th><th>Status</th></tr>'+ag.map(a=>'<tr><td><b>'+esc(a.name)+'</b><div class="sub">'+esc(a.desc||'')+'</div></td><td>'+esc(a.namespace)+'</td><td class="mono">'+esc(a.runtime||'')+'</td><td>'+lbl(a.ready,'Running','Not ready')+'</td></tr>').join('')+'</table>';}}
   if(page==='models'){
@@ -406,7 +406,7 @@ function render(){
   if(page==='metrics'){h='<h1>Workload metrics</h1>'+crumb(page)+note(page);
     h+='<div class="toolbar"><span>Project:</span><span class="sel">'+esc(TAPE.project||'agent-school')+' ▾</span></div>';
     const rj=A.resources['rayjob'],wl=A.resources['kueue-workload'];
-    if(!rj)h+='<div class="empty">This course\'s workloads run as one-shot Jobs (see Develop &amp; train → Jobs).<br>Kueue queue metrics are exercised by course 101\'s Ray sweep.</div>';
+    if(!rj)h+='<div class="empty">'+((TAPE.emptyNotes||{}).metrics||'This course\'s workloads run as one-shot Jobs (see Develop &amp; train → Jobs).<br>Kueue queue metrics are exercised by course 101\'s Ray sweep.')+'</div>';
     else if(!vis('rayjob'))h+='<div class="empty">Kueue-admitted workloads appear after Step 7.</div>';
     else{h+='<table><tr><th>Workload</th><th>Type</th><th>Local queue</th><th>Cluster queue</th><th>Status</th></tr>';
       if(wl)h+='<tr><td class="mono">'+esc(wl.metadata.name)+'</td><td>RayJob</td><td>agent-school-queue</td><td>default</td><td><span class="lbl ok">Admitted</span></td></tr>';
