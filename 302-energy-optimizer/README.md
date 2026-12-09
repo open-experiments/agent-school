@@ -162,7 +162,8 @@ scorer and co-decides with a hard QoS rail, every quant-vs-judge
 disagreement recorded as an audited override. And the judge is itself
 evaluated as platform data: a curated eight-case dataset, a
 `verdict-groundedness` LLM-as-a-judge on the cluster's own model
-endpoint, and an evaluation run scoring decision-correctness 0.75,
-groundedness 0.875, and QoS-safety 0.875 — the two failures caught
-being exactly the failure modes the design predicted. All snapshots
+endpoint. On RHOAI 3.6 the evaluation scores decision-correctness
+0.875, groundedness 1.0 and QoS-safety 1.0. The first run, on RHOAI 3.5
+early access, scored 0.75, 0.875 and 0.875, and the two failures
+it caught were exactly the failure modes the design predicted. All snapshots
 are live captures — no mockups.

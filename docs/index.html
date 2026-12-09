@@ -238,7 +238,7 @@
         <h2 class="big">The platform now does the agent plumbing</h2>
         <span class="toggle" aria-hidden="true"></span>
       </summary>
-      <p class="sub">Every course was re-run on 3.6. The agents got smaller, because keys, tools, sandboxes and
+      <p class="sub">Every course runs on 3.6. The agents got smaller, because keys, tools, sandboxes and
         traces moved into the platform. Each tile links to the files that prove it.</p>
       <figure class="plat">
         <svg viewBox="0 0 1040 330" role="img" aria-label="How an agent uses RHOAI 3.6: model access through MaaS, tools through the MCP gateway, runs in a sandbox, traced to MLflow">
@@ -283,7 +283,7 @@
   <section class="pad" id="courselist">
     <div class="wrap">
       <p class="sec-head">The curriculum</p>
-      <h2 class="big">From a single agent to a governed, self-deciding loop</h2>
+      <h2 class="big">From a single agent to a governed loop, then identified, attacked and skilled</h2>
       <p class="sub">Each course adds one return on the same platform investment: the harness grows, the
         platform does the heavy lifting. Open a course for the problem, the walkthrough, the code and the lab.</p>
       <div class="grid" id="cardgrid"></div>
@@ -358,7 +358,7 @@
       <p class="sec-head">Working-group kickoff deck</p>
       <h2 class="big">The plan in nine slides</h2>
       <p class="sub">Presented to the working group (Red Hat, AT&amp;T, Microsoft Azure, AMD) in November 2026.
-        Partner lanes, owners and dates are candidates for the group to confirm.
+        Partner lanes, owners and dates are candidates for the group to confirm. The deck is kept as presented, except slide 2 (status, updated December 2026): since then 303, 304 and 401 Module 1 have shipped, and Venice has been retired.
         <a href="https://github.com/open-experiments/agent-school/tree/main/docs/roadmap" target="_blank" rel="noopener">Sources and build ↗</a></p>
       <div class="viewer" id="viewer" tabindex="0" aria-label="Kickoff deck slide viewer. Use the arrow keys to move between slides.">
         <img id="slideimg" src="roadmap/web/slide-01.jpg" alt="Slide 1" loading="lazy" width="1280" height="720" onclick="slideTo(1)"/>
@@ -377,7 +377,7 @@
       <p class="sec-head">Also on the roadmap</p>
       <h2 class="big">Candidates in the shipped grades</h2>
       <p class="sub">Proposed in the <a href="https://github.com/open-experiments/agent-school/discussions" target="_blank" rel="noopener">discussions</a>
-        and scoped in RoadMap.md. 303 is in progress; the others are unscheduled.</p>
+        and scoped in RoadMap.md. Both are unscheduled.</p>
       <ul class="later" id="later"></ul>
     </div>
   </section>
@@ -431,7 +431,7 @@ const COURSES=[
   desc:"A research agent that turns an anomaly into an evidenced root-cause report. It retrieves correlated logs and metrics from a RAG backend, routes cheap steps to a small model, and every run is scored on its trace.",
   tags:["Two-phase loop","RAG backend","Model routing","MaaS","AgentOps scorers"],
   problem:"Detecting an anomaly is the easy half. The expensive half is the war-room: hours of senior-engineer time arguing about root cause while Mean-Time-To-Repair (MTTR) runs and SLA credits accrue. Closing it takes a defensible root-cause explanation grounded in the actual evidence, not a plausible-sounding guess.",
-  solution:"A two-phase agent retrieves correlated evidence from a <a href='https://developers.redhat.com/articles/2026/07/20/architect-open-blueprint-cloud-native-ai-agents' target='_blank' rel='noopener'>pattern-2</a> RAG skill backend (a skill served as its own service, not an in-process shim), then writes a report where every claim cites an evidence id. It investigates with Gemma 4 and writes with Qwen3.6, one GPU each, behind the same MaaS URL; on Rome an AI gateway in front serves its short turns from a CPU model. One trace per run, with five scores from a review job (four plain code checks and one advisory LLM judge) in MLflow's Quality view."},
+  solution:"A two-phase agent retrieves correlated evidence from a <a href='https://developers.redhat.com/articles/2026/07/20/architect-open-blueprint-cloud-native-ai-agents' target='_blank' rel='noopener'>pattern-2</a> RAG skill backend (a skill served as its own service, not an in-process shim) that indexes only reviewed records, then writes a report where every claim cites an evidence id. It investigates with Gemma 4 and writes with Qwen3.6, one GPU each, behind the same MaaS URL; on Rome an AI gateway in front serves its short turns from a CPU model. One trace per run, with five scores from a review job (four plain code checks and one advisory LLM judge) in MLflow's Quality view."},
  {id:"202",dir:"202-fraud-triage",title:"Fraud Triage",len:"3:03",flag:false,
   desc:"A decision agent that consumes a trained fraud model as a tool, gathers evidence, and routes to a human-approval gate. Classic ML and an agent, each doing what it does best.",
   tags:["LangGraph","ML Pipelines","KServe","Human-in-the-loop","Model Registry"],
@@ -441,7 +441,7 @@ const COURSES=[
   desc:"Diagnostic, Planning, Execution and Validation agents run an autonomous remediation loop over A2A, with Kuadrant-governed actuation. The plan is grounded in a quant + qual co-decision.",
   tags:["LangGraph","A2A","A2A template","Kuadrant gateway","quant+qual","MLflow"],
   problem:"Every minute of a degraded 5G core burns money — SLA penalties, escalations, churn — so the ROI of closing the remediation loop is measured in MTTR. It is also where agentic AI gets dangerous: an agent that can run playbooks against a live core is the highest-scrutiny component in the system, and a plan approved on a language model's fluent-but-uncalibrated say-so is not enough.",
-  solution:"Four ephemeral workers run in a strict hierarchy, each with its own MaaS key. Everything they know lives in an external state store, and everything they say crosses A2A. Execution can touch the core only through the Kuadrant MCP gateway and audited playbooks. The plan is co-decided by a calibrated remediation-risk model (reached only through the governed /plan-score route) and a GenAI judge, with one hard rail and every disagreement audited. A template track runs the same loop with Red Hat's A2A agent template, unmodified."},
+  solution:"Four ephemeral workers run in a strict hierarchy, each with its own MaaS key. Everything they know lives in an external state store, and everything they say crosses A2A. Execution can touch the core only through the Kuadrant MCP gateway and audited playbooks. The plan is co-decided by a calibrated remediation-risk model (reached only through the governed /plan-score route) and a GenAI judge, with one hard rail and every disagreement audited. On Rome the judge may hold a plan but not release one the risk model held, and only known NF names reach its context: course 304 showed a made-up approval otherwise talks it round. A template track runs the same loop with Red Hat's A2A agent template, unmodified."},
  {id:"302",dir:"302-energy-optimizer",title:"Energy Optimizer",len:"2:48",flag:true,
   desc:"An agent that proposes RAN cell-sleep windows, simulates them before acting, and emits a change plan only when a quant + qual co-decision clears the gate. Then it measures the GenAI judge itself.",
   tags:["Llama Stack","JAX + Kueue","KServe","Kuadrant","MLflow GenAI eval"],
@@ -512,7 +512,7 @@ const ROADMAP={
  courses:[
   {id:"Module 1",title:"Skills",status:"runs on Rome",
    rows:"row 11 (skills)",
-   desc:"Two 5G-core skills, triage and root-cause analysis, as SKILL.md files loaded by OpenClaw in an OpenShell sandbox. The sandbox policy allows exactly the tools and the knowledge service they name. With the skills the agent investigates and cites evidence; without them it never calls a telemetry tool.",
+   desc:"Two 5G-core skills, triage and root-cause analysis, as SKILL.md files loaded by OpenClaw in an OpenShell sandbox. The sandbox policy allows exactly the tools and the knowledge service they name. With the skills the agent investigates and cites evidence the same way every run; without them it picks its own method, and two runs reached different conclusions.",
    tags:["SKILL.md","OpenClaw","OpenShell policy","Cited evidence"]},
   {id:"Module 2",title:"Knowledge",status:"partly running",
    rows:"row 11 (knowledge), touches 5",

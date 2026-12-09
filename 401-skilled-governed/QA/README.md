@@ -38,4 +38,6 @@ behind it."* Only the skill allowlist changes.
 
 - Modules 2 to 4: case memory over 301's episodes, topology retrieval,
   routing, the domain model.
-- A walkthrough video and an interactive lab.
+
+The walkthrough video and the interactive lab replay these logs; see the
+[course README](../README.md).

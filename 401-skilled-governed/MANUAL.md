@@ -79,7 +79,7 @@ oc -n openshell logs -f job/lab401-skills
 **Expect** (about 7 minutes):
 
 - `### 2`: three policy versions load: `node` to each MCP server, `curl` to the knowledge service.
-- `### 4-plain`: `0 skills visible to the model`. The agent does not use the telemetry tools and answers about the sandbox host instead.
+- `### 4-plain`: `0 skills visible to the model`. The agent picks its own method: in one captured run it investigated the sandbox host instead of the 5G core, in the other it used the telemetry tools and reached a different conclusion (SMF session failure).
 - `### 4-skilled`: `2 skills visible`. Tool calls to alerts, KPI summary, anomalies and runbooks; evidence ids (`alert-0`, `amf-…`) in the answer; a case line written to `/sandbox/rca/cases.md`.
 - `### 5`: only the `openshell:resolve...` placeholder; no real key.
 - `### 6`: `curl` to the internet is refused, and `node` to the knowledge service is denied: the policy grants each binary only what the skill named.

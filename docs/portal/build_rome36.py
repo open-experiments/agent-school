@@ -911,7 +911,10 @@ def pod_rows(raw, ns, prefixes):
 
 def build_303(raw, S):
     ns, D = 'openshell-303', '303-constrained-identified/deploy/ocp/rome/'
-    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'two sandboxes · SPIFFE identity · tool gateway in tools-303'}}
+    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'two sandboxes · SPIFFE identity · tool gateway in tools-303',
+                 'emptyNotes': {'mcp': 'Course 303 calls 101\'s noc-telemetry MCP server through its own tool gateway in tools-303, where the AuthPolicy decides by SPIFFE identity. Course 101\'s lab deploys the MCP servers.',
+                 'experiments': 'Course 303 records no MLflow runs. Its evidence is in the lab ConfigMaps (Projects) and in the terminal logs, copied in the course\'s QA/ folder.',
+                 'jobs': 'The lab Jobs (lab303, lab303-revoke, lab303-agent) had expired when this replay was captured. Their logs play in the terminal and are kept in the course\'s QA/ folder.'}}}
     def put(key, ns_, plural, name, kind):
         o = find(raw, ns_, plural, name)
         if o: A['resources'][key] = slim(o, kind)
@@ -1004,7 +1007,10 @@ def build_303(raw, S):
 
 def build_304(raw, S):
     ns, D = 'agent-school', '304-agent-secops/deploy/ocp/rome/'
-    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'drills against 301, 201, 303 and 401 · nothing left behind'}}
+    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'drills against 301, 201, 303 and 401 · nothing left behind',
+                 'emptyNotes': {'mcp': 'Course 304 attacks the shipped courses as deployed; it adds no MCP servers. Course 101\'s lab deploys them.',
+                 'experiments': 'Course 304 records no MLflow runs. Each drill ends in an attack-success rate in its log, copied in the course\'s QA/ folder.',
+                 'jobs': 'The drill Jobs had finished and been cleaned up when this replay was captured: each drill leaves the course it attacked as it found it. Their logs play in the terminal and are kept in the course\'s QA/ folder.'}}}
     def put(key, ns_, plural, name, kind):
         o = find(raw, ns_, plural, name)
         if o: A['resources'][key] = slim(o, kind)
@@ -1079,7 +1085,10 @@ def build_304(raw, S):
 
 def build_401(raw, S):
     ns = 'openshell'
-    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'OpenShell gateway (102) · sandbox rca401 with two skills'}}
+    A = {'resources': {}, 'logs': {}, '_tape': {'project': ns, 'projectNote': 'OpenShell gateway (102) · sandbox rca401 with two skills',
+                 'emptyNotes': {'mcp': 'Course 401 reaches 101\'s two MCP servers from inside the sandbox; the policy allows only node to reach them. Course 101\'s lab deploys them.',
+                 'experiments': 'Course 401 records no MLflow runs. Both answers are in ConfigMap lab401-answers (Projects) and in the course\'s QA/ folder.',
+                 'jobs': 'The lab Job lab401-skills had expired when this replay was captured. Its two runs play in the terminal and are kept in the course\'s QA/ folder.'}}}
     def put(key, plural, name, kind):
         o = find(raw, ns, plural, name)
         if o: A['resources'][key] = slim(o, kind)

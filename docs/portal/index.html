@@ -353,7 +353,7 @@ function render(){
     if(tabs.models==='catalog')h+='<div class="empty">The model catalog is outside this course tape. Explore it on a live cluster.</div>';}
   if(page==='mcp'){h='<h1>MCP servers</h1>'+crumb(page)+note(page)+tabbar('mcp',['registry','deployments']);
     const M=A.mcp||{servers:[]},show=M.servers.length&&M.servers.some(s=>vis('mcp-'+s.name));
-    if(!M.servers.length)h+='<div class="empty">This course\'s tools run inside its agents. Course 101\'s lab deploys them as platform MCP servers.</div>';
+    if(!M.servers.length)h+='<div class="empty">'+((TAPE.emptyNotes||{}).mcp||'This course\'s tools run inside its agents. Course 101\'s lab deploys them as platform MCP servers.')+'</div>';
     else if(!show)h+='<div class="empty">The MCP servers appear after their step runs.</div>';
     else if(tabs.mcp==='deployments'){h+='<table><tr><th>Server</th><th>Project</th><th>Endpoint</th><th>Status</th></tr>'+M.servers.map(s=>'<tr><td><b>'+esc(s.name)+'</b></td><td>'+esc(s.namespace)+'</td><td class="mono">'+esc(s.url)+'</td><td>'+lbl(s.ready,'Available','Not ready')+'</td></tr>').join('')+'</table>';
       if((M.gatewayTools||[]).length)h+='<div class="card" style="margin-top:12px"><h3>MCP gateway · one URL for every tool</h3><p class="mono" style="color:var(--muted);margin-bottom:6px">'+esc(M.gatewayUrl)+'</p>'+M.gatewayTools.map(t=>'<span class="tool">'+esc(t)+'</span>').join('')+'</div>';}
@@ -393,7 +393,7 @@ function render(){
   if(page==='experiments')h=renderExperiments(A);
   if(page==='jobs'){h='<h1>Jobs</h1>'+crumb(page)+note(page);
     const rows=(A.jobsTimeline||[]).filter(j=>ran.has(j.after-1));
-    h+=rows.length?'<table><tr><th>Name</th><th>Project</th><th>Status</th></tr>'+rows.map(j=>'<tr><td class="mono">'+esc(j.name)+'</td><td>'+esc(TAPE.project||'agent-school')+'</td><td><span class="lbl ok">'+esc(j.status)+'</span></td></tr>').join('')+'</table>':'<div class="empty">One-shot Jobs appear here as you run the course steps.</div>';}
+    h+=rows.length?'<table><tr><th>Name</th><th>Project</th><th>Status</th></tr>'+rows.map(j=>'<tr><td class="mono">'+esc(j.name)+'</td><td>'+esc(TAPE.project||'agent-school')+'</td><td><span class="lbl ok">'+esc(j.status)+'</span></td></tr>').join('')+'</table>':'<div class="empty">'+((TAPE.emptyNotes||{}).jobs||'One-shot Jobs appear here as you run the course steps.')+'</div>';}
   if(page==='pipelines'){h='<h1>Pipelines</h1>'+crumb(page)+note(page);
     const dspa=A.resources['dspa'];
     if(dspa&&vis('dspa'))h+='<div class="card"><h3>Pipeline server: dspa <span class="lbl ok">Ready</span></h3><p class="mono" style="color:var(--muted)">project-scoped stack: api-server · persistence agent · workflow controller · mariadb · object store</p></div>';
@@ -417,7 +417,7 @@ function render(){
 function renderExperiments(A){
   let h='<h1>Experiments</h1>'+crumb('experiments')+note('experiments');
   const expIdx=TAPE.steps.map((s,i)=>['experiments','runs'].includes((s.playback.dashboard||{}).panel)?i:-1).filter(i=>i>=0);
-  if(!expIdx.some(i=>ran.has(i)||cur>=i))return h+'<div class="empty">Runs and traces land here as the course\'s agent and training steps execute.</div>';
+  if(!expIdx.some(i=>ran.has(i)||cur>=i))return h+'<div class="empty">'+((TAPE.emptyNotes||{}).experiments||'Runs and traces land here as the course\'s agent and training steps execute.')+'</div>';
   h+='<div class="lede">Workspace <b>agent-school</b> · managed MLflow. Agent runs arrive as <b>traces</b> (every model and tool call a span); training and evaluation jobs arrive as <b>runs</b>.</div>';
   h+=tabbar('experiments',['runs','traces']);
   const exps=(A.mlflow.experiments||[]).filter(e=>!expGated.has(e.meta.name)||revealed.has('exp:'+e.meta.name));
