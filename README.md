@@ -111,6 +111,8 @@ agent-school/
 └── shared/                   # endpoint options, OCP secret template, tapes, CI
 ```
 
+Tutorials that span courses live in [`docs/tutorials/`](./docs/tutorials/): a narrated [anatomy of a governed agent](./docs/tutorials/agent-anatomy/README.md) (401, with 102 and 303), and drawings of [how a governed agent runs on Kubernetes](./docs/tutorials/agent-deployment/README.md): the sandbox's two pods, the call path, the loop's exits, shared gateways and memory, and SPIFFE identity.
+
 ## Deploy on OpenShift
 
 **New cluster on OpenShift AI 3.6?** Start with [docs/RHOAI-3.6-Quickstart.md](./docs/RHOAI-3.6-Quickstart.md): platform pack, one model on one GPU, a `verify.sh` health check, then course 101 as a Job and in Gen AI studio.

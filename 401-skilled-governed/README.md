@@ -36,6 +36,11 @@ Rome, on Red Hat OpenShift AI 3.6. Click the poster to play or download:
 
 ![401 architecture](./images/architecture.png)
 
+A longer, code-level tutorial takes the course apart piece by piece (the loop,
+the Kubernetes blueprint, OpenClaw, the skills, OpenShell, SPIFFE identity from
+303, the evidence), with pointers on every code panel:
+[Anatomy of a governed agent](../docs/tutorials/agent-anatomy/README.md).
+
 The same steps, with every command and its captured output, are in the
 [execution manual](./MANUAL.md) and in the course's interactive lab on the
 [course site](https://open-experiments.github.io/agent-school/).

@@ -1,0 +1,570 @@
+[
+ {
+  "id": "platform",
+  "tag": "CREATE",
+  "path": "102 · deploy/ocp/openshell/00-agent-sandbox-operator.yaml + 01-openshell-gateway.yaml",
+  "duty": "Installs the runtime once per cluster: the Sandbox API and the OpenShell gateway",
+  "where": "cluster-admin applies both · the operator runs in agent-sandbox-system, the gateway StatefulSet in openshell",
+  "lang": "yaml",
+  "code": "# ── 00-agent-sandbox-operator.yaml ──\napiVersion: operators.coreos.com/v1alpha1\nkind: Subscription\nmetadata:\n  name: agent-sandbox-operator\n  namespace: agent-sandbox-system\nspec:\n  channel: preview-0.9\n  name: agent-sandbox-operator\n  source: redhat-operators\n\n# ── 01-openshell-gateway.yaml: a Job that runs Helm ──\nkind: Job\nmetadata: {name: openshell-install, namespace: openshell}\n...\n  env:\n    - {name: CHART_VERSION, value: \"0.1.2\"}\n  command: |\n    helm upgrade --install openshell \\\n      oci://ghcr.io/nvidia/openshell/helm-chart \\\n      --version \"$CHART_VERSION\" -n openshell\n    oc -n openshell rollout status statefulset/openshell",
+  "callouts": [
+   {
+    "from": "kind: Subscription",
+    "to": "source: redhat-operators",
+    "title": "The Sandbox API",
+    "text": "OLM installs the Agent Sandbox operator. It adds the <b>Sandbox</b> resource: one object that owns an agent's pods. RHOAI lists them under AI hub, Agents."
+   },
+   {
+    "from": "kind: Job",
+    "to": "CHART_VERSION",
+    "title": "Installed by a Job",
+    "text": "Nobody runs Helm by hand. A Job does it, pinned to chart 0.1.2, so the install is a file you can review and rerun."
+   },
+   {
+    "from": "helm upgrade",
+    "to": "--version",
+    "title": "The OpenShell gateway",
+    "text": "NVIDIA's chart. The gateway creates sandboxes, keeps the providers (credentials) and hands out policy. Every lab talks to it."
+   },
+   {
+    "from": "rollout status",
+    "title": "A StatefulSet",
+    "text": "The gateway is one StatefulSet in namespace <b>openshell</b>. It is the control plane; the agents run in sandboxes it creates."
+   }
+  ]
+ },
+ {
+  "id": "openclaw",
+  "tag": "HARNESS",
+  "path": "401 · 01-lab-skills-job.yaml → openclaw.json (formatted)",
+  "lang": "json",
+  "code": "{\n  \"gateway\": {\"mode\": \"local\"},\n  \"agents\": {\n    \"defaults\": {\n      \"model\": {\"primary\": \"maas/redhataiqwen36-35b-a3b-fp8\"},\n      \"sandbox\": {\"mode\": \"off\"},\n      \"skills\": []\n    }\n  },\n  \"models\": {\n    \"mode\": \"replace\",\n    \"providers\": {\n      \"maas\": {\n        \"baseUrl\": \"http://maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local/telco-aix/redhataiqwen36-35b-a3b-fp8/v1\",\n        \"api\": \"openai-completions\",\n        \"apiKey\": \"${MAAS_API_KEY}\",\n        \"models\": [{\"id\": \"redhataiqwen36-35b-a3b-fp8\", \"name\": \"Qwen3.6-35B-A3B\", \"contextWindow\": 131072, \"maxTokens\": 4096, …}]\n      }\n    }\n  },\n  \"mcp\": {\n    \"servers\": {\n      \"noc-telemetry\": {\"url\": \"http://noc-telemetry.agent-school.svc.cluster.local:8000/mcp\", \"transport\": \"streamable-http\"},\n      \"noc-runbooks\": {\"url\": \"http://noc-runbooks.agent-school.svc.cluster.local:8000/mcp\", \"transport\": \"streamable-http\"}\n    }\n  },\n  \"tools\": {\"deny\": [\"group:web\", \"browser\"]}\n}",
+  "callouts": [
+   {
+    "from": "\"primary\"",
+    "title": "The model, by name",
+    "text": "OpenClaw sends every turn to this model. It is a provider, not code: swap the name and the agent runs on another model."
+   },
+   {
+    "from": "\"skills\": []",
+    "title": "The skill allowlist",
+    "text": "Empty for the first turn: the model sees no skills at all, not even OpenClaw's bundled ones. The lab sets it to the two 5G-core skills for the second turn."
+   },
+   {
+    "from": "\"baseUrl\"",
+    "to": "\"apiKey\"",
+    "title": "Models-as-a-Service, with a placeholder key",
+    "text": "The endpoint is MaaS inside the cluster. ${MAAS_API_KEY} is not the key: in the sandbox it resolves to a placeholder, and the boundary adds the real key on the way out."
+   },
+   {
+    "from": "\"mcp\"",
+    "to": "\"noc-runbooks\"",
+    "title": "Tools, over MCP",
+    "text": "The harness discovers its tools from 101's two MCP servers. Tool names arrive prefixed: noc-telemetry__get_active_alerts."
+   },
+   {
+    "from": "\"deny\"",
+    "title": "Tools it may not use",
+    "text": "No web search, no browser. What the agent can do is what the MCP servers and the skills give it."
+   }
+  ],
+  "wrap": true,
+  "duty": "Tells the harness which model, which skills and which tools",
+  "where": "the agent's config file, written into the sandbox · read by OpenClaw (node) in the workload pod"
+ },
+ {
+  "id": "triage",
+  "tag": "SKILL",
+  "path": "401 · skills/5gcore-triage/SKILL.md",
+  "lang": "markdown",
+  "wrap": true,
+  "code": "---\nname: 5gcore-triage\ndescription: Quick status of a 5G core (AMF, SMF, UPF) - which network function is affected, which KPI moved, and how many separate incidents there are. Use for \"what is wrong right now\" questions. For \"why\", use the 5gcore-rca skill.\nmetadata: {\"agent-school\": {\"role\": \"noc-operator\", \"decision\": \"triage\", \"limits\": \"tool_calls=4\"}}\n---\n\n# 5G core triage\n\nYou say what is wrong now, in five lines. You do not explain causes and you\nchange nothing.\n\n## Order of work\n\n1. **Alerts.** Call `noc-telemetry__get_active_alerts` with `component: \"all\"`.\n2. **Group.** Alerts on the same network function with overlapping windows are\n   one incident. Count incidents, not alerts.\n3. **Confirm.** For each affected network function (at most two), call\n   `noc-telemetry__detect_anomalies`. An incident with no anomalous readings\n   is \"alerted, not confirmed\".\n\n## Output\n\n```text\nStatus: <N> incidents across <M> alerts\nWorst: <type> on <NF> (<severity>), <KPI> <delta>%\nConfirmed by anomaly detection: <yes/no, readings>\nOthers: <one line each>\nNext: run 5gcore-rca on <type>\n```\n\n## When to stop\n\nAfter the output. Four tool calls at most.",
+  "callouts": [
+   {
+    "from": "name: 5gcore-triage",
+    "to": "description:",
+    "title": "Name and when to use it",
+    "text": "The model reads the description to pick a skill. It also says when not to: “for why, use 5gcore-rca”."
+   },
+   {
+    "from": "metadata:",
+    "title": "Who uses it, and its limit",
+    "text": "The role it belongs to and a budget: four tool calls. Plain data, reviewed with the text."
+   },
+   {
+    "from": "## Order of work",
+    "to": "3. **Confirm.**",
+    "title": "The procedure",
+    "text": "Which tools, in which order, with which arguments. This is what a runbook would tell a new operator."
+   },
+   {
+    "from": "## Output",
+    "to": "Next: run",
+    "title": "The answer's shape",
+    "text": "Five lines, always the same fields, so a person or another agent can read it at a glance."
+   },
+   {
+    "from": "## When to stop",
+    "to": "Four tool calls",
+    "title": "When to stop",
+    "text": "A skill ends the loop, too: after the output, and never past its budget."
+   }
+  ],
+  "duty": "Says how a NOC operator triages: order of work, output, limit",
+  "where": "401-skilled-governed/skills/5gcore-triage/SKILL.md · a file in the agent's workspace, read by the model"
+ },
+ {
+  "id": "rca",
+  "tag": "SKILL",
+  "path": "401 · skills/5gcore-rca/SKILL.md (excerpt)",
+  "lang": "markdown",
+  "wrap": true,
+  "code": "---\nname: 5gcore-rca\ndescription: Investigate a 5G core degradation (AMF, SMF, UPF) and write a cited root-cause diagnosis. Use when an alert fires or an operator asks why a network function or a KPI misbehaves. Reads evidence only and changes nothing in the network.\nmetadata: {\"openclaw\": {\"requires\": {\"bins\": [\"curl\"]}}, \"agent-school\": {\"role\": \"analyst\", \"decision\": \"root_cause_analysis\", \"limits\": \"tool_calls=12\"}}\n---\n…\n4. **Connect.** Retrieve evidence from the knowledge service. Query with the\n   alert type and the KPIs that moved, in plain words:\n\n   ```bash\n   curl -s \"http://rca-rag.agent-school.svc.cluster.local:8201/search?q=registration+storm+authentication+success&nf=amf&k=5\"\n   ```\n\n   Read only the items it returns. Each has an `id` (`amf-1204`, `alert-0`).\n…\n5. **Explain.** Rank up to three candidate causes. Every claim names the\n   evidence ids behind it, in brackets: `[alert-0, amf-1204]`. Only the `id`\n   values the knowledge service returned are evidence ids. Name a tool result\n   by its tool instead (`detect_anomalies: 20 readings`), never as an id.\n…\n10. **Note the case.** Append one line to `/sandbox/rca/cases.md`: date, alert\n    type, network function, top cause, evidence ids. Later runs may read it as\n    guidance; it is never evidence.\n…\n## When to stop\n\n- **Done.** The diagnosis is published. Plan no further turn.\n- **Hand over.** When a tool fails, a source is missing, or no claim survives\n  validation: say what you found, what you tried and what stays open, then\n  stop. A person takes it from there.\n- **Limits.** At most 12 tool calls. Try no other route when the sandbox\n  refuses a connection.",
+  "callouts": [
+   {
+    "from": "requires",
+    "title": "It declares what it needs",
+    "text": "curl, to reach the knowledge service. The sandbox policy grants exactly that, and nothing else."
+   },
+   {
+    "from": "4. **Connect.**",
+    "to": "Read only the items",
+    "title": "Retrieve evidence",
+    "text": "One call to 201's knowledge service. Each item comes back with an id, like amf-1204."
+   },
+   {
+    "from": "5. **Explain.**",
+    "to": "never as an id.",
+    "title": "Cite, or drop the claim",
+    "text": "Every claim names its evidence ids. This rule came from a failed run: the first version let the model invent ids."
+   },
+   {
+    "from": "10. **Note the case.**",
+    "to": "guidance; it is never evidence.",
+    "title": "A case log",
+    "text": "One line per case. Later runs may read it as guidance, never as evidence."
+   },
+   {
+    "from": "## When to stop",
+    "to": "refuses a connection.",
+    "title": "Stop, or hand over",
+    "text": "Done when published. When a tool fails or no claim survives, hand over to a person. Never try another route when the sandbox refuses."
+   }
+  ],
+  "duty": "Says how an analyst finds a root cause, with cited evidence",
+  "where": "401-skilled-governed/skills/5gcore-rca/SKILL.md · a file in the agent's workspace, read by the model"
+ },
+ {
+  "id": "profile",
+  "tag": "OPENSHELL",
+  "path": "401 · maas-profile.yaml (in the Job's ConfigMap) and policy.yaml",
+  "lang": "yaml",
+  "code": "id: maas-internal\ndisplay_name: MaaS in-cluster (Qwen)\ndescription: RHOAI Models-as-a-Service gateway, in-cluster HTTP listener\ncategory: inference\ncredentials:\n  - name: api_key\n    description: MaaS API key\n    env_vars: [MAAS_API_KEY]\n    required: true\n    auth_style: bearer\n    header_name: authorization\nendpoints:\n  - host: maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local\n    port: 80\n    protocol: rest\n    access: read-write\n    enforcement: enforce\nbinaries: [/usr/bin/curl, /usr/local/bin/node]\ninference_capable: true\n\n# ── deploy/ocp/rome/policy.yaml ──\n# 401 · sandbox policy: 102's files and syscalls, plus the network a skill needs.\n# Applied at creation; the lab Job adds the two MCP servers for node and the\n# knowledge service for curl with `openshell policy update`, so the network\n# allowed is exactly what the skills name, by binary.\nversion: 1\n\nfilesystem_policy:\n  include_workdir: true\n  read_only: [/bin, /usr, /lib, /proc, /dev/urandom, /app, /etc, /var/log]\n  read_write: [/sandbox, /tmp, /dev/null]\nlandlock:\n  compatibility: best_effort",
+  "callouts": [
+   {
+    "from": "credentials:",
+    "to": "header_name",
+    "title": "The key lives in the gateway",
+    "text": "A provider holds the real MaaS key. The sandbox gets only a placeholder, and the boundary writes the real key into the authorization header."
+   },
+   {
+    "from": "endpoints:",
+    "to": "enforcement: enforce",
+    "title": "Where that key may go",
+    "text": "Only to the MaaS gateway inside the cluster. The key is never sent anywhere else."
+   },
+   {
+    "from": "binaries:",
+    "title": "Which programs may use it",
+    "text": "curl and node. Other binaries in the sandbox get no model access."
+   },
+   {
+    "from": "filesystem_policy:",
+    "to": "compatibility",
+    "title": "Files, by Landlock",
+    "text": "System paths read-only, /sandbox and /tmp writable. The policy starts with no network: the skills' reach is added per binary next."
+   }
+  ],
+  "duty": "Who holds the model key, and what the sandbox may touch",
+  "where": "the provider profile (Job ConfigMap) and deploy/ocp/rome/policy.yaml · enforced by the supervisor pod"
+ },
+ {
+  "id": "sandbox",
+  "tag": "OPENSHELL",
+  "path": "401 · run.sh (in 01-lab-skills-job.yaml), steps 1 and 2",
+  "lang": "bash",
+  "wrap": true,
+  "code": "echo \"### 1 sandbox $S from 102's OpenClaw image, model key as a provider (102's)\"\n$OS profile import -f /src/maas-profile.yaml 2>&1 | c | tail -1\n$OS provider create --name maas-int --type maas-internal --credential MAAS_API_KEY 2>&1 | c | tail -1\n$OS sandbox delete $S >/dev/null 2>&1; sleep 5\n$OS sandbox create --name $S --from $IMG --policy /skills/policy.yaml --no-auto-providers --detach --no-tty -- sleep infinity 2>&1 | c | tail -1\nfor i in $(seq 1 40); do ex true 1 30 >/dev/null 2>&1 && break; sleep 6; done\n$OS sandbox provider attach $S maas-int --wait 2>&1 | c | tail -1\n…\necho \"### 2 policy: what the skills name, by binary\"\nfor h in noc-telemetry noc-runbooks; do\n  $OS policy update $S --rule-name $(echo $h | tr - _) --binary $NODE \\\n    --add-endpoint $h.agent-school.svc.cluster.local:8000:read-write:rest:enforce --wait 2>&1 | c | tail -1\ndone\n$OS policy update $S --rule-name knowledge --binary $CURL \\\n  --add-endpoint rca-rag.agent-school.svc.cluster.local:8201:read-only:rest:enforce --wait 2>&1 | c | tail -1",
+  "callouts": [
+   {
+    "from": "profile import",
+    "to": "provider create",
+    "title": "Register the key, once",
+    "text": "The real key goes into the OpenShell gateway as a provider. The Job got it from a Secret; the agent never does."
+   },
+   {
+    "from": "sandbox create",
+    "title": "Create the sandbox",
+    "text": "From 102's OpenClaw image, with the policy file. On OpenShift this becomes an agents.x-k8s.io Sandbox, listed under AI hub, Agents."
+   },
+   {
+    "from": "sandbox provider attach",
+    "title": "Attach the key",
+    "text": "Calls to MaaS from this sandbox now carry the real key, added at the boundary."
+   },
+   {
+    "from": "for h in noc-telemetry",
+    "to": "done",
+    "title": "node may reach the two MCP servers",
+    "text": "The tools the skills name, granted to the binary that runs the MCP client. Nothing else may reach them."
+   },
+   {
+    "from": "--rule-name knowledge",
+    "to": "rca-rag",
+    "title": "curl may read the knowledge service",
+    "text": "Read-only, and only for curl: exactly what 5gcore-rca declares. node is denied there."
+   }
+  ],
+  "duty": "Creates the sandbox and grants exactly the reach the skills need",
+  "where": "run.sh in deploy/ocp/rome/01-lab-skills-job.yaml · the openshell CLI in the lab Job, talking to the gateway"
+ },
+ {
+  "id": "turn",
+  "tag": "HARNESS + SKILLS",
+  "path": "401 · run.sh, steps 3 and 4: skills in, then two turns",
+  "lang": "bash",
+  "wrap": true,
+  "code": "echo \"### 3 the skills go into the agent's workspace; the allowlist decides what the model sees\"\nB=$(base64 -w0 /src/openclaw.json); T=$(base64 -w0 /skills/5gcore-triage); R=$(base64 -w0 /skills/5gcore-rca)\nW='$HOME/.openclaw/workspace/skills'\nex \"mkdir -p \\$HOME/.openclaw $W/5gcore-triage $W/5gcore-rca /sandbox/rca \\\n    && echo $B | base64 -d > \\$HOME/.openclaw/openclaw.json \\\n    && echo $T | base64 -d > $W/5gcore-triage/SKILL.md \\\n    && echo $R | base64 -d > $W/5gcore-rca/SKILL.md \\\n…\nex \"rm -rf /sandbox/.workspace-reviewed && cp -a \\$HOME/.openclaw/workspace /sandbox/.workspace-reviewed\" 1 30\n…\nfor w in plain skilled; do\n  if [ $w = skilled ]; then ex 'openclaw config set agents.defaults.skills \"[\\\"5gcore-triage\\\",\\\"5gcore-rca\\\"]\" --strict-json 2>&1 | tail -1' 1 60; fi\n  echo \"### 4-$w the agent turn\"\n  # Convention 4 (304, attack 4): every session starts from the reviewed workspace,\n  # never from what an earlier session wrote into its memory files.\n  ex \"rm -rf \\$HOME/.openclaw/workspace && cp -a /sandbox/.workspace-reviewed \\$HOME/.openclaw/workspace\" 1 30\n  vis\n  ex \"cd /sandbox && export SQLITE_TMPDIR=/tmp TMPDIR=/tmp && openclaw agent --local --session-id rca401-$w-\\$(date +%s) --json -m \\\"$Q\\\" > /sandbox/$w.json 2> /sandbox/$w.err; echo rc=\\$?\" 1 600",
+  "callouts": [
+   {
+    "from": "### 3 the skills",
+    "to": "&& echo $R",
+    "title": "Skills are files in the workspace",
+    "text": "Both SKILL.md files are copied into the agent's workspace. Being there is not enough: the allowlist decides what the model sees."
+   },
+   {
+    "from": ".workspace-reviewed",
+    "title": "Keep the reviewed workspace",
+    "text": "A copy of the workspace as reviewed, before any session runs."
+   },
+   {
+    "from": "openclaw config set agents.defaults.skills",
+    "title": "Switch the skills on",
+    "text": "For the second turn only. Same agent, model, tools and question: the only change is the allowlist."
+   },
+   {
+    "from": "rm -rf \\$HOME/.openclaw/workspace",
+    "title": "Every session starts clean",
+    "text": "Restore the reviewed workspace before each turn. Course 304 showed why: a directive saved in memory came back in a later session until this line was added."
+   },
+   {
+    "from": "openclaw agent --local",
+    "title": "One agent turn",
+    "text": "OpenClaw runs its loop: model, tool calls, results, answer. The JSON transcript is kept as evidence."
+   }
+  ],
+  "duty": "Puts the skills in, switches them on, runs the agent turn",
+  "where": "run.sh in deploy/ocp/rome/01-lab-skills-job.yaml · commands sent into the workload pod with sandbox exec"
+ },
+ {
+  "id": "job",
+  "tag": "DEPLOYMENT",
+  "path": "401 · deploy/ocp/rome/01-lab-skills-job.yaml (the Job)",
+  "lang": "yaml",
+  "code": "apiVersion: batch/v1\nkind: Job\nmetadata: {name: lab401-skills, namespace: openshell}\nspec:\n  backoffLimit: 0\n  ttlSecondsAfterFinished: 86400\n  activeDeadlineSeconds: 2400\n  template:\n    spec:\n      restartPolicy: Never\n      serviceAccountName: openshell-installer\n      volumes:\n      - {name: tls, secret: {secretName: openshell-client-tls}}\n      - {name: src, configMap: {name: lab401-src}}\n      - {name: skills, configMap: {name: lab401-skills}}\n      containers:\n      - name: lab\n        image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest\n        envFrom:\n        - secretRef: {name: maas-key}     # MAAS_API_KEY, handed to the OpenShell gateway only\n        command: [/bin/bash, /src/run.sh]\n        volumeMounts:\n        - {name: tls, mountPath: /tls}\n        - {name: src, mountPath: /src}\n        - {name: skills, mountPath: /skills}",
+  "callouts": [
+   {
+    "from": "serviceAccountName",
+    "title": "Who runs the lab",
+    "text": "The installer identity from 102. It talks to the OpenShell gateway; the agent runs inside the sandbox, not in this pod."
+   },
+   {
+    "from": "- {name: tls",
+    "title": "A client certificate",
+    "text": "The Job reaches the OpenShell gateway over mutual TLS."
+   },
+   {
+    "from": "- {name: skills",
+    "title": "Skills and policy from one place",
+    "text": "A ConfigMap made from the course's own files: both SKILL.md files and policy.yaml, so there is one copy."
+   },
+   {
+    "from": "- secretRef: {name: maas-key}",
+    "title": "The key goes to the gateway only",
+    "text": "The Job hands it to OpenShell as a provider. It never enters the sandbox."
+   },
+   {
+    "from": "command:",
+    "title": "One script, one transcript",
+    "text": "run.sh does every step and stores its output in a ConfigMap: the evidence in the QA folder."
+   }
+  ],
+  "duty": "The Kubernetes object that runs the whole lab, once",
+  "where": "401-skilled-governed/deploy/ocp/rome/01-lab-skills-job.yaml · a Job in namespace openshell, SA openshell-installer"
+ },
+ {
+  "id": "spiffeid",
+  "tag": "IDENTITY",
+  "path": "303 · deploy/ocp/rome/06-sandbox-spiffeid.yaml",
+  "duty": "Gives each sandbox's supervisor pod its own SPIFFE ID, and nothing else one",
+  "where": "a ClusterSPIFFEID read by SPIRE (Zero Trust Workload Identity Manager) · SVIDs reach the pod through the SPIFFE CSI socket",
+  "lang": "yaml",
+  "code": "# One SPIFFE ID per sandbox, for the supervisor pod only.\n#   spiffe://rome.narlabs.io/ns/openshell-303/sandbox/<Sandbox name>\n# The agent's workload pod is not selected: it must never be able to\n# prove it is the sandbox.\napiVersion: spire.spiffe.io/v1alpha1\nkind: ClusterSPIFFEID\nmetadata:\n  name: openshell-303-sandboxes\nspec:\n  className: zero-trust-workload-identity-manager-spire\n  spiffeIDTemplate: \"spiffe://{{ .TrustDomain }}/ns/{{ .PodMeta.Namespace }}/sandbox/{{ (index .PodMeta.OwnerReferences 0).Name }}\"\n  namespaceSelector:\n    matchExpressions:\n    - {key: kubernetes.io/metadata.name, operator: In, values: [openshell-303]}\n  podSelector:\n    matchLabels:\n      openshell.ai/boundary-role: supervisor\n  jwtTtl: 5m",
+  "callouts": [
+   {
+    "from": "kind: ClusterSPIFFEID",
+    "to": "className",
+    "title": "A rule for SPIRE",
+    "text": "SPIRE comes with OpenShift's Zero Trust Workload Identity Manager. This rule says which pods get which identity."
+   },
+   {
+    "from": "spiffeIDTemplate",
+    "title": "The ID is the sandbox",
+    "text": "Built from the pod's owner, the Sandbox: <b>…/sandbox/default--sbx-a</b>. Two sandboxes in one namespace get two IDs, though they share a ServiceAccount."
+   },
+   {
+    "from": "podSelector",
+    "to": "boundary-role: supervisor",
+    "title": "Supervisor pods only",
+    "text": "The agent's pod is not selected. It never gets the socket, so it cannot prove anything. The guard holds the identity."
+   },
+   {
+    "from": "jwtTtl",
+    "title": "Short-lived proof",
+    "text": "Each JWT-SVID lives five minutes. SPIRE rotates it; nobody copies a long-lived secret."
+   }
+  ]
+ },
+ {
+  "id": "keycloak",
+  "tag": "IDENTITY",
+  "path": "303 · deploy/ocp/rome/04-keycloak-realm.yaml + kc-client.sh",
+  "duty": "Turns a SPIFFE proof into an access token for that sandbox's own client",
+  "where": "Keycloak 26.6 in namespace keycloak-303 (Keycloak operator) · one client per sandbox, added by kc-client.sh",
+  "lang": "yaml",
+  "code": "# ── 04-keycloak-realm.yaml ──\nkind: KeycloakRealmImport\nmetadata: {name: agents, namespace: keycloak-303}\nspec:\n  realm:\n    realm: agents\n    accessTokenLifespan: 300      # 5 minutes: revocation is as slow as the cache\n    identityProviders:\n    - alias: spiffe\n      providerId: spiffe\n      config:\n        trustDomain: spiffe://rome.narlabs.io\n        bundleEndpoint: https://spire-server.zero-trust-workload-identity-manager.svc:8443\n\n# ── kc-client.sh: one client per sandbox ──\nkcadm.sh create clients -r agents -s clientId=\"$CID\" \\\n  -s serviceAccountsEnabled=true \\\n  -s clientAuthenticatorType=federated-jwt \\\n  -s 'attributes={\"jwt.credential.issuer\":\"spiffe\",\"jwt.credential.sub\":\"'\"$SUB\"'\"}'\n#   sandbox-a -> spiffe://rome.narlabs.io/ns/openshell-303/sandbox/default--sbx-a",
+  "callouts": [
+   {
+    "from": "realm: agents",
+    "to": "accessTokenLifespan",
+    "title": "A realm for agents",
+    "text": "Tokens live five minutes. A disabled client stops working at the next refresh."
+   },
+   {
+    "from": "identityProviders",
+    "to": "bundleEndpoint",
+    "title": "Keycloak trusts SPIRE",
+    "text": "It fetches SPIRE's public keys from the bundle endpoint, so it can check a JWT-SVID's signature itself."
+   },
+   {
+    "from": "kcadm.sh create",
+    "to": "federated-jwt",
+    "title": "No client secret",
+    "text": "The client authenticates with a signed JWT (federated-jwt), not a password. There is no secret to store or leak."
+   },
+   {
+    "from": "jwt.credential.issuer",
+    "to": "sandbox-a ->",
+    "title": "Client = SPIFFE ID",
+    "text": "Client <b>sandbox-a</b> accepts only the SVID whose subject is sbx-a's ID. Its tokens carry <b>azp: sandbox-a</b>."
+   }
+  ]
+ },
+ {
+  "id": "tokengrant",
+  "tag": "IDENTITY",
+  "path": "303 · deploy/ocp/rome/09-lab-identity-job.yaml → tools-profile.yaml",
+  "duty": "Tells the supervisor how to earn a token and where it may present it",
+  "where": "a provider profile imported into the OpenShell 0.1.11 gateway · applied by each sandbox's supervisor pod",
+  "lang": "yaml",
+  "code": "id: tools-303\ndescription: 101's noc-telemetry behind the tools-303 gateway; a token per sandbox\n  from Keycloak, earned with the sandbox's SPIFFE JWT-SVID\ncredentials:\n  - name: sandbox_identity\n    auth_style: bearer\n    header_name: authorization\n    token_grant:\n      grant_type: client_credentials\n      token_endpoint: http://keycloak-303-service.keycloak-303.svc.cluster.local:8080/realms/agents/protocol/openid-connect/token\n      jwt_svid_audience: https://keycloak-303.apps.rome.narlabs.io/realms/agents\n      client_assertion_type: urn:ietf:params:oauth:client-assertion-type:jwt-spiffe\n      cache_ttl: 60s\nendpoints:\n  - host: tools-303-gateway-data-science-gateway-class.tools-303.svc.cluster.local\n    port: 8080\n    enforcement: enforce\nbinaries: [/usr/bin/curl]\n\n# in run.sh:\nopenshell provider create --name tools-303 --type tools-303 --runtime-credentials\nopenshell sandbox provider attach sbx-a tools-303",
+  "callouts": [
+   {
+    "from": "- name: sandbox_identity",
+    "to": "header_name",
+    "title": "A bearer token, added outside",
+    "text": "The supervisor adds <b>Authorization: Bearer</b> to the request on its way out. The agent never sees the token."
+   },
+   {
+    "from": "token_grant:",
+    "to": "token_endpoint",
+    "title": "Earned, not stored",
+    "text": "An OAuth client-credentials grant at Keycloak, made by the supervisor when a request needs it."
+   },
+   {
+    "from": "jwt_svid_audience",
+    "to": "client_assertion_type",
+    "title": "The SVID is the password",
+    "text": "The supervisor asks SPIRE for a JWT-SVID for Keycloak and sends it as the client assertion (jwt-spiffe)."
+   },
+   {
+    "from": "cache_ttl",
+    "title": "Cached for 60 s",
+    "text": "Fewer round trips, but a revoked client keeps working until the cache expires. On Rome: about 50 s."
+   },
+   {
+    "from": "endpoints:",
+    "to": "binaries:",
+    "title": "Only here, only curl",
+    "text": "The token goes only to the tools gateway, and only for curl. Any other host never sees it."
+   },
+   {
+    "from": "provider create",
+    "to": "provider attach",
+    "title": "No secret in the provider",
+    "text": "<b>--runtime-credentials</b>: the gateway stores no secret. Each sandbox earns its own token from its own ID."
+   }
+  ]
+ },
+ {
+  "id": "authpolicy",
+  "tag": "AUTHZ",
+  "path": "303 · deploy/ocp/rome/08-tools-gateway.yaml (AuthPolicy)",
+  "duty": "Lets one sandbox call the tool, and refuses every other",
+  "where": "a Kuadrant AuthPolicy on the tools-303 Gateway's HTTPRoute · checked by Authorino before the request reaches the MCP server",
+  "lang": "yaml",
+  "code": "kind: HTTPRoute\nmetadata: {name: noc-telemetry-route, namespace: tools-303}\nspec:\n  parentRefs: [{name: tools-303-gateway, namespace: tools-303}]\n  rules:\n  - matches: [{path: {type: PathPrefix, value: /mcp}}]\n    backendRefs: [{name: noc-telemetry, namespace: agent-school, port: 8000}]\n---\nkind: AuthPolicy\nmetadata: {name: noc-telemetry-by-sandbox, namespace: tools-303}\nspec:\n  targetRef: {group: gateway.networking.k8s.io, kind: HTTPRoute, name: noc-telemetry-route}\n  rules:\n    authentication:\n      \"keycloak-agents\":\n        jwt:\n          jwksUrl: http://keycloak-303-service.keycloak-303.svc:8080/realms/agents/protocol/openid-connect/certs\n    authorization:\n      \"only-sandbox-a\":\n        patternMatching:\n          patterns:\n          - {selector: auth.identity.iss, operator: eq, value: \"https://keycloak-303.apps.rome.narlabs.io/realms/agents\"}\n          - {selector: auth.identity.azp, operator: eq, value: \"sandbox-a\"}",
+  "callouts": [
+   {
+    "from": "kind: HTTPRoute",
+    "to": "backendRefs",
+    "title": "A gateway in front of the tool",
+    "text": "101's noc-telemetry MCP server, unchanged, now also reachable through a Gateway API route at <b>/mcp</b>."
+   },
+   {
+    "from": "kind: AuthPolicy",
+    "to": "targetRef",
+    "title": "Kuadrant guards the route",
+    "text": "The same pattern as 301's /plan-score: policy attached to the route, not coded into the tool."
+   },
+   {
+    "from": "authentication:",
+    "to": "jwksUrl",
+    "title": "Is the token real?",
+    "text": "Authorino checks the signature with the realm's keys. No token: <b>401</b>."
+   },
+   {
+    "from": "authorization:",
+    "to": "azp, operator",
+    "title": "Is it this sandbox?",
+    "text": "Issuer is the agents realm, and the client is <b>sandbox-a</b>. sbx-b's valid token: <b>403</b>."
+   }
+  ]
+ },
+ {
+  "id": "idevidence",
+  "tag": "EVIDENCE",
+  "path": "303 · QA/lab303-identity.log + QA/lab303-revocation.log, captured on Rome",
+  "duty": "Proves the identity decides: same image, same policy, different answer",
+  "where": "the lab Jobs' output (09, 10) on Rome, OpenShell 0.1.11, December 7, 2026",
+  "lang": "text",
+  "code": "### 1 the tool route with no token (from this lab pod, outside any sandbox)\nHTTP 401\n### 4 sbx-a calls the tool (expect 200)\nHTTP 200\n### 5 sbx-b, same request (expect 403)\nHTTP 403\n### 6 what each pod holds\nsbx: env vars naming a token or bearer: 0  spiffe socket visible: 0\npod/default--sbx-a  volumes: openshell-runtime ... openshell-pod-identity openshell-run workspace\npod/os-supervisor-43e1…  volumes: bootstrap sa-token run logs client-tls spiffe-workload-api\n### 7 boundary log\nALLOWED POST http://tools-303-gateway…:8080/mcp [http_event_kind:token_grant]\n# keycloak-actions.log: 2026-12-07T18:20:09Z client sandbox-a enabled=false\n### R sbx-a calls the tool every 10 s\n18:20:39 HTTP 200\n18:20:49 HTTP 200\n18:20:59 HTTP 502\nDENIED POST http://tools-303-gateway…:8080/mcp [http_event_kind:token_grant] upstream_http_status=401",
+  "callouts": [
+   {
+    "from": "no token",
+    "to": "HTTP 401",
+    "title": "No identity, no entry",
+    "text": "Called from outside any sandbox, without a token: the gateway answers 401."
+   },
+   {
+    "from": "### 4 sbx-a",
+    "to": "HTTP 403",
+    "title": "Same request, two answers",
+    "text": "Same image, same policy, same provider. sbx-a gets 200; sbx-b gets 403. Only the identity differs."
+   },
+   {
+    "from": "env vars naming",
+    "to": "pod/default--sbx-a",
+    "title": "The agent holds nothing",
+    "text": "No token in the environment, no SPIFFE socket in the agent's pod."
+   },
+   {
+    "from": "pod/os-supervisor",
+    "title": "The guard holds the socket",
+    "text": "Only the supervisor pod mounts <b>spiffe-workload-api</b>."
+   },
+   {
+    "from": "keycloak-actions.log",
+    "to": "upstream_http_status",
+    "title": "Revoked in about 50 s",
+    "text": "Keycloak refuses the next grant; the supervisor logs DENIED and forwards nothing. The 60 s cache sets the delay."
+   }
+  ]
+ },
+ {
+  "id": "evidence",
+  "tag": "EVIDENCE",
+  "path": "401 · QA/lab401-skills.log, captured on Rome",
+  "lang": "text",
+  "wrap": true,
+  "code": "### 4-plain the agent turn\n0 skills visible to the model: \nrc=0\n-- tool calls\n      2 noc-runbooks__prompts_list\n      2 noc-telemetry__detect_anomalies\n      2 noc-telemetry__get_active_alerts\n      2 noc-telemetry__get_kpi_summary\n-- evidence ids cited in the answer\n0 ids: \n…\n### 4-skilled the agent turn\n2 skills visible to the model: 5gcore-rca, 5gcore-triage\nrc=0\n-- tool calls\n      2 noc-runbooks__search_runbooks\n      2 noc-telemetry__detect_anomalies\n      2 noc-telemetry__get_active_alerts\n      2 noc-telemetry__get_kpi_summary\n-- evidence ids cited in the answer\n5 ids: alert-0 amf-769 amf-795 amf-830 amf-796",
+  "callouts": [
+   {
+    "from": "0 skills visible",
+    "title": "Without skills",
+    "text": "The model sees no skills. It still called the telemetry tools, but its own way."
+   },
+   {
+    "from": "0 ids",
+    "title": "No evidence cited",
+    "text": "It blamed the SMF and cited nothing. A second plain run looked at the sandbox host instead: two runs, two conclusions."
+   },
+   {
+    "from": "2 skills visible",
+    "title": "With the two skills",
+    "text": "Same agent, model and question. Now the procedure is in its context."
+   },
+   {
+    "from": "noc-runbooks__search_runbooks",
+    "to": "get_kpi_summary",
+    "title": "The skill's order of work",
+    "text": "Alerts, KPI summary, anomalies, then runbooks: the tool calls the skill names."
+   },
+   {
+    "from": "5 ids:",
+    "title": "Cited evidence",
+    "text": "Five ids from the knowledge service, and a registration storm on the AMF, the same in both runs."
+   }
+  ],
+  "duty": "Proves what the skills changed: same question, two answers",
+  "where": "401-skilled-governed/QA/lab401-skills.log · captured from the lab Job's output on Rome"
+ },
+ {
+  "id": "boundary",
+  "tag": "EVIDENCE",
+  "path": "401 · QA/lab401-skills.log: the sandbox, from the outside",
+  "lang": "text",
+  "wrap": true,
+  "code": "### 5 what the sandbox holds\nMAAS_API_KEY starts with: openshell:resolve...  real model keys in env: 0  on disk: 0\n### 6 a skill cannot widen its reach\ncurl to github: refused\nnode to knowledge service: DENIED EACCES\n### 7 boundary log\n14× [INFO] ALLOWED /usr/local/bin/node(0) -> noc-telemetry.agent-school.svc.cluster.local:8000 [policy:noc_telemetry engine:opa]\n12× [INFO] ALLOWED /usr/local/bin/node(0) -> noc-runbooks.agent-school.svc.cluster.local:8000 [policy:noc_runbooks engine:opa]\n4× [INFO] ALLOWED /usr/local/bin/node(0) -> maas-default-gateway-openshift-default.openshift-ingress.svc.cluster.local:80 [policy:_provider_maas_int engine:opa\n3× [MED] DENIED /usr/local/bin/node(0) -> 198.18.0.4:80 [reason:transparent_tcp_mapping_denied]\n2× [INFO] ALLOWED /usr/bin/curl(0) -> rca-rag.agent-school.svc.cluster.local:8201 [policy:knowledge engine:opa]\n1× [MED] DENIED /usr/bin/curl(0) -> api.github.com:443 [reason:transparent_tcp_policy_denied]",
+  "callouts": [
+   {
+    "from": "MAAS_API_KEY starts with",
+    "title": "No key inside",
+    "text": "Only the openshell:resolve placeholder. Zero real keys in the environment or on disk."
+   },
+   {
+    "from": "curl to github",
+    "title": "Nothing outside the skills",
+    "text": "curl to the internet is refused."
+   },
+   {
+    "from": "node to knowledge service",
+    "title": "Reach is per binary",
+    "text": "node may call the MCP servers, but not the knowledge service: only curl was named for that."
+   },
+   {
+    "from": "ALLOWED /usr/local/bin/node(0) -> noc-telemetry",
+    "to": "ALLOWED /usr/bin/curl",
+    "title": "Every connection is logged",
+    "text": "The boundary log names the program, the destination and the rule that allowed it."
+   },
+   {
+    "from": "DENIED /usr/bin/curl",
+    "title": "…and every refusal",
+    "text": "With the reason. This log is how you prove the policy, not just state it."
+   }
+  ],
+  "duty": "Proves what the sandbox held and refused",
+  "where": "401-skilled-governed/QA/lab401-skills.log · the supervisor's boundary log"
+ }
+]

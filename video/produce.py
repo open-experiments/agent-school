@@ -115,7 +115,47 @@ def frame_title(scene, course, idx, total):
     return img
 
 
+def frame_wide(scene, course, idx, total, tab_total=None):
+    """Wide explainer: the picture (1864x842) fills the width, and a strip
+    below carries the step, the tab name and a short caption. For code and
+    diagrams, which need the width more than a long caption."""
+    img = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, W, 6], fill=ACCENT)
+    d.text((40, 16), course["banner"], font=font(FONT_B, 26), fill=INK)
+    top, LM = 62, 28
+    lw, lh = W - 2 * LM, 842
+    shot = Image.open(scene["image"]).convert("RGB")
+    sw, sh = shot.size
+    scale = min(lw / sw, lh / sh)
+    nw, nh = int(sw * scale), int(sh * scale)
+    if (nw, nh) != (sw, sh):
+        shot = shot.resize((nw, nh), Image.LANCZOS)
+    img.paste(shot, (LM + (lw - nw) // 2, top + (lh - nh) // 2))
+    # caption strip
+    y0 = top + lh + 10
+    d.rectangle([LM, y0, W - LM, H - 12], fill=CAPBG)
+    d.rectangle([LM, y0, LM + 6, H - 12], fill=CHIP)
+    chip = "STEP %s / %d" % (scene.get("step", idx), tab_total or total)
+    cf = font(FONT_B, 22)
+    cwid = d.textlength(chip, font=cf)
+    d.rounded_rectangle([LM + 26, y0 + 14, LM + 26 + cwid + 28, y0 + 54], radius=9, fill=CHIP)
+    d.text((LM + 40, y0 + 22), chip, font=cf, fill=(255, 255, 255))
+    hf = font(FONT_B, 30)
+    hx = LM + 26 + cwid + 50
+    d.text((hx, y0 + 17), scene.get("tab", ""), font=hf, fill=INK)
+    cap = scene.get("caption", scene.get("say", ""))
+    bf = font(FONT, 25)
+    y = y0 + 64
+    for line in wrap(d, cap, bf, W - 2 * LM - 52)[:2]:
+        d.text((LM + 26, y), line, font=bf, fill=(222, 226, 233))
+        y += 32
+    return img
+
+
 def frame_tab(scene, course, idx, total, tab_total=None):
+    if scene.get("layout") == "wide":
+        return frame_wide(scene, course, idx, total, tab_total)
     """Two-column explainer: the portal capture fills the LEFT panel
     (tall captures fit here without side letterboxing), and the RIGHT
     panel — previously wasted margin — carries the step, tab name, and
@@ -456,6 +496,8 @@ def scene_fingerprint(scene, course, idx, total, tab_total):
     _add(h, scene.get("title", ""))
     _add(h, scene.get("subtitle", ""))
     _add(h, scene.get("tab", ""))
+    if scene.get("layout"):
+        _add(h, scene["layout"])
     caption = scene["caption"] if "caption" in scene else scene.get("say", "")
     _add(h, caption)
     _add(h, course.get("banner", ""))

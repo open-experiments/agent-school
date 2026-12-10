@@ -112,6 +112,10 @@ Keep it as one scene and add `cuts`. `image` is the screenshot at the start. Eac
 
 `at` is matched against the words that are spoken. Leave out `[word](/phonemes/)` markup. While `produce.py` runs, each cut prints the time it takes effect.
 
+### Wide scenes, for code and diagrams
+
+A tab scene with `"layout": "wide"` gives the picture the full width (1864x842, shown 1:1) and puts the step, the tab name and the first two lines of the caption in a strip below it. Code stays legible at that size. Scenes without `layout` keep the two-column frame. [`docs/tutorials/agent-anatomy/`](../docs/tutorials/agent-anatomy/README.md) renders its frames at exactly that size.
+
 ### Environment
 
 | Variable | Default | Effect |

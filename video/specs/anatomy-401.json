@@ -1,0 +1,673 @@
+{
+ "output": "docs/tutorials/agent-anatomy/agent-anatomy-401.mp4",
+ "course": {
+  "banner": "Agent School · Anatomy of a governed agent (courses 401, 102, 303)",
+  "footer": "Agentic AI Stack · captured live on the Rome reference cluster · Red Hat OpenShift AI 3.6"
+ },
+ "scenes": [
+  {
+   "type": "title",
+   "title": "Anatomy of a governed agent",
+   "subtitle": "Course 401, with the runtime from 102 and the identity from 303. OpenClaw runs the loop, SKILL.md files give it a procedure, OpenShell bounds its reach, and SPIFFE says which agent is calling. Every piece is a file in the repo; every result was captured on Rome.",
+   "say": "Welcome. In this walkthrough we take apart one agent from Agent School, piece by piece. Course four-oh-one gives us the agent: OpenClaw runs the loop, and two skill files give it a procedure. Course one-oh-two gives us the OpenShell sandbox that bounds what it can reach, and course three-oh-three gives every sandbox its own identity. We will see how they sit on Kubernetes, who wraps whom, and what each file does. Everything on screen is a real file from the repository, and every result was captured on our Rome cluster."
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Background · seven parts",
+   "image": "docs/tutorials/agent-anatomy/frames/parts-0.png",
+   "caption": "An agent is not one thing. Each part lives in its own file, so each can be reviewed and changed on its own.",
+   "say": "First, some background. A governed agent has seven parts, and each lives in its own file. The model reasons; here it is Qwen, served by vLLM and reached through Models-as-a-Service. The harness runs the loop: it sends the question, runs the tools the model asks for, and decides when to stop. The tools read the network: one-oh-one's M C P servers and two-oh-one's knowledge service. The skills hold the procedure, what a good operator would do, written down. The sandbox draws the boundary around all of it. The identity says which agent is calling, so a tool can decide for itself. And the evidence is what every run leaves behind, so you can check the claims.",
+   "cuts": [
+    {
+     "at": "The model reasons",
+     "image": "docs/tutorials/agent-anatomy/frames/parts-1.png"
+    },
+    {
+     "at": "The harness runs the loop",
+     "image": "docs/tutorials/agent-anatomy/frames/parts-2.png"
+    },
+    {
+     "at": "The tools read the network",
+     "image": "docs/tutorials/agent-anatomy/frames/parts-3.png"
+    },
+    {
+     "at": "The skills hold the procedure",
+     "image": "docs/tutorials/agent-anatomy/frames/parts-4.png"
+    },
+    {
+     "at": "The sandbox draws the boundary",
+     "image": "docs/tutorials/agent-anatomy/frames/parts-5.png"
+    },
+    {
+     "at": "The identity says which agent",
+     "image": "docs/tutorials/agent-anatomy/frames/parts-6.png"
+    },
+    {
+     "at": "And the evidence is what every run leaves behind",
+     "image": "docs/tutorials/agent-anatomy/frames/parts-7.png"
+    }
+   ],
+   "step": 1
+  },
+  {
+   "type": "tab",
+   "step": 2,
+   "tab": "Background · the loop",
+   "image": "docs/tutorials/agent-anatomy/frames/loop-0.png",
+   "caption": "Every agent framework runs this loop. In 101 it is thirty lines of Python; here OpenClaw runs it.",
+   "say": "Every agent runs the same loop. It starts with the question, together with the system prompt and the skills the model may see. The model either answers, or asks for a tool, by name, with arguments. The harness makes the tool call over M C P. The result comes back and is added to the conversation. Then repeat: back to the model with everything so far, until a limit the skill sets. When the model asks for no more tools, that is the answer.",
+   "cuts": [
+    {
+     "at": "It starts with the question",
+     "image": "docs/tutorials/agent-anatomy/frames/loop-1.png"
+    },
+    {
+     "at": "The model either answers",
+     "image": "docs/tutorials/agent-anatomy/frames/loop-2.png"
+    },
+    {
+     "at": "The harness makes the tool call",
+     "image": "docs/tutorials/agent-anatomy/frames/loop-3.png"
+    },
+    {
+     "at": "The result comes back",
+     "image": "docs/tutorials/agent-anatomy/frames/loop-4.png"
+    },
+    {
+     "at": "Then repeat",
+     "image": "docs/tutorials/agent-anatomy/frames/loop-5.png"
+    },
+    {
+     "at": "that is the answer",
+     "image": "docs/tutorials/agent-anatomy/frames/loop-6.png"
+    }
+   ],
+   "layout": "wide"
+  },
+  {
+   "type": "title",
+   "title": "The blueprint on Kubernetes",
+   "subtitle": "Who wraps whom: the operators installed once, the Job that deploys an agent, the Sandbox that owns its two pods, and the services outside that it may reach.",
+   "say": "Before the code, the blueprint. An agent on Kubernetes is not one pod. Some pieces are installed once per cluster, some are created for each agent, and some live outside the sandbox and are reached through it. Let us see who wraps whom."
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Blueprint · who wraps whom",
+   "image": "docs/tutorials/agent-anatomy/frames/blueprint-0.png",
+   "caption": "Platform once per cluster; a Job per agent; a Sandbox that owns a workload pod and a supervisor pod; services outside, reached only through the supervisor.",
+   "say": "Start from the outside. The platform is installed once per cluster: the Agent Sandbox operator adds the Sandbox resource, Helm installs the OpenShell gateway, and for identity, SPIRE and Keycloak. Inside namespace openshell, a Job deploys one agent. It runs the openshell command line, and asks the gateway to create everything else. The gateway creates a Sandbox, one object that owns both of the agent's pods. The workload pod runs OpenClaw, under openshell-sandbox as process one, with the skills in its workspace. It has no network at all. The supervisor pod is the guard. It holds the policy and the credentials, and dials into the agent's pod on port fifty-five hundred. Everything the agent reaches lives outside: the model through Models-as-a-Service, the M C P servers, and the knowledge service. Courses one-oh-one and two-oh-one also route through the AI gateway and the M C P gateway; four-oh-one's sandbox does not, yet. Last, identity, from course three-oh-three: SPIRE signs an identity for the supervisor, Keycloak turns it into a token, and a Kuadrant gateway in front of the tool checks it.",
+   "cuts": [
+    {
+     "at": "The platform is installed once",
+     "image": "docs/tutorials/agent-anatomy/frames/blueprint-1.png"
+    },
+    {
+     "at": "a Job deploys one agent",
+     "image": "docs/tutorials/agent-anatomy/frames/blueprint-2.png"
+    },
+    {
+     "at": "The gateway creates a Sandbox",
+     "image": "docs/tutorials/agent-anatomy/frames/blueprint-3.png"
+    },
+    {
+     "at": "The workload pod runs OpenClaw",
+     "image": "docs/tutorials/agent-anatomy/frames/blueprint-4.png"
+    },
+    {
+     "at": "The supervisor pod is the guard",
+     "image": "docs/tutorials/agent-anatomy/frames/blueprint-5.png"
+    },
+    {
+     "at": "Everything the agent reaches lives outside",
+     "image": "docs/tutorials/agent-anatomy/frames/blueprint-6.png"
+    },
+    {
+     "at": "Last, identity",
+     "image": "docs/tutorials/agent-anatomy/frames/blueprint-7.png"
+    }
+   ],
+   "step": 3
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Blueprint · the life of an agent",
+   "image": "docs/tutorials/agent-anatomy/frames/lifecycle-0.png",
+   "caption": "Create the platform once; deploy each agent with a Job; run a turn; scale by adding sandboxes; govern with policy, providers, identity and evidence.",
+   "say": "Five verbs, and who owns each. Create: the platform team installs the operators and the gateway once, all from files. Deploy: the course owner ships ConfigMaps for the skills and the policy, and one Job that creates the provider, the sandbox and its reach. Run: every turn starts from the reviewed workspace, OpenClaw runs the loop, and every call leaves through the supervisor. Scale: a Sandbox has no replicas, so there is nothing for an autoscaler to scale. More agents means more sandboxes, two pods each; cap them with a quota, and let the model and the tools scale on their own. Govern: the policy sets the reach, providers keep credentials out of the agent, a SPIFFE identity names each sandbox, gateway policies guard the tools, and the evidence proves it held.",
+   "cuts": [
+    {
+     "at": "Create:",
+     "image": "docs/tutorials/agent-anatomy/frames/lifecycle-1.png"
+    },
+    {
+     "at": "Deploy:",
+     "image": "docs/tutorials/agent-anatomy/frames/lifecycle-2.png"
+    },
+    {
+     "at": "Run:",
+     "image": "docs/tutorials/agent-anatomy/frames/lifecycle-3.png"
+    },
+    {
+     "at": "Scale:",
+     "image": "docs/tutorials/agent-anatomy/frames/lifecycle-4.png"
+    },
+    {
+     "at": "Govern:",
+     "image": "docs/tutorials/agent-anatomy/frames/lifecycle-5.png"
+    }
+   ],
+   "step": 4
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Create · the runtime, once",
+   "image": "docs/tutorials/agent-anatomy/frames/platform-0.png",
+   "caption": "Two files install the runtime for every course: the Sandbox API and the OpenShell gateway.",
+   "say": "Two files from course one-oh-two create the runtime. A Subscription installs the Agent Sandbox operator, which adds the Sandbox resource. The gateway is installed by a Job, not by hand, pinned to chart version zero point one point two. It is NVIDIA's OpenShell Helm chart. And it runs as one StatefulSet in namespace openshell: the control plane every lab talks to.",
+   "cuts": [
+    {
+     "at": "A Subscription installs",
+     "image": "docs/tutorials/agent-anatomy/frames/platform-1.png"
+    },
+    {
+     "at": "The gateway is installed by a Job",
+     "image": "docs/tutorials/agent-anatomy/frames/platform-2.png"
+    },
+    {
+     "at": "It is NVIDIA's OpenShell Helm chart",
+     "image": "docs/tutorials/agent-anatomy/frames/platform-3.png"
+    },
+    {
+     "at": "And it runs as one StatefulSet",
+     "image": "docs/tutorials/agent-anatomy/frames/platform-4.png"
+    }
+   ],
+   "step": 5
+  },
+  {
+   "type": "tab",
+   "step": 6,
+   "tab": "The harness · openclaw.json",
+   "image": "docs/tutorials/agent-anatomy/frames/openclaw-0.png",
+   "caption": "OpenClaw's configuration is the harness: which model, which tools, which skills. No agent code.",
+   "say": "Here is the harness, as configuration. First, the model, by name; swap the name and the agent runs on another model. Next, the skill allowlist. It is empty for the first run, so the model sees no skills at all. Then the model endpoint: Models-as-a-Service inside the cluster, with a placeholder where the key would be. The real key is added later, at the sandbox boundary. Then the tools, from two M C P servers; their names arrive prefixed with the server's name. And last, tools it may not use: no web search, no browser.",
+   "cuts": [
+    {
+     "at": "First, the model, by name",
+     "image": "docs/tutorials/agent-anatomy/frames/openclaw-1.png"
+    },
+    {
+     "at": "Next, the skill allowlist",
+     "image": "docs/tutorials/agent-anatomy/frames/openclaw-2.png"
+    },
+    {
+     "at": "Then the model endpoint",
+     "image": "docs/tutorials/agent-anatomy/frames/openclaw-3.png"
+    },
+    {
+     "at": "Then the tools, from two M C P servers",
+     "image": "docs/tutorials/agent-anatomy/frames/openclaw-4.png"
+    },
+    {
+     "at": "And last, tools it may not use",
+     "image": "docs/tutorials/agent-anatomy/frames/openclaw-5.png"
+    }
+   ],
+   "layout": "wide"
+  },
+  {
+   "type": "title",
+   "title": "Skills: a procedure, written once",
+   "subtitle": "A tool is something the agent can call. A skill is how a role does its job: which tools, in what order, what to produce, and when to stop. It is a Markdown file, reviewed and versioned like code.",
+   "say": "Now the skills. Keep two words apart. A tool is something the agent can call. A skill is how a role does its job: which tools, in which order, what the answer must contain, and when to stop. In four-oh-one a skill is just a Markdown file, reviewed and versioned like code."
+  },
+  {
+   "type": "tab",
+   "step": 7,
+   "tab": "Skill · 5gcore-triage",
+   "image": "docs/tutorials/agent-anatomy/frames/triage-0.png",
+   "caption": "The short skill: what is wrong right now, in five lines.",
+   "say": "This is the triage skill. At the top, its name and a description. The model reads the description to choose a skill, and it even says when to use the other one. The metadata names the role and a budget of four tool calls. The order of work is the procedure: alerts first, then group them into incidents, then confirm with anomaly detection. The output section fixes the shape of the answer, five lines, always the same fields. And a skill ends the loop too: stop after the output, and never past the budget.",
+   "cuts": [
+    {
+     "at": "At the top, its name and a description",
+     "image": "docs/tutorials/agent-anatomy/frames/triage-1.png"
+    },
+    {
+     "at": "The metadata names the role",
+     "image": "docs/tutorials/agent-anatomy/frames/triage-2.png"
+    },
+    {
+     "at": "The order of work is the procedure",
+     "image": "docs/tutorials/agent-anatomy/frames/triage-3.png"
+    },
+    {
+     "at": "The output section fixes the shape",
+     "image": "docs/tutorials/agent-anatomy/frames/triage-4.png"
+    },
+    {
+     "at": "And a skill ends the loop too",
+     "image": "docs/tutorials/agent-anatomy/frames/triage-5.png"
+    }
+   ],
+   "layout": "wide"
+  },
+  {
+   "type": "tab",
+   "step": 8,
+   "tab": "Skill · 5gcore-rca",
+   "image": "docs/tutorials/agent-anatomy/frames/rca-0.png",
+   "caption": "The root-cause skill: evidence first, every claim cited.",
+   "say": "The root-cause skill goes deeper. Its header declares what it needs: curl, to reach the knowledge service. Step four retrieves evidence, and every item comes back with an id. Step five is the rule that matters most: cite the evidence ids, or drop the claim. That sentence was added after a failed run, where the model invented ids. The skill also keeps a case log, one line per case, used as guidance but never as evidence. And it says when to stop, or hand over to a person: when a tool fails, or when the sandbox refuses a connection.",
+   "cuts": [
+    {
+     "at": "Its header declares what it needs",
+     "image": "docs/tutorials/agent-anatomy/frames/rca-1.png"
+    },
+    {
+     "at": "Step four retrieves evidence",
+     "image": "docs/tutorials/agent-anatomy/frames/rca-2.png"
+    },
+    {
+     "at": "Step five is the rule that matters most",
+     "image": "docs/tutorials/agent-anatomy/frames/rca-3.png"
+    },
+    {
+     "at": "The skill also keeps a case log",
+     "image": "docs/tutorials/agent-anatomy/frames/rca-4.png"
+    },
+    {
+     "at": "And it says when to stop",
+     "image": "docs/tutorials/agent-anatomy/frames/rca-5.png"
+    }
+   ],
+   "layout": "wide"
+  },
+  {
+   "type": "title",
+   "title": "OpenShell: the boundary",
+   "subtitle": "The sandbox runs the agent in its own pod with no egress. A supervisor decides every connection under a policy, adds the model key on the way out, and logs what it allowed and refused.",
+   "say": "Now the boundary. OpenShell runs the agent in a pod with no network of its own. A supervisor makes every outbound connection under a policy file, adds the model key on the way out, and logs everything it allowed and refused. So what the agent can reach is decided outside the agent."
+  },
+  {
+   "type": "tab",
+   "step": 9,
+   "tab": "OpenShell · key and policy",
+   "image": "docs/tutorials/agent-anatomy/frames/profile-0.png",
+   "caption": "The key is a provider in the gateway; the policy starts with files only.",
+   "say": "Two files set up the boundary. The provider profile says the key lives in the gateway, and is written into the authorization header on the way out. It may only go to the Models-as-a-Service gateway inside the cluster. And only two programs may use it, curl and node. The policy file covers files: system paths read-only, the sandbox folder writable, enforced by Landlock. It starts with no network at all.",
+   "cuts": [
+    {
+     "at": "The provider profile says the key lives in the gateway",
+     "image": "docs/tutorials/agent-anatomy/frames/profile-1.png"
+    },
+    {
+     "at": "It may only go to",
+     "image": "docs/tutorials/agent-anatomy/frames/profile-2.png"
+    },
+    {
+     "at": "And only two programs may use it",
+     "image": "docs/tutorials/agent-anatomy/frames/profile-3.png"
+    },
+    {
+     "at": "The policy file covers files",
+     "image": "docs/tutorials/agent-anatomy/frames/profile-4.png"
+    }
+   ],
+   "layout": "wide"
+  },
+  {
+   "type": "tab",
+   "step": 10,
+   "tab": "OpenShell · building the sandbox",
+   "image": "docs/tutorials/agent-anatomy/frames/sandbox-0.png",
+   "caption": "The lab script creates the sandbox and grants the network the skills name, per binary.",
+   "say": "The lab script builds it in five commands. Register the key once, as a provider in the gateway. Create the sandbox from one-oh-two's OpenClaw image, with the policy. Attach the provider, so model calls carry the real key. Then grant node the two M C P servers. And grant curl read-only access to the knowledge service, exactly what the root-cause skill declared.",
+   "cuts": [
+    {
+     "at": "Register the key once",
+     "image": "docs/tutorials/agent-anatomy/frames/sandbox-1.png"
+    },
+    {
+     "at": "Create the sandbox",
+     "image": "docs/tutorials/agent-anatomy/frames/sandbox-2.png"
+    },
+    {
+     "at": "Attach the provider",
+     "image": "docs/tutorials/agent-anatomy/frames/sandbox-3.png"
+    },
+    {
+     "at": "Then grant node",
+     "image": "docs/tutorials/agent-anatomy/frames/sandbox-4.png"
+    },
+    {
+     "at": "And grant curl",
+     "image": "docs/tutorials/agent-anatomy/frames/sandbox-5.png"
+    }
+   ],
+   "layout": "wide"
+  },
+  {
+   "type": "tab",
+   "step": 11,
+   "tab": "Harness and skills · one turn",
+   "image": "docs/tutorials/agent-anatomy/frames/turn-0.png",
+   "caption": "Same agent, model, tools and question, twice: the only change is the skill allowlist.",
+   "say": "Now the experiment. The skill files are copied into the agent's workspace, but being there is not enough. A copy of the reviewed workspace is kept. For the second run only, the allowlist switches the two skills on. Before each turn, the reviewed workspace is restored, so no session starts from what an earlier one saved; course three-oh-four showed why this line matters. Then one agent turn: OpenClaw runs its loop and saves the transcript.",
+   "cuts": [
+    {
+     "at": "The skill files are copied",
+     "image": "docs/tutorials/agent-anatomy/frames/turn-1.png"
+    },
+    {
+     "at": "A copy of the reviewed workspace is kept",
+     "image": "docs/tutorials/agent-anatomy/frames/turn-2.png"
+    },
+    {
+     "at": "the allowlist switches the two skills on",
+     "image": "docs/tutorials/agent-anatomy/frames/turn-3.png"
+    },
+    {
+     "at": "Before each turn",
+     "image": "docs/tutorials/agent-anatomy/frames/turn-4.png"
+    },
+    {
+     "at": "Then one agent turn",
+     "image": "docs/tutorials/agent-anatomy/frames/turn-5.png"
+    }
+   ],
+   "layout": "wide"
+  },
+  {
+   "type": "tab",
+   "step": 12,
+   "tab": "Deployment · the Job",
+   "image": "docs/tutorials/agent-anatomy/frames/job-0.png",
+   "caption": "One Kubernetes Job runs the whole lab and stores its transcript as evidence.",
+   "say": "All of this runs as one Kubernetes Job. It runs under one-oh-two's installer identity; the agent itself lives in the sandbox, not in this pod. It reaches the OpenShell gateway with a client certificate. The skills and the policy come from one ConfigMap, built from the course's own files. The key is handed to the gateway only. And one script writes one transcript, which becomes the evidence.",
+   "cuts": [
+    {
+     "at": "It runs under",
+     "image": "docs/tutorials/agent-anatomy/frames/job-1.png"
+    },
+    {
+     "at": "with a client certificate",
+     "image": "docs/tutorials/agent-anatomy/frames/job-2.png"
+    },
+    {
+     "at": "The skills and the policy come from one ConfigMap",
+     "image": "docs/tutorials/agent-anatomy/frames/job-3.png"
+    },
+    {
+     "at": "The key is handed to the gateway only",
+     "image": "docs/tutorials/agent-anatomy/frames/job-4.png"
+    },
+    {
+     "at": "And one script writes one transcript",
+     "image": "docs/tutorials/agent-anatomy/frames/job-5.png"
+    }
+   ],
+   "layout": "wide"
+  },
+  {
+   "type": "title",
+   "title": "Identity: which agent is calling?",
+   "subtitle": "Course 303. Every sandbox in a namespace shares one ServiceAccount, so a tool cannot tell agents apart. SPIRE gives each sandbox's supervisor its own SPIFFE ID; Keycloak turns it into a token; the tool's gateway decides.",
+   "say": "Now identity, from course three-oh-three. In four-oh-one every sandbox in the namespace runs as the same ServiceAccount, and the tools see one shared key. So a tool cannot tell one agent from another. Three-oh-three fixes that with SPIFFE: each sandbox gets its own identity, the guard holds it, and the tool's gateway decides who may call."
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Identity · the flow",
+   "image": "docs/tutorials/agent-anatomy/frames/identity-0.png",
+   "caption": "SPIRE signs an ID for the supervisor; Keycloak trades it for a token; the supervisor adds the token; Kuadrant checks it at the tool's gateway.",
+   "say": "Here is the flow. SPIRE, from OpenShift's Zero Trust Workload Identity Manager, signs identities, and a ClusterSPIFFEID rule says who gets one. The supervisor pod of sandbox A receives an ID that names its sandbox. It trades that ID with Keycloak for a short-lived token, as client sandbox A. The supervisor adds the token on the way out, and the Kuadrant gateway in front of the M C P tool checks it before the tool sees anything. Note the agent's own pod: no token, no SPIFFE socket. It can prove nothing, so a hijacked agent cannot borrow the identity. Sandbox B is the same in every way except its identity, and it is refused.",
+   "cuts": [
+    {
+     "at": "SPIRE, from OpenShift",
+     "image": "docs/tutorials/agent-anatomy/frames/identity-1.png"
+    },
+    {
+     "at": "The supervisor pod of sandbox A",
+     "image": "docs/tutorials/agent-anatomy/frames/identity-2.png"
+    },
+    {
+     "at": "It trades that ID with Keycloak",
+     "image": "docs/tutorials/agent-anatomy/frames/identity-3.png"
+    },
+    {
+     "at": "The supervisor adds the token",
+     "image": "docs/tutorials/agent-anatomy/frames/identity-4.png"
+    },
+    {
+     "at": "Note the agent's own pod",
+     "image": "docs/tutorials/agent-anatomy/frames/identity-5.png"
+    },
+    {
+     "at": "Sandbox B is the same",
+     "image": "docs/tutorials/agent-anatomy/frames/identity-6.png"
+    }
+   ],
+   "step": 13
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Identity · one ID per sandbox",
+   "image": "docs/tutorials/agent-anatomy/frames/spiffeid-0.png",
+   "caption": "One rule gives each supervisor pod a SPIFFE ID built from its Sandbox's name. The agent's pod gets none.",
+   "say": "The rule is one file. A ClusterSPIFFEID tells SPIRE which pods get which identity. The identity is built from the pod's owner, the Sandbox, so two sandboxes in one namespace get two different IDs. Only supervisor pods are selected; the agent's pod is left out on purpose. And each proof lives five minutes, rotated by SPIRE, with no secret to copy.",
+   "cuts": [
+    {
+     "at": "A ClusterSPIFFEID tells SPIRE",
+     "image": "docs/tutorials/agent-anatomy/frames/spiffeid-1.png"
+    },
+    {
+     "at": "The identity is built from the pod's owner",
+     "image": "docs/tutorials/agent-anatomy/frames/spiffeid-2.png"
+    },
+    {
+     "at": "Only supervisor pods are selected",
+     "image": "docs/tutorials/agent-anatomy/frames/spiffeid-3.png"
+    },
+    {
+     "at": "And each proof lives five minutes",
+     "image": "docs/tutorials/agent-anatomy/frames/spiffeid-4.png"
+    }
+   ],
+   "step": 14
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Identity · Keycloak trusts SPIRE",
+   "image": "docs/tutorials/agent-anatomy/frames/keycloak-0.png",
+   "caption": "Realm agents trusts SPIRE's keys; client sandbox-a accepts only sbx-a's SPIFFE ID, with no client secret.",
+   "say": "Keycloak turns that proof into a token. The realm for agents issues tokens that live five minutes. It trusts SPIRE: it fetches SPIRE's public keys, so it can check a SPIFFE token's signature itself. Each sandbox gets a client that authenticates with a signed token, not a password; there is no secret to store. And client sandbox A accepts only the identity of sandbox A. Its tokens say so, in the a z p claim.",
+   "cuts": [
+    {
+     "at": "The realm for agents",
+     "image": "docs/tutorials/agent-anatomy/frames/keycloak-1.png"
+    },
+    {
+     "at": "It trusts SPIRE",
+     "image": "docs/tutorials/agent-anatomy/frames/keycloak-2.png"
+    },
+    {
+     "at": "Each sandbox gets a client",
+     "image": "docs/tutorials/agent-anatomy/frames/keycloak-3.png"
+    },
+    {
+     "at": "And client sandbox A accepts only",
+     "image": "docs/tutorials/agent-anatomy/frames/keycloak-4.png"
+    }
+   ],
+   "step": 15
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Identity · the token grant",
+   "image": "docs/tutorials/agent-anatomy/frames/tokengrant-0.png",
+   "caption": "A provider profile tells the supervisor how to earn a token with its SVID, and where it may send it.",
+   "say": "The supervisor learns what to do from a provider profile, the same mechanism four-oh-one uses for the model key. The credential is a bearer token, added on the way out. It is earned, not stored: an OAuth client-credentials grant at Keycloak. The password is the SPIFFE token itself, sent as the client assertion. Tokens are cached for sixty seconds; remember that number. The token may only go to the tools gateway, and only for curl. And the provider in the gateway stores no secret at all: each sandbox earns its own.",
+   "cuts": [
+    {
+     "at": "The credential is a bearer token",
+     "image": "docs/tutorials/agent-anatomy/frames/tokengrant-1.png"
+    },
+    {
+     "at": "It is earned, not stored",
+     "image": "docs/tutorials/agent-anatomy/frames/tokengrant-2.png"
+    },
+    {
+     "at": "The password is the SPIFFE token",
+     "image": "docs/tutorials/agent-anatomy/frames/tokengrant-3.png"
+    },
+    {
+     "at": "Tokens are cached for sixty seconds",
+     "image": "docs/tutorials/agent-anatomy/frames/tokengrant-4.png"
+    },
+    {
+     "at": "The token may only go to",
+     "image": "docs/tutorials/agent-anatomy/frames/tokengrant-5.png"
+    },
+    {
+     "at": "And the provider in the gateway",
+     "image": "docs/tutorials/agent-anatomy/frames/tokengrant-6.png"
+    }
+   ],
+   "step": 16
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Identity · the tool decides",
+   "image": "docs/tutorials/agent-anatomy/frames/authpolicy-0.png",
+   "caption": "A Kuadrant AuthPolicy on the tool's route: a valid token from realm agents, and the client must be sandbox-a.",
+   "say": "At the tool, nothing changes in its code. A Gateway API route puts one-oh-one's telemetry server behind a gateway. A Kuadrant AuthPolicy is attached to that route, the same pattern course three-oh-one uses. First, is the token real? Authorino checks its signature; no token means four-oh-one. Then, is it this sandbox? The issuer must be the agents realm, and the client must be sandbox A. Anything else gets four-oh-three.",
+   "cuts": [
+    {
+     "at": "A Gateway API route",
+     "image": "docs/tutorials/agent-anatomy/frames/authpolicy-1.png"
+    },
+    {
+     "at": "A Kuadrant AuthPolicy is attached",
+     "image": "docs/tutorials/agent-anatomy/frames/authpolicy-2.png"
+    },
+    {
+     "at": "First, is the token real?",
+     "image": "docs/tutorials/agent-anatomy/frames/authpolicy-3.png"
+    },
+    {
+     "at": "Then, is it this sandbox?",
+     "image": "docs/tutorials/agent-anatomy/frames/authpolicy-4.png"
+    }
+   ],
+   "step": 17
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Evidence · identity on Rome",
+   "image": "docs/tutorials/agent-anatomy/frames/idevidence-0.png",
+   "caption": "Captured on Rome with OpenShell 0.1.11: 401 with no token, 200 for sbx-a, 403 for sbx-b, nothing in the agent pods, revoked in about 50 s.",
+   "say": "And the evidence from Rome. With no token, the gateway says four-oh-one. Sandbox A gets two hundred; sandbox B, with the same image, policy and provider, gets four-oh-three. Only the identity differs. Inside both agent pods: zero tokens, and no SPIFFE socket. Only the supervisor pods mount the workload A P I. And revocation: the client was disabled in Keycloak, and about fifty seconds later the calls stopped, bounded by the sixty-second cache.",
+   "cuts": [
+    {
+     "at": "With no token",
+     "image": "docs/tutorials/agent-anatomy/frames/idevidence-1.png"
+    },
+    {
+     "at": "Sandbox A gets two hundred",
+     "image": "docs/tutorials/agent-anatomy/frames/idevidence-2.png"
+    },
+    {
+     "at": "Inside both agent pods",
+     "image": "docs/tutorials/agent-anatomy/frames/idevidence-3.png"
+    },
+    {
+     "at": "Only the supervisor pods mount",
+     "image": "docs/tutorials/agent-anatomy/frames/idevidence-4.png"
+    },
+    {
+     "at": "And revocation",
+     "image": "docs/tutorials/agent-anatomy/frames/idevidence-5.png"
+    }
+   ],
+   "step": 18
+  },
+  {
+   "type": "tab",
+   "step": 19,
+   "tab": "Evidence · with and without skills",
+   "image": "docs/tutorials/agent-anatomy/frames/evidence-0.png",
+   "caption": "Captured on Rome: the same question, without and with the two skills.",
+   "say": "Here is what happened on Rome. Without skills, the model saw none. It still called the telemetry tools, its own way. It cited no evidence, and blamed the S M F; another plain run looked at the sandbox host instead. With the two skills, the procedure is in its context. The tool calls follow the skill: alerts, K P I summary, anomalies, runbooks. And the answer cites five evidence ids, and finds a registration storm on the A M F, the same in both runs.",
+   "cuts": [
+    {
+     "at": "Without skills, the model saw none",
+     "image": "docs/tutorials/agent-anatomy/frames/evidence-1.png"
+    },
+    {
+     "at": "It cited no evidence",
+     "image": "docs/tutorials/agent-anatomy/frames/evidence-2.png"
+    },
+    {
+     "at": "With the two skills",
+     "image": "docs/tutorials/agent-anatomy/frames/evidence-3.png"
+    },
+    {
+     "at": "The tool calls follow the skill",
+     "image": "docs/tutorials/agent-anatomy/frames/evidence-4.png"
+    },
+    {
+     "at": "And the answer cites five evidence ids",
+     "image": "docs/tutorials/agent-anatomy/frames/evidence-5.png"
+    }
+   ],
+   "layout": "wide"
+  },
+  {
+   "type": "tab",
+   "step": 20,
+   "tab": "Evidence · the boundary held",
+   "image": "docs/tutorials/agent-anatomy/frames/boundary-0.png",
+   "caption": "The sandbox, seen from outside: no key inside, reach per binary, every connection logged.",
+   "say": "And the boundary, seen from outside. Inside the sandbox there is only the placeholder, no real key. Curl to the internet is refused. Node may not reach the knowledge service, because only curl was named for it. The boundary log names every connection it allowed, with the program and the rule. And every refusal, with its reason. That log is how you prove a policy, not just state it.",
+   "cuts": [
+    {
+     "at": "Inside the sandbox there is only the placeholder",
+     "image": "docs/tutorials/agent-anatomy/frames/boundary-1.png"
+    },
+    {
+     "at": "Curl to the internet is refused",
+     "image": "docs/tutorials/agent-anatomy/frames/boundary-2.png"
+    },
+    {
+     "at": "Node may not reach the knowledge service",
+     "image": "docs/tutorials/agent-anatomy/frames/boundary-3.png"
+    },
+    {
+     "at": "The boundary log names every connection",
+     "image": "docs/tutorials/agent-anatomy/frames/boundary-4.png"
+    },
+    {
+     "at": "And every refusal",
+     "image": "docs/tutorials/agent-anatomy/frames/boundary-5.png"
+    }
+   ],
+   "layout": "wide"
+  },
+  {
+   "type": "title",
+   "title": "Recap: who decides what",
+   "subtitle": "The model reasons. OpenClaw runs the loop. SKILL.md files set the procedure. OpenShell sets the reach and holds the credentials. SPIFFE names each sandbox, and the tool's gateway decides. The evidence shows it held.",
+   "say": "To recap. The model reasons. OpenClaw runs the loop. The skill files set the procedure, so two runs follow the same steps and cite their evidence. On Kubernetes, the platform is installed once, a Job deploys each agent, and a Sandbox owns two pods: the agent, with no network, and the supervisor that guards it. OpenShell sets the reach, per program, and keeps credentials out of the agent's hands. SPIFFE gives each sandbox its own identity, and the tool's gateway decides who may call. And the evidence shows it held. To try it, open the four-oh-one and three-oh-three labs on the course site, or follow the manuals on your own cluster. Thanks for watching."
+  }
+ ]
+}
