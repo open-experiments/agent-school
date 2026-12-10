@@ -8,8 +8,8 @@
   {
    "type": "title",
    "title": "Anatomy of a governed agent",
-   "subtitle": "Course 401, with the runtime from 102 and the identity from 303. OpenClaw runs the loop, SKILL.md files give it a procedure, OpenShell bounds its reach, and SPIFFE says which agent is calling. Every piece is a file in the repo; every result was captured on Rome.",
-   "say": "Welcome. In this walkthrough we take apart one agent from Agent School, piece by piece. Course four-oh-one gives us the agent: OpenClaw runs the loop, and two skill files give it a procedure. Course one-oh-two gives us the OpenShell sandbox that bounds what it can reach, and course three-oh-three gives every sandbox its own identity. We will see how they sit on Kubernetes, who wraps whom, and what each file does. Everything on screen is a real file from the repository, and every result was captured on our Rome cluster."
+   "subtitle": "Course 401, with the runtime from 102 and the identity from 303. OpenClaw runs the loop, SKILL.md files give it a procedure, OpenShell's two pods bound its reach, SPIFFE says which agent is calling, and shared gateways serve many agents. Every piece is a file in the repo; every result was captured on Rome.",
+   "say": "Welcome. In this walkthrough we take apart one agent from Agent School, piece by piece, and then scale it out. Course four-oh-one gives us the agent: OpenClaw runs the loop, and two skill files give it a procedure. Course one-oh-two gives us the OpenShell sandbox, two pods that bound what it can reach, and course three-oh-three gives every sandbox its own identity. We will see how they sit on Kubernetes, how a call leaves the sandbox, how a turn ends, and how many agents share gateways and memory. Everything on screen is a real file from the repository, and every result was captured on our Rome cluster."
   },
   {
    "type": "tab",
@@ -86,6 +86,72 @@
    "layout": "wide"
   },
   {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Background · model, harness, sandbox",
+   "image": "docs/tutorials/agent-anatomy/frames/layers-0.png",
+   "caption": "Three layers: the model decides, the harness does, the sandbox bounds. Count limits belong to the harness; reach limits to the sandbox.",
+   "say": "Before the details, keep three layers apart. The loop belongs to the harness, OpenClaw, and runs inside the agent pod: ask the model, run the tools it asks for, add the results, stop. The model sits outside and only decides the next step. Skills are files the harness reads: the model picks one by its description. Count limits belong to the harness: the maximum number of turns is enforced in code, while the skill's tool budget is guidance the model follows. The supervisor pod sets the reach limits: which files, hosts and programs, and which credential gets added. It counts nothing. And the Job's timeout is an outer clock, at the Kubernetes level, around everything.",
+   "cuts": [
+    {
+     "at": "The loop belongs to the harness",
+     "image": "docs/tutorials/agent-anatomy/frames/layers-1.png"
+    },
+    {
+     "at": "The model sits outside",
+     "image": "docs/tutorials/agent-anatomy/frames/layers-2.png"
+    },
+    {
+     "at": "Skills are files the harness reads",
+     "image": "docs/tutorials/agent-anatomy/frames/layers-3.png"
+    },
+    {
+     "at": "Count limits belong to the harness",
+     "image": "docs/tutorials/agent-anatomy/frames/layers-4.png"
+    },
+    {
+     "at": "The supervisor pod sets the reach limits",
+     "image": "docs/tutorials/agent-anatomy/frames/layers-5.png"
+    },
+    {
+     "at": "And the Job's timeout",
+     "image": "docs/tutorials/agent-anatomy/frames/layers-6.png"
+    }
+   ],
+   "step": 3
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Background · model API and MCP",
+   "image": "docs/tutorials/agent-anatomy/frames/protocols-0.png",
+   "caption": "The context reaches the model over its own API. MCP is how the harness reaches tools; some tools are plain HTTP.",
+   "say": "A common mix-up: Model Context Protocol sounds like the way to talk to the model, but it isn't. The harness builds each request: system prompt, skill list, question, and tool results so far. That whole context goes to the model over the model's own API, OpenAI style chat completions to Models-as-a-Service. Tools are a separate connection: the harness lists and calls them over M C P, then copies the results into the next model request. And not every tool is M C P: the root-cause skill reads the knowledge service with curl, over plain H T T P. So M C P feeds the context, but never carries it to the model. A tool may have a model of its own behind it, and M C P sampling lets a server ask for a completion, but the client still makes that call over the model's API.",
+   "cuts": [
+    {
+     "at": "The harness builds each request",
+     "image": "docs/tutorials/agent-anatomy/frames/protocols-1.png"
+    },
+    {
+     "at": "That whole context goes to the model",
+     "image": "docs/tutorials/agent-anatomy/frames/protocols-2.png"
+    },
+    {
+     "at": "Tools are a separate connection",
+     "image": "docs/tutorials/agent-anatomy/frames/protocols-3.png"
+    },
+    {
+     "at": "And not every tool is M C P",
+     "image": "docs/tutorials/agent-anatomy/frames/protocols-4.png"
+    },
+    {
+     "at": "So M C P feeds the context",
+     "image": "docs/tutorials/agent-anatomy/frames/protocols-5.png"
+    }
+   ],
+   "step": 4
+  },
+  {
    "type": "title",
    "title": "The blueprint on Kubernetes",
    "subtitle": "Who wraps whom: the operators installed once, the Job that deploys an agent, the Sandbox that owns its two pods, and the services outside that it may reach.",
@@ -128,7 +194,7 @@
      "image": "docs/tutorials/agent-anatomy/frames/blueprint-7.png"
     }
    ],
-   "step": 3
+   "step": 5
   },
   {
    "type": "tab",
@@ -159,7 +225,7 @@
      "image": "docs/tutorials/agent-anatomy/frames/lifecycle-5.png"
     }
    ],
-   "step": 4
+   "step": 6
   },
   {
    "type": "tab",
@@ -186,11 +252,11 @@
      "image": "docs/tutorials/agent-anatomy/frames/platform-4.png"
     }
    ],
-   "step": 5
+   "step": 7
   },
   {
    "type": "tab",
-   "step": 6,
+   "step": 8,
    "tab": "The harness · openclaw.json",
    "image": "docs/tutorials/agent-anatomy/frames/openclaw-0.png",
    "caption": "OpenClaw's configuration is the harness: which model, which tools, which skills. No agent code.",
@@ -227,7 +293,46 @@
   },
   {
    "type": "tab",
-   "step": 7,
+   "layout": "wide",
+   "tab": "Skills · how one is chosen",
+   "image": "docs/tutorials/agent-anatomy/frames/skillpick-0.png",
+   "caption": "The model decides, the harness does: an allowlist, two lines per skill in the prompt, the model picks, the harness reads the file.",
+   "say": "How does the agent pick a skill? First, the allowlist in openclaw dot json decides which skills are visible at all. Each visible skill adds just two lines to the prompt: its name and its description, from the top of the file. The model compares the question with those descriptions and picks one, or two. It then asks for the skill, and the harness reads the whole file into the context; the model can't open files itself. From there, each step the skill names becomes a tool call, which the harness makes, through the supervisor. Two practical rules. One skill per file: a file has one name and one description, so procedures packed together read as one skill. And because the choice is the model's judgment, when you need certainty, decide in configuration: narrow the allowlist, or route in code.",
+   "cuts": [
+    {
+     "at": "First, the allowlist",
+     "image": "docs/tutorials/agent-anatomy/frames/skillpick-1.png"
+    },
+    {
+     "at": "Each visible skill adds just two lines",
+     "image": "docs/tutorials/agent-anatomy/frames/skillpick-2.png"
+    },
+    {
+     "at": "The model compares the question",
+     "image": "docs/tutorials/agent-anatomy/frames/skillpick-3.png"
+    },
+    {
+     "at": "It then asks for the skill",
+     "image": "docs/tutorials/agent-anatomy/frames/skillpick-4.png"
+    },
+    {
+     "at": "From there, each step",
+     "image": "docs/tutorials/agent-anatomy/frames/skillpick-5.png"
+    },
+    {
+     "at": "One skill per file",
+     "image": "docs/tutorials/agent-anatomy/frames/skillpick-6.png"
+    },
+    {
+     "at": "when you need certainty",
+     "image": "docs/tutorials/agent-anatomy/frames/skillpick-7.png"
+    }
+   ],
+   "step": 9
+  },
+  {
+   "type": "tab",
+   "step": 10,
    "tab": "Skill · 5gcore-triage",
    "image": "docs/tutorials/agent-anatomy/frames/triage-0.png",
    "caption": "The short skill: what is wrong right now, in five lines.",
@@ -258,7 +363,7 @@
   },
   {
    "type": "tab",
-   "step": 8,
+   "step": 11,
    "tab": "Skill · 5gcore-rca",
    "image": "docs/tutorials/agent-anatomy/frames/rca-0.png",
    "caption": "The root-cause skill: evidence first, every claim cited.",
@@ -295,7 +400,202 @@
   },
   {
    "type": "tab",
-   "step": 9,
+   "layout": "wide",
+   "tab": "OpenShell · two pods, one link",
+   "image": "docs/tutorials/agent-anatomy/frames/wiring-0.png",
+   "caption": "One sandbox is two pods in two network namespaces. The supervisor dials into the agent pod on 5500, once, and keeps the link open.",
+   "say": "Here is how the sandbox is built and wired. A Job, or the command line, asks the OpenShell gateway for a sandbox; the gateway is the control plane, and also collects logs and activity summaries. The gateway creates a Sandbox object, which owns everything that follows. First, the agent pod, in its own network namespace. Inside it, OpenClaw runs as a child of process one, openshell-sandbox, which listens on port fifty-five hundred and traps every connect call with seccomp. A Kubernetes NetworkPolicy fences this pod: no egress at all, and only supervisor pods may come in. Next to it, the supervisor pod, in a second network namespace. It holds the policy, the L7 proxy and the providers. And the link: the supervisor dials into the agent pod once, on fifty-five hundred, with TLS and a gateway token, and keeps that connection open for the sandbox's whole life. It is the only link between the two pods.",
+   "cuts": [
+    {
+     "at": "A Job, or the command line",
+     "image": "docs/tutorials/agent-anatomy/frames/wiring-1.png"
+    },
+    {
+     "at": "The gateway creates a Sandbox object",
+     "image": "docs/tutorials/agent-anatomy/frames/wiring-2.png"
+    },
+    {
+     "at": "First, the agent pod",
+     "image": "docs/tutorials/agent-anatomy/frames/wiring-3.png"
+    },
+    {
+     "at": "Inside it, OpenClaw runs",
+     "image": "docs/tutorials/agent-anatomy/frames/wiring-4.png"
+    },
+    {
+     "at": "A Kubernetes NetworkPolicy fences",
+     "image": "docs/tutorials/agent-anatomy/frames/wiring-5.png"
+    },
+    {
+     "at": "Next to it, the supervisor pod",
+     "image": "docs/tutorials/agent-anatomy/frames/wiring-6.png"
+    },
+    {
+     "at": "It holds the policy",
+     "image": "docs/tutorials/agent-anatomy/frames/wiring-7.png"
+    },
+    {
+     "at": "And the link",
+     "image": "docs/tutorials/agent-anatomy/frames/wiring-8.png"
+    }
+   ],
+   "step": 12
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "OpenShell · a call leaving the sandbox",
+   "image": "docs/tutorials/agent-anatomy/frames/egress-0.png",
+   "caption": "connect() is trapped, sent over the 5500 link, checked by program and host, and made by the supervisor with the credential added.",
+   "say": "Now follow one call out. OpenClaw calls connect, to the model or to a tool, like any program would. Seccomp traps it, and process one catches the call; no socket is opened. The request travels over the fifty-five hundred link that the supervisor opened. The supervisor checks the policy: may this program reach this host and port, read-only or read-write? If yes, it adds the key or the token, and makes the real connection from its own pod. If not, the call is refused and logged as denied, with the program and the reason. The reply comes back the same way. So it works like a forward proxy that the agent cannot skip, wired in as a reverse tunnel: there is no proxy setting to bypass, the policy knows the program, the secret stays with the guard, and every decision is logged.",
+   "cuts": [
+    {
+     "at": "OpenClaw calls connect",
+     "image": "docs/tutorials/agent-anatomy/frames/egress-1.png"
+    },
+    {
+     "at": "Seccomp traps it",
+     "image": "docs/tutorials/agent-anatomy/frames/egress-2.png"
+    },
+    {
+     "at": "The request travels over",
+     "image": "docs/tutorials/agent-anatomy/frames/egress-3.png"
+    },
+    {
+     "at": "The supervisor checks the policy",
+     "image": "docs/tutorials/agent-anatomy/frames/egress-4.png"
+    },
+    {
+     "at": "If yes, it adds the key",
+     "image": "docs/tutorials/agent-anatomy/frames/egress-5.png"
+    },
+    {
+     "at": "If not, the call is refused",
+     "image": "docs/tutorials/agent-anatomy/frames/egress-6.png"
+    },
+    {
+     "at": "The reply comes back",
+     "image": "docs/tutorials/agent-anatomy/frames/egress-7.png"
+    },
+    {
+     "at": "So it works like a forward proxy",
+     "image": "docs/tutorials/agent-anatomy/frames/egress-8.png"
+    }
+   ],
+   "step": 13
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "OpenShell · two kinds of policy",
+   "image": "docs/tutorials/agent-anatomy/frames/policies-0.png",
+   "caption": "Kubernetes NetworkPolicy fences the pods; OpenShell's policy fences each program inside. Keep Kubernetes the coarser superset.",
+   "say": "There are two kinds of policy here, and they do different jobs. Kubernetes NetworkPolicy works pod to pod. The agent pod gets no egress, and only supervisors may come in, on fifty-five hundred. The supervisor pod's egress is left open on Rome; in production, narrow it with an AdminNetworkPolicy, and an EgressFirewall for DNS names. And Kubernetes is blind to programs and host names: it sees pods, namespaces, ports and addresses. OpenShell's policy works program by program. Files are fenced by Landlock inside the agent pod. Network is decided per program and host, and providers decide which credential is added, and where. It also changes on a running sandbox, with no restart. To align them, make Kubernetes the coarse fence, a superset of every OpenShell rule plus DNS, the gateway and identity. Generate both from one manifest, and test that something OpenShell allows but Kubernetes blocks still fails.",
+   "cuts": [
+    {
+     "at": "Kubernetes NetworkPolicy works pod to pod",
+     "image": "docs/tutorials/agent-anatomy/frames/policies-1.png"
+    },
+    {
+     "at": "The agent pod gets no egress",
+     "image": "docs/tutorials/agent-anatomy/frames/policies-2.png"
+    },
+    {
+     "at": "The supervisor pod's egress",
+     "image": "docs/tutorials/agent-anatomy/frames/policies-3.png"
+    },
+    {
+     "at": "And Kubernetes is blind",
+     "image": "docs/tutorials/agent-anatomy/frames/policies-4.png"
+    },
+    {
+     "at": "OpenShell's policy works program by program",
+     "image": "docs/tutorials/agent-anatomy/frames/policies-5.png"
+    },
+    {
+     "at": "Files are fenced",
+     "image": "docs/tutorials/agent-anatomy/frames/policies-6.png"
+    },
+    {
+     "at": "Network is decided",
+     "image": "docs/tutorials/agent-anatomy/frames/policies-7.png"
+    },
+    {
+     "at": "It also changes on a running sandbox",
+     "image": "docs/tutorials/agent-anatomy/frames/policies-8.png"
+    },
+    {
+     "at": "To align them",
+     "image": "docs/tutorials/agent-anatomy/frames/policies-9.png"
+    }
+   ],
+   "step": 14
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "OpenShell · why not Kubernetes alone",
+   "image": "docs/tutorials/agent-anatomy/frames/whyos-0.png",
+   "caption": "Kubernetes stops at the pod. OpenShell adds per-program reach, logged host names, secrets outside the agent, live policy and identity.",
+   "say": "Why add OpenShell at all, when Kubernetes already has policy? Kubernetes gives a lot at the pod level and between pods: security contexts and SCCs, seccomp profiles, read-only filesystems, NetworkPolicy and RBAC. Use all of it anyway. But it stops at the pod. OpenShell works inside it. It decides per program, so curl and node in one pod get different reach. It decides by host name, at layer seven, and logs every call with its program and rule. It keeps the secret outside: a Kubernetes Secret is readable by the agent's own process, a provider is not. And it changes policy on a running sandbox, and gives each sandbox its own identity. The trade-off: another component, still young. Without it you would assemble an egress gateway, a vault and a VM runtime yourself, and a sidecar would share the agent's network namespace.",
+   "cuts": [
+    {
+     "at": "Kubernetes gives a lot",
+     "image": "docs/tutorials/agent-anatomy/frames/whyos-1.png"
+    },
+    {
+     "at": "It decides per program",
+     "image": "docs/tutorials/agent-anatomy/frames/whyos-2.png"
+    },
+    {
+     "at": "It decides by host name",
+     "image": "docs/tutorials/agent-anatomy/frames/whyos-3.png"
+    },
+    {
+     "at": "It keeps the secret outside",
+     "image": "docs/tutorials/agent-anatomy/frames/whyos-4.png"
+    },
+    {
+     "at": "And it changes policy",
+     "image": "docs/tutorials/agent-anatomy/frames/whyos-5.png"
+    },
+    {
+     "at": "The trade-off",
+     "image": "docs/tutorials/agent-anatomy/frames/whyos-6.png"
+    }
+   ],
+   "step": 15
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "OpenShell · is the sandbox a VM?",
+   "image": "docs/tutorials/agent-anatomy/frames/isolation-0.png",
+   "caption": "No: containers on the node's kernel. For agents that run code, add gVisor or Kata underneath; keep the policy layer either way.",
+   "say": "Is the sandbox a virtual machine? No. On Rome it is ordinary containers on the node's kernel; Landlock, seccomp and the two pods bound what the agent does, but a kernel exploit would cross the boundary. gVisor adds a small kernel in user space that intercepts every system call: process isolation, low overhead. Kata, which OpenShift ships as sandboxed containers, runs each pod in a lightweight VM with its own kernel: the strongest wall, at the cost of a VM boot and memory. Best practice is both layers: policy, providers and identity on every agent, and a VM boundary on pods that run code the agent wrote. OpenShell sets the runtime class per sandbox, or for all sandboxes through Helm, and since zero point one point eleven for the supervisor too. That has not been tried on Rome yet.",
+   "cuts": [
+    {
+     "at": "On Rome it is ordinary containers",
+     "image": "docs/tutorials/agent-anatomy/frames/isolation-1.png"
+    },
+    {
+     "at": "gVisor adds",
+     "image": "docs/tutorials/agent-anatomy/frames/isolation-2.png"
+    },
+    {
+     "at": "Kata, which OpenShift ships",
+     "image": "docs/tutorials/agent-anatomy/frames/isolation-3.png"
+    },
+    {
+     "at": "Best practice is both layers",
+     "image": "docs/tutorials/agent-anatomy/frames/isolation-4.png"
+    }
+   ],
+   "step": 16
+  },
+  {
+   "type": "tab",
+   "step": 17,
    "tab": "OpenShell · key and policy",
    "image": "docs/tutorials/agent-anatomy/frames/profile-0.png",
    "caption": "The key is a provider in the gateway; the policy starts with files only.",
@@ -322,7 +622,7 @@
   },
   {
    "type": "tab",
-   "step": 10,
+   "step": 18,
    "tab": "OpenShell · building the sandbox",
    "image": "docs/tutorials/agent-anatomy/frames/sandbox-0.png",
    "caption": "The lab script creates the sandbox and grants the network the skills name, per binary.",
@@ -353,7 +653,7 @@
   },
   {
    "type": "tab",
-   "step": 11,
+   "step": 19,
    "tab": "Harness and skills · one turn",
    "image": "docs/tutorials/agent-anatomy/frames/turn-0.png",
    "caption": "Same agent, model, tools and question, twice: the only change is the skill allowlist.",
@@ -384,7 +684,50 @@
   },
   {
    "type": "tab",
-   "step": 12,
+   "layout": "wide",
+   "tab": "Harness and skills · one turn, end to end",
+   "image": "docs/tutorials/agent-anatomy/frames/turnflow-0.png",
+   "caption": "The loop and its exits run in the agent pod; every model and tool call leaves through the supervisor; evaluation sits outside.",
+   "say": "Now one turn, end to end, with everything we have seen. The turn starts and calls the model. If the model asks for a tool, the harness runs it. Then the limit check: if the turn limit is not hit, back to the model. If it is, a hard stop. When the model asks for no more tools, the final answer can pass an optional gate, code or a judge, before it is done or handed to a person. Every model call and every tool call leaves through the supervisor, which checks the policy and adds the key or the token, and holds the sandbox's identity. Outside are the model, the M C P servers and the knowledge service. And outside the loop, an offline evaluation grades traces after the run. It measures quality; it stops nothing.",
+   "cuts": [
+    {
+     "at": "The turn starts",
+     "image": "docs/tutorials/agent-anatomy/frames/turnflow-1.png"
+    },
+    {
+     "at": "If the model asks for a tool",
+     "image": "docs/tutorials/agent-anatomy/frames/turnflow-2.png"
+    },
+    {
+     "at": "Then the limit check",
+     "image": "docs/tutorials/agent-anatomy/frames/turnflow-3.png"
+    },
+    {
+     "at": "If it is, a hard stop",
+     "image": "docs/tutorials/agent-anatomy/frames/turnflow-4.png"
+    },
+    {
+     "at": "When the model asks for no more tools",
+     "image": "docs/tutorials/agent-anatomy/frames/turnflow-5.png"
+    },
+    {
+     "at": "Every model call",
+     "image": "docs/tutorials/agent-anatomy/frames/turnflow-6.png"
+    },
+    {
+     "at": "Outside are the model",
+     "image": "docs/tutorials/agent-anatomy/frames/turnflow-7.png"
+    },
+    {
+     "at": "And outside the loop",
+     "image": "docs/tutorials/agent-anatomy/frames/turnflow-8.png"
+    }
+   ],
+   "step": 20
+  },
+  {
+   "type": "tab",
+   "step": 21,
    "tab": "Deployment · the Job",
    "image": "docs/tutorials/agent-anatomy/frames/job-0.png",
    "caption": "One Kubernetes Job runs the whole lab and stores its transcript as evidence.",
@@ -452,7 +795,50 @@
      "image": "docs/tutorials/agent-anatomy/frames/identity-6.png"
     }
    ],
-   "step": 13
+   "step": 22
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Identity · reading a SPIFFE ID",
+   "image": "docs/tutorials/agent-anatomy/frames/trustdomain-0.png",
+   "caption": "SPIFFE is the standard, the SVID the signed document, SPIRE the runtime. The trust domain is the root of trust; the tenant is in the path.",
+   "say": "Three words first. SPIFFE is the standard: an identity that software, not people, can prove. An SVID is the document: a signed certificate or token; three-oh-three uses a token that lasts five minutes. SPIRE is the runtime: a server that signs, and an agent on each node that checks which pod is asking. Now read an ID. After the scheme comes the trust domain, rome dot narlabs dot io. It is not the tenant boundary: it is the root of trust, everything signed by one SPIRE server's keys, usually one per cluster. The namespace comes next, in the path, and that is where the tenant shows up. Then the sandbox: one ID per agent. So authorize by the path, for example anything under one tenant's namespace may call this tool. And if tenants need hard separation, give each its own trust domain and SPIRE server, and federate them where they must trust each other.",
+   "cuts": [
+    {
+     "at": "SPIFFE is the standard",
+     "image": "docs/tutorials/agent-anatomy/frames/trustdomain-1.png"
+    },
+    {
+     "at": "An SVID is the document",
+     "image": "docs/tutorials/agent-anatomy/frames/trustdomain-2.png"
+    },
+    {
+     "at": "SPIRE is the runtime",
+     "image": "docs/tutorials/agent-anatomy/frames/trustdomain-3.png"
+    },
+    {
+     "at": "After the scheme comes the trust domain",
+     "image": "docs/tutorials/agent-anatomy/frames/trustdomain-4.png"
+    },
+    {
+     "at": "The namespace comes next",
+     "image": "docs/tutorials/agent-anatomy/frames/trustdomain-5.png"
+    },
+    {
+     "at": "Then the sandbox",
+     "image": "docs/tutorials/agent-anatomy/frames/trustdomain-6.png"
+    },
+    {
+     "at": "So authorize by the path",
+     "image": "docs/tutorials/agent-anatomy/frames/trustdomain-7.png"
+    },
+    {
+     "at": "And if tenants need hard separation",
+     "image": "docs/tutorials/agent-anatomy/frames/trustdomain-8.png"
+    }
+   ],
+   "step": 23
   },
   {
    "type": "tab",
@@ -479,7 +865,7 @@
      "image": "docs/tutorials/agent-anatomy/frames/spiffeid-4.png"
     }
    ],
-   "step": 14
+   "step": 24
   },
   {
    "type": "tab",
@@ -506,7 +892,7 @@
      "image": "docs/tutorials/agent-anatomy/frames/keycloak-4.png"
     }
    ],
-   "step": 15
+   "step": 25
   },
   {
    "type": "tab",
@@ -541,7 +927,7 @@
      "image": "docs/tutorials/agent-anatomy/frames/tokengrant-6.png"
     }
    ],
-   "step": 16
+   "step": 26
   },
   {
    "type": "tab",
@@ -568,7 +954,7 @@
      "image": "docs/tutorials/agent-anatomy/frames/authpolicy-4.png"
     }
    ],
-   "step": 17
+   "step": 27
   },
   {
    "type": "tab",
@@ -599,11 +985,110 @@
      "image": "docs/tutorials/agent-anatomy/frames/idevidence-5.png"
     }
    ],
-   "step": 18
+   "step": 28
+  },
+  {
+   "type": "title",
+   "title": "Many agents, one platform",
+   "subtitle": "Two sandboxed agents, each with its own supervisor and identity, sharing an AI gateway, an MCP gateway and a memory store. The target design, and what runs on Rome today.",
+   "say": "So far, one agent. Real platforms run many, which depend on each other and share the same models, tools and context. Let us see where each guard sits, and where the shared memory lives."
   },
   {
    "type": "tab",
-   "step": 19,
+   "layout": "wide",
+   "tab": "Many agents · shared gateways",
+   "image": "docs/tutorials/agent-anatomy/frames/multiagent-0.png",
+   "caption": "Target design: each supervisor guards its agent's way out; shared AI and MCP gateways guard the services' way in.",
+   "say": "Now scale out to two agents. Each runs in its own sandbox, with its own supervisor, policy and token. SPIRE and Keycloak give each supervisor its own identity. Model calls from every supervisor go to a shared AI gateway: quotas per team, routing to the right model, guardrails, failover and metering. Tool calls go to a shared M C P gateway, which checks the token and allows tools per agent. And a shared memory store sits behind the gateways, scoped by each agent's token. This is the target design: on Rome, courses one-oh-one and two-oh-one use the gateways, but the sandboxed agents still call the model and the tools directly.",
+   "cuts": [
+    {
+     "at": "Each runs in its own sandbox",
+     "image": "docs/tutorials/agent-anatomy/frames/multiagent-1.png"
+    },
+    {
+     "at": "SPIRE and Keycloak",
+     "image": "docs/tutorials/agent-anatomy/frames/multiagent-2.png"
+    },
+    {
+     "at": "Model calls from every supervisor",
+     "image": "docs/tutorials/agent-anatomy/frames/multiagent-3.png"
+    },
+    {
+     "at": "Tool calls go to a shared",
+     "image": "docs/tutorials/agent-anatomy/frames/multiagent-4.png"
+    },
+    {
+     "at": "And a shared memory store",
+     "image": "docs/tutorials/agent-anatomy/frames/multiagent-5.png"
+    }
+   ],
+   "step": 29
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Many agents · who guards what",
+   "image": "docs/tutorials/agent-anatomy/frames/guards-0.png",
+   "caption": "Three policy points on different sides of the call. The supervisor alone can't do quotas or per-tool rules; the gateways alone can't stop a rogue agent.",
+   "say": "So who guards what? The supervisor sits on the agent's side, one per sandbox: it sees one agent's programs, hosts and credentials, and decides where that agent may go. The AI gateway sits on the models' side, shared: it sees every agent's model traffic, and decides quotas, which model serves a request, guardrails and cost. The M C P gateway sits on the tools' side, shared: it sees every tool call, and decides which tools each identity may use. You need both kinds: the supervisor alone can't do quotas or per-tool rules, and the gateways alone can't stop a compromised agent going anywhere else.",
+   "cuts": [
+    {
+     "at": "The supervisor sits on the agent's side",
+     "image": "docs/tutorials/agent-anatomy/frames/guards-1.png"
+    },
+    {
+     "at": "The AI gateway sits",
+     "image": "docs/tutorials/agent-anatomy/frames/guards-2.png"
+    },
+    {
+     "at": "The M C P gateway sits",
+     "image": "docs/tutorials/agent-anatomy/frames/guards-3.png"
+    },
+    {
+     "at": "You need both kinds",
+     "image": "docs/tutorials/agent-anatomy/frames/guards-4.png"
+    }
+   ],
+   "step": 30
+  },
+  {
+   "type": "tab",
+   "layout": "wide",
+   "tab": "Many agents · shared memory and context",
+   "image": "docs/tutorials/agent-anatomy/frames/memory-0.png",
+   "caption": "Task state, long-term memory and knowledge live outside the pod. Harness state goes direct; model memory goes behind a governed service.",
+   "say": "Agents that depend on each other share context outside the pod, so any agent can pick up where another left off. There are three kinds. Shared task state: where a job stands; course three-oh-one's four agents write their stage records to Redis. Long-term memory: what past runs learned, in a database or a vector index; that is planned for four-oh-one's second module. And shared knowledge, like runbooks: read-only retrieval, not really memory. Two access paths. State the harness owns goes straight to its store, still through the supervisor in a sandbox. Memory the model reads and writes is better behind a service, such as a memory M C P server, scoped by identity and audited. Because shared memory is shared attack surface: course three-oh-four showed a directive saved in one session coming back in a later one, until every session started from a reviewed copy.",
+   "cuts": [
+    {
+     "at": "Shared task state",
+     "image": "docs/tutorials/agent-anatomy/frames/memory-1.png"
+    },
+    {
+     "at": "Long-term memory",
+     "image": "docs/tutorials/agent-anatomy/frames/memory-2.png"
+    },
+    {
+     "at": "And shared knowledge",
+     "image": "docs/tutorials/agent-anatomy/frames/memory-3.png"
+    },
+    {
+     "at": "State the harness owns",
+     "image": "docs/tutorials/agent-anatomy/frames/memory-4.png"
+    },
+    {
+     "at": "Memory the model reads and writes",
+     "image": "docs/tutorials/agent-anatomy/frames/memory-5.png"
+    },
+    {
+     "at": "Because shared memory",
+     "image": "docs/tutorials/agent-anatomy/frames/memory-6.png"
+    }
+   ],
+   "step": 31
+  },
+  {
+   "type": "tab",
+   "step": 32,
    "tab": "Evidence · with and without skills",
    "image": "docs/tutorials/agent-anatomy/frames/evidence-0.png",
    "caption": "Captured on Rome: the same question, without and with the two skills.",
@@ -634,7 +1119,7 @@
   },
   {
    "type": "tab",
-   "step": 20,
+   "step": 33,
    "tab": "Evidence · the boundary held",
    "image": "docs/tutorials/agent-anatomy/frames/boundary-0.png",
    "caption": "The sandbox, seen from outside: no key inside, reach per binary, every connection logged.",
@@ -666,8 +1151,8 @@
   {
    "type": "title",
    "title": "Recap: who decides what",
-   "subtitle": "The model reasons. OpenClaw runs the loop. SKILL.md files set the procedure. OpenShell sets the reach and holds the credentials. SPIFFE names each sandbox, and the tool's gateway decides. The evidence shows it held.",
-   "say": "To recap. The model reasons. OpenClaw runs the loop. The skill files set the procedure, so two runs follow the same steps and cite their evidence. On Kubernetes, the platform is installed once, a Job deploys each agent, and a Sandbox owns two pods: the agent, with no network, and the supervisor that guards it. OpenShell sets the reach, per program, and keeps credentials out of the agent's hands. SPIFFE gives each sandbox its own identity, and the tool's gateway decides who may call. And the evidence shows it held. To try it, open the four-oh-one and three-oh-three labs on the course site, or follow the manuals on your own cluster. Thanks for watching."
+   "subtitle": "The model decides; OpenClaw runs the loop and makes the calls; SKILL.md sets the procedure. The supervisor guards the way out, two policies fence pods and programs, SPIFFE names each sandbox, and shared gateways guard the way in. The evidence shows it held.",
+   "say": "To recap. The model decides the next step; OpenClaw runs the loop and makes every call; the skill files set the procedure, so two runs follow the same steps and cite their evidence. On Kubernetes, a Sandbox owns two pods: the agent with no network, and the supervisor that makes every call, adds the credential and logs the decision. Kubernetes fences the pods, OpenShell fences each program, and a VM runtime can fence the kernel. SPIFFE gives each sandbox its own identity, and the tool's gateway decides who may call. With many agents, shared AI and M C P gateways guard the services' way in, and shared memory stays behind a governed service. And the evidence shows it held. To try it, open the four-oh-one and three-oh-three labs on the course site, read the deployment drawings in the tutorials folder, or follow the manuals on your own cluster. Thanks for watching."
   }
  ]
 }

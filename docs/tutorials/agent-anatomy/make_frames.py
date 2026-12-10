@@ -180,6 +180,11 @@ h2{position:absolute;left:30px;top:18px;font-size:32px}
 .dim{opacity:.28}
 .n{position:absolute;right:-13px;top:-13px;width:32px;height:32px;border-radius:50%%;background:%(RED)s;color:#fff;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px #0d0d0f}
 svg{position:absolute;left:0;top:0}
+.mid .box{padding:14px 20px}
+.mid .box>b{font-size:22px;margin-bottom:7px}
+.mid .box p{font-size:17.5px;line-height:1.4}
+.mid .box i{font-size:14px;margin-top:8px}
+.mid .grp>b{font-size:16px}
 .big .box{padding:18px 24px}
 .big .box>b{font-size:27px;margin-bottom:10px}
 .big .box p{font-size:21px;line-height:1.45}
@@ -200,7 +205,7 @@ def diagram(page, did, title, sub, boxes, arrows, steps, big=False):
     for active in range(0, len(steps) + 1):
         lit = [byk[k] for k in steps[active - 1]] if active else []
         h = ['<html><head><meta charset="utf-8"><style>%s</style></head><body class="%s"><h2>%s</h2><div class="sub">%s</div>'
-             % (DCSS, "big" if big else "", title, sub)]
+             % (DCSS, "big" if big is True else (big or ""), title, sub)]
         # groups first, then boxes, then arrows on top
         for b in sorted(boxes, key=lambda b: (not b.get("g"), -b["w"] * b["h"])):
             if active:
@@ -397,8 +402,10 @@ def main(only=None):
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         page = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)
+        import k8s_diagrams
+        k8s_diagrams.setup(B, diagram)
         for name, fn in (("parts", parts), ("loop", loop), ("blueprint", blueprint),
-                         ("lifecycle", lifecycle), ("identity", identity)):
+                         ("lifecycle", lifecycle), ("identity", identity)) + k8s_diagrams.ALL:
             if not only or name in only:
                 fn(page)
         render_panels(page, panels, only)
