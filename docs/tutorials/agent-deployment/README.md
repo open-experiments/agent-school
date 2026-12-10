@@ -128,7 +128,7 @@ sequenceDiagram
   GW->>GW: AuthPolicy: issuer is realm agents, azp is sandbox-a
   GW->>T: allowed: 200
   Note over GW: sbx-b's token: 403 · no token: 401
-  Note over KC: client disabled: the next grant fails; calls stopped about 50 s later on Rome
+  Note over KC: client disabled: the next grant fails, and calls stopped about 50 s later on Rome
 ```
 
 - The agent's pod has no SPIFFE socket and never holds the SVID or the token. Only the guard can prove who the sandbox is.
