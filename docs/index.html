@@ -66,13 +66,17 @@
   .btn.ghost{background:#fff;border-color:var(--line);color:var(--ink)}
   .btn.ghost:hover{background:var(--bg-alt);text-decoration:none}
   .metrics{display:flex;gap:38px;flex-wrap:wrap;padding-top:6px}
-  .hero-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:36px;align-items:center}
-  .hero-video{margin:0 0 34px}
+  .hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
+  .hero-text h1{font-size:clamp(30px,4vw,46px)}
+  .hero-text .kicker{letter-spacing:.04em}
+  .hero-text .cta{gap:8px}
+  .hero-text .btn{padding:11px 13px;font-size:14px}
+  .hero-video{margin:30px max(-170px,min(0px,calc((1120px - 100vw)/2))) 34px 0}
   .hero-video .frame{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;
     border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.14);background:#0d0d0f}
   .hero-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .hero-video figcaption{font-size:14px;color:var(--muted);margin-top:10px}
-  @media (max-width:900px){.hero-grid{grid-template-columns:1fr;gap:8px}}
+  @media (max-width:900px){.hero-grid{grid-template-columns:1fr;gap:8px}.hero-video{margin:0 0 34px}}
   .metric b{display:block;font-size:26px;font-weight:800;letter-spacing:-.01em}
   .metric span{color:var(--muted);font-size:14px}
 
