@@ -66,6 +66,13 @@
   .btn.ghost{background:#fff;border-color:var(--line);color:var(--ink)}
   .btn.ghost:hover{background:var(--bg-alt);text-decoration:none}
   .metrics{display:flex;gap:38px;flex-wrap:wrap;padding-top:6px}
+  .hero-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:36px;align-items:center}
+  .hero-video{margin:0 0 34px}
+  .hero-video .frame{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;
+    border:1px solid var(--line);box-shadow:0 14px 40px rgba(0,0,0,.14);background:#0d0d0f}
+  .hero-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .hero-video figcaption{font-size:14px;color:var(--muted);margin-top:10px}
+  @media (max-width:900px){.hero-grid{grid-template-columns:1fr;gap:8px}}
   .metric b{display:block;font-size:26px;font-weight:800;letter-spacing:-.01em}
   .metric span{color:var(--muted);font-size:14px}
 
@@ -211,6 +218,8 @@
 <main id="courses" class="view active">
   <div class="hero">
     <div class="wrap">
+      <div class="hero-grid">
+      <div class="hero-text">
       <p class="kicker">For the Enterprise · Open Source · Red Hat OpenShift AI 3.6</p>
       <h1>The hands-on way into<br/>enterprise agentic AI.</h1>
       <p class="lede">The courses take real Telco-AIX experiments and rebuild them as governed,
@@ -222,6 +231,18 @@
         <a class="btn primary" href="#courselist" onclick="show('courses')">Explore courses ↓</a>
         <a class="btn ghost" href="#rhoai36" onclick="document.getElementById('rhoai36fold').open=true">What RHOAI 3.6 adds</a>
         <a class="btn ghost" href="https://github.com/open-experiments/agent-school/blob/main/docs/RHOAI-3.6-Quickstart.md" target="_blank" rel="noopener">Quickstart on 3.6 ↗</a>
+      </div>
+      </div>
+      <figure class="hero-video">
+        <div class="frame">
+          <iframe src="https://www.youtube-nocookie.com/embed/cgOF7wRfAYs?rel=0"
+            title="Anatomy of a governed agent on Kubernetes" loading="lazy"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        </div>
+        <figcaption>Anatomy of a governed agent on Kubernetes · 24 min ·
+          <a href="https://github.com/open-experiments/agent-school/blob/main/docs/tutorials/agent-anatomy/README.md" target="_blank" rel="noopener">tutorial ↗</a></figcaption>
+      </figure>
       </div>
       <div class="metrics">
         <div class="metric"><b>9</b><span>Courses, each with a walkthrough video</span></div>

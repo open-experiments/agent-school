@@ -111,7 +111,7 @@ agent-school/
 └── shared/                   # endpoint options, OCP secret template, tapes, CI
 ```
 
-Tutorials that span courses live in [`docs/tutorials/`](./docs/tutorials/): a narrated [anatomy of a governed agent](./docs/tutorials/agent-anatomy/README.md) (401, with 102 and 303), and drawings of [how a governed agent runs on Kubernetes](./docs/tutorials/agent-deployment/README.md): the sandbox's two pods, the call path, the loop's exits, shared gateways and memory, and SPIFFE identity.
+Tutorials that span courses live in [`docs/tutorials/`](./docs/tutorials/): a narrated [anatomy of a governed agent](./docs/tutorials/agent-anatomy/README.md) (401, with 102 and 303) ([on YouTube](https://www.youtube.com/watch?v=cgOF7wRfAYs)), and drawings of [how a governed agent runs on Kubernetes](./docs/tutorials/agent-deployment/README.md): the sandbox's two pods, the call path, the loop's exits, shared gateways and memory, and SPIFFE identity.
 
 ## Deploy on OpenShift
 

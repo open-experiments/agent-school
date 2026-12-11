@@ -6,6 +6,8 @@ The drawings behind it, one idea each, are in [How a governed agent runs on Kube
 
 [![Anatomy of a governed agent: narrated walkthrough](./poster.png)](./agent-anatomy-401.mp4)
 
+Watch it on [YouTube](https://www.youtube.com/watch?v=cgOF7wRfAYs), or download the [MP4](./agent-anatomy-401.mp4) (24 minutes).
+
 | Part | What the video shows | The files |
 |---|---|---|
 | Background | seven parts of a governed agent; the loop every harness runs; model, harness and sandbox as three layers; the model's API versus MCP | (diagrams) |
